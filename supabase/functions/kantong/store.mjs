@@ -2,6 +2,7 @@
  * Store adapter Supabase untuk KantongCore.handle():
  *   store.all(tabel)        -> baris (salinan), nama tabel sesuai SCHEMA (Buku, Users, ...)
  *   store.upsert(tabel, o)  -> ubah di memori + antre untuk ditulis
+ *   store.remove(tabel, id) -> hapus di memori + antre untuk dihapus
  *   store.flush()           -> satu panggilan RPC kantong_simpan (satu transaksi)
  * Semua baca lewat RPC kantong_muat (satu snapshot). Hanya memakai fetch, tanpa library.
  */
@@ -75,6 +76,13 @@ export async function createStore(cfg) {
       const j = pending.findIndex((p) => p.tabel === TABEL[t] && p.baris.id === row.id);
       if (j >= 0) pending[j] = { tabel: TABEL[t], baris: row }; else pending.push({ tabel: TABEL[t], baris: row });
       return clean;
+    },
+    // hapus baris (mis. kategori). Dikirim ke kantong_simpan sebagai { tabel, hapus: true, baris: { id } }.
+    remove(t, id) {
+      data[t] = data[t].filter((r) => r.id !== id);
+      const j = pending.findIndex((p) => p.tabel === TABEL[t] && p.baris.id === id);
+      if (j >= 0) pending.splice(j, 1);
+      pending.push({ tabel: TABEL[t], hapus: true, baris: { id } });
     },
     get pendingCount() { return pending.length; },
     async flush() {

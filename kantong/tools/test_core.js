@@ -84,7 +84,7 @@ function utangAntara(store, bersama, pribadi) {
 }
 
 // ---------------------------------------------------------------- versi & salinan core
-eq('versi core naik ke 1.10.0', C.VERSION, '1.10.0');
+eq('versi core naik ke 1.11.0', C.VERSION, '1.11.0');
 (function () {
   // core.mjs (Edge Function Supabase) harus persis hasil build_core.js
   var fs = require('fs'), build = require(path.join(__dirname, 'build_core.js'));
@@ -940,8 +940,10 @@ function komCall(st, uid, action, payload) {
   eq('rt juga masih kosong', C.bukuKosong(dbOf(st), 'rt'), true);
 
   var n1 = C.templateDaftar('pribadi', 'simpel').length, n2 = C.templateDaftar('pribadi', 'menengah').length, n3 = C.templateDaftar('pribadi', 'detail').length;
-  ok('jumlah naik per level', n1 < n2 && n2 < n3, [n1, n2, n3].join(','));
-  eq('simpel pribadi = 8 induk + 2 pemasukan', n1, 10);
+  ok('template 1 daftar: semua level sama', n1 === n2 && n2 === n3, [n1, n2, n3].join(','));
+  eq('pribadi = 8 pengeluaran + 6 pemasukan', n1, 14);
+  eq('rt = 19 pengeluaran + 1 pemasukan', C.templateDaftar('rt', 'simpel').length, 20);
+  eq('nama sesuai daftar keluarga', C.templateDaftar('pribadi', 'simpel')[0].nama, 'Makan/jajan');
   ok('template rt tidak membuat Setoran', !C.templateDaftar('rt', 'detail').some(function (x) { return /setoran/i.test(x.nama); }));
 
   var r1 = h(st, 'u-riki', 'kategori.template', { buku: 'riki', level: 'menengah' });
@@ -952,32 +954,42 @@ function komCall(st, uid, action, payload) {
   eq('template 2x: semua dilewati', r2.dilewati.length, n2);
   eq('jumlah kategori riki tetap', katBuku(st, 'riki').filter(function (k) { return !C.isSistem(k); }).length, n2);
   var r3 = h(st, 'u-riki', 'kategori.template', { buku: 'riki', level: 'detail' });
-  eq('naik ke detail: hanya tambahan', r3.dibuat, n3 - n2);
+  eq('level lain: tidak ada tambahan', r3.dibuat, 0);
+  // struktur tambahan untuk tes sub & budget (template sekarang tanpa sub)
+  function tambah(nama, induk, pos) {
+    return h(st, 'u-riki', 'kategori.save', { nama: nama, tipe: 'Pengeluaran', buku: 'riki', induk: induk || '', pos: pos || '' }).kategori;
+  }
+  var kMakan = C.byId(st.all('Kategori'))['riki-makan-jajan'];
+  tambah('Makan', kMakan.id); tambah('Kopi & jajan', kMakan.id);
+  var kHib = tambah('Hiburan', '', 'kebutuhan'); tambah('Nongkrong', kHib.id); tambah('Langganan', kHib.id);
+  var kCic = tambah('Cicilan & utang', '', 'cicilan'); tambah('Paylater', kCic.id);
+  tambah('Tabungan', '', 'tabungan'); tambah('Sedekah', '', 'sosial');
   ok('kategori template hanya 1 buku', katBuku(st, 'riki').filter(function (k) { return !C.isSistem(k); }).every(function (k) { return k.buku === 'riki'; }));
 
   var kat = st.all('Kategori'), by = {};
   kat.forEach(function (k) { if (k.buku === 'riki') by[(k.induk ? C.byId(kat)[k.induk].nama + ' > ' : '') + k.nama] = k; });
-  ok('sub punya induk', by['Makan & jajan > Kopi & jajan'] && by['Makan & jajan > Kopi & jajan'].induk === by['Makan & jajan'].id);
-  eq('sub mewarisi pos dari template', by['Cicilan & utang > Paylater'].pos, 'cicilan');
+  ok('sub punya induk', by['Makan/jajan > Kopi & jajan'] && by['Makan/jajan > Kopi & jajan'].induk === by['Makan/jajan'].id);
+  eq('sub mewarisi pos dari induk', by['Cicilan & utang > Paylater'].pos, 'cicilan');
+  eq('id template dari nama', by['Makan/jajan'].id, 'riki-makan-jajan');
   eq('pemasukan tanpa pos', by['Gaji'].pos, '');
 
   lempar('template buku orang lain ditolak', function () { h(st, 'u-febie', 'kategori.template', { buku: 'riki', level: 'simpel' }); });
   try { h(st, 'u-riki', 'kategori.template', { buku: 'rt', level: 'simpel' }); ok('template rt oleh non-manajer ditolak', false); }
   catch (e) { eq('template rt oleh non-manajer ditolak', e.message, 'Hanya manajer keuangan yang bisa mengatur ini'); }
-  eq('template rt oleh manajer boleh', h(st, 'u-febie', 'kategori.template', { buku: 'rt', level: 'simpel' }).dibuat, 9);
+  eq('template rt oleh manajer boleh', h(st, 'u-febie', 'kategori.template', { buku: 'rt', level: 'simpel' }).dibuat, 20);
   lempar('level tidak dikenal ditolak', function () { h(st, 'u-riki', 'kategori.template', { buku: 'riki', level: 'super' }); });
 
   console.log('\nAnti dobel & sub-kategori');
-  lempar('nama sama beda kapital/spasi ditolak', function () { h(st, 'u-riki', 'kategori.save', { nama: '  makan   &  JAJAN ', tipe: 'Pengeluaran', buku: 'riki' }); });
-  var lain = h(st, 'u-febie', 'kategori.save', { nama: 'Makan & jajan', tipe: 'Pengeluaran', buku: 'istri' });
+  lempar('nama sama beda kapital/spasi ditolak', function () { h(st, 'u-riki', 'kategori.save', { nama: '  makan/JAJAN ', tipe: 'Pengeluaran', buku: 'riki' }); });
+  var lain = h(st, 'u-febie', 'kategori.save', { nama: 'Makan/jajan', tipe: 'Pengeluaran', buku: 'istri' });
   ok('nama sama di buku lain boleh', !!lain.kategori);
-  var subBaru = h(st, 'u-riki', 'kategori.save', { nama: 'Bakso', tipe: 'Pengeluaran', buku: 'riki', induk: by['Makan & jajan'].id, pos: 'sosial' });
+  var subBaru = h(st, 'u-riki', 'kategori.save', { nama: 'Bakso', tipe: 'Pengeluaran', buku: 'riki', induk: by['Makan/jajan'].id, pos: 'sosial' });
   eq('sub manual mewarisi pos induk', subBaru.kategori.pos, 'kebutuhan');
   lempar('sub dari sub ditolak', function () { h(st, 'u-riki', 'kategori.save', { nama: 'Bakso urat', tipe: 'Pengeluaran', buku: 'riki', induk: subBaru.kategori.id }); });
-  lempar('nama sub dobel di induk sama ditolak', function () { h(st, 'u-riki', 'kategori.save', { nama: 'bakso', tipe: 'Pengeluaran', buku: 'riki', induk: by['Makan & jajan'].id }); });
+  lempar('nama sub dobel di induk sama ditolak', function () { h(st, 'u-riki', 'kategori.save', { nama: 'bakso', tipe: 'Pengeluaran', buku: 'riki', induk: by['Makan/jajan'].id }); });
   ok('nama sub sama di induk lain boleh', !!h(st, 'u-riki', 'kategori.save', { nama: 'Bakso', tipe: 'Pengeluaran', buku: 'riki', induk: by['Hiburan'].id }).kategori);
-  lempar('induk yang punya sub tidak bisa jadi sub', function () { h(st, 'u-riki', 'kategori.save', { id: by['Hiburan'].id, nama: 'Hiburan', tipe: 'Pengeluaran', buku: 'riki', induk: by['Makan & jajan'].id }); });
-  lempar('sub beda tipe dengan induk ditolak', function () { h(st, 'u-riki', 'kategori.save', { nama: 'Bonus makan', tipe: 'Pemasukan', buku: 'riki', induk: by['Makan & jajan'].id }); });
+  lempar('induk yang punya sub tidak bisa jadi sub', function () { h(st, 'u-riki', 'kategori.save', { id: by['Hiburan'].id, nama: 'Hiburan', tipe: 'Pengeluaran', buku: 'riki', induk: by['Makan/jajan'].id }); });
+  lempar('sub beda tipe dengan induk ditolak', function () { h(st, 'u-riki', 'kategori.save', { nama: 'Bonus makan', tipe: 'Pemasukan', buku: 'riki', induk: by['Makan/jajan'].id }); });
   h(st, 'u-riki', 'kategori.save', { id: by['Hiburan'].id, nama: 'Hiburan', tipe: 'Pengeluaran', buku: 'riki', pos: 'sosial' });
   eq('ubah pos induk -> sub ikut', C.byId(st.all('Kategori'))[by['Hiburan > Nongkrong'].id].pos, 'sosial');
   h(st, 'u-riki', 'kategori.save', { id: by['Hiburan'].id, nama: 'Hiburan', tipe: 'Pengeluaran', buku: 'riki', pos: 'kebutuhan' });
@@ -1012,15 +1024,15 @@ function komCall(st, uid, action, payload) {
 
   console.log('\nLaporan: sub dijumlah ke induk');
   var bl = C.effectiveBudget(dbOf(st), BL);
-  st.upsert('Transaksi', tx({ id: 's1', tipe: 'Pengeluaran', nominal: 50000, buku: 'riki', kategori: by['Makan & jajan > Kopi & jajan'].id, kantong: 'bca' }));
-  st.upsert('Transaksi', tx({ id: 's2', tipe: 'Pengeluaran', nominal: 30000, buku: 'riki', kategori: by['Makan & jajan'].id, kantong: 'bca' }));
+  st.upsert('Transaksi', tx({ id: 's1', tipe: 'Pengeluaran', nominal: 50000, buku: 'riki', kategori: by['Makan/jajan > Kopi & jajan'].id, kantong: 'bca' }));
+  st.upsert('Transaksi', tx({ id: 's2', tipe: 'Pengeluaran', nominal: 30000, buku: 'riki', kategori: by['Makan/jajan'].id, kantong: 'bca' }));
   var rs = ringkas(st, 'riki');
-  var mk = rs.perKategori.filter(function (k) { return k.id === by['Makan & jajan'].id; })[0];
+  var mk = rs.perKategori.filter(function (k) { return k.id === by['Makan/jajan'].id; })[0];
   eq('pengeluaran sub masuk induk', mk && mk.total, 80000);
-  ok('sub tidak tampil sendiri', !rs.perKategori.some(function (k) { return k.id === by['Makan & jajan > Kopi & jajan'].id; }));
+  ok('sub tidak tampil sendiri', !rs.perKategori.some(function (k) { return k.id === by['Makan/jajan > Kopi & jajan'].id; }));
   eq('rincian sub tersedia', mk.sub.length, 2);
-  eq('sisa budget induk dihitung dari sub', mk.sisa, bl.riki.items[by['Makan & jajan'].id] - 80000);
-  var c = h(st, 'u-riki', 'tx.save', { id: 's3', tanggal: BL + '-06', tipe: 'Pengeluaran', nominal: 10000, buku: 'riki', kategori: by['Makan & jajan > Makan'].id, kantong: 'bca' });
+  eq('sisa budget induk dihitung dari sub', mk.sisa, bl.riki.items[by['Makan/jajan'].id] - 80000);
+  var c = h(st, 'u-riki', 'tx.save', { id: 's3', tanggal: BL + '-06', tipe: 'Pengeluaran', nominal: 10000, buku: 'riki', kategori: by['Makan/jajan > Makan'].id, kantong: 'bca' });
   ok('catat transaksi di sub boleh', !!c.tx);
   // budget lama di kategori tanpa induk tetap jalan
   eq('budget lama tetap jalan', ringkas(setup([]), 'riki').budgetTotal, 6000000);
@@ -1035,6 +1047,78 @@ function komCall(st, uid, action, payload) {
   eq('manajer saat ini bisa ganti', h(sm, 'u-febie', 'buku.manajer', { buku: 'rt', user: 'u-riki' }).buku.manajer, 'u-riki');
   ok('anggota tetap bisa tambah kategori manual di rt', !!h(sm, 'u-febie', 'kategori.save', { nama: 'Jajan anak', tipe: 'Pengeluaran', buku: 'rt' }).kategori);
   eq('aksi buku.* milik kantong', C.fiturDariAksi('buku.manajer').id, 'kantong');
+})();
+
+// ---------------------------------------------------------------- hapus kategori
+(function () {
+  console.log('\nHapus kategori');
+  var s = seed(); s.Kategori = []; s.Budget = []; s.Transaksi = [];
+  s.Buku[2].manajer = 'u-febie';
+  var st = C.memoryStore(s);
+  function h(uid, action, p) { return C.handle(st, usr(st, uid), action, p || {}, NOW); }
+  function kat() { return C.byId(st.all('Kategori')); }
+  function simpan(nama, buku, induk, pos, uid) {
+    return h(uid || 'u-riki', 'kategori.save', { nama: nama, tipe: 'Pengeluaran', buku: buku || 'riki', induk: induk || '', pos: pos || '' }).kategori;
+  }
+  h('u-riki', 'bootstrap');
+  var A = simpan('Hiburan', 'riki', '', 'kebutuhan'), A1 = simpan('Nongkrong', 'riki', A.id), A2 = simpan('Langganan', 'riki', A.id);
+  var B = simpan('Gaya hidup', 'riki', '', 'sosial');
+  var Cc = simpan('Makan', 'riki', '', 'kebutuhan');
+  st.upsert('Transaksi', tx({ id: 'h1', tipe: 'Pengeluaran', nominal: 10000, buku: 'riki', kategori: A.id, kantong: 'bca' }));
+  st.upsert('Transaksi', tx({ id: 'h2', tipe: 'Pengeluaran', nominal: 20000, buku: 'riki', kategori: A1.id, kantong: 'bca' }));
+  h('u-riki', 'budget.save', { bulan: BL, buku: 'riki', items: (function () { var o = {}; o[A.id] = 500000; o[B.id] = 100000; return o; })() });
+
+  // 1) induk dengan sub -> sub pindah ke induk lain; transaksi & budget ikut
+  var r = h('u-riki', 'kategori.delete', { id: A.id, sub_ke: B.id });
+  ok('kategori terhapus', !kat()[A.id]);
+  eq('sub pindah ke induk lain', kat()[A1.id].induk, B.id);
+  eq('sub ikut pos induk baru', kat()[A2.id].pos, 'sosial');
+  eq('transaksi induk pindah ke tujuan sub', C.byId(st.all('Transaksi')).h1.kategori, B.id);
+  eq('transaksi sub tetap di sub', C.byId(st.all('Transaksi')).h2.kategori, A1.id);
+  eq('budget digabung ke induk tujuan', C.effectiveBudget(dbOf(st), BL).riki.items[B.id], 600000);
+  ok('budget lama hilang', !(A.id in C.effectiveBudget(dbOf(st), BL).riki.items));
+  eq('ringkasan hasil', [r.sub, r.transaksi, r.budget_pindah].join(','), '2,1,1');
+  eq('hapus 2x idempoten', h('u-riki', 'kategori.delete', { id: A.id }).id, A.id);
+
+  // 2) induk dengan sub -> buat kategori baru (nama sama boleh)
+  var r2 = h('u-riki', 'kategori.delete', { id: B.id, sub_ke: '_baru', nama_baru: 'Gaya hidup' });
+  ok('kategori baru dibuat', !!r2.kategori_baru && kat()[r2.kategori_baru.id]);
+  eq('kategori baru mewarisi pos', r2.kategori_baru.pos, 'sosial');
+  eq('sub pindah ke kategori baru', kat()[A1.id].induk, r2.kategori_baru.id);
+  eq('transaksi ikut ke kategori baru', C.byId(st.all('Transaksi')).h1.kategori, r2.kategori_baru.id);
+  eq('budget ikut ke kategori baru', C.effectiveBudget(dbOf(st), BL).riki.items[r2.kategori_baru.id], 600000);
+  lempar('nama kategori baru kosong ditolak', function () { h('u-riki', 'kategori.delete', { id: r2.kategori_baru.id, sub_ke: '_baru', nama_baru: ' ' }); });
+  lempar('nama kategori baru dobel ditolak', function () { h('u-riki', 'kategori.delete', { id: r2.kategori_baru.id, sub_ke: '_baru', nama_baru: 'makan' }); });
+
+  // 3) sub jadi kategori utama
+  var G = r2.kategori_baru;
+  h('u-riki', 'kategori.delete', { id: G.id, sub_ke: '', tx_ke: Cc.id });
+  eq('sub jadi kategori utama', kat()[A1.id].induk, '');
+  eq('sub mewarisi pos induk lama', kat()[A2.id].pos, 'sosial');
+  eq('transaksi ke pengganti pilihan', C.byId(st.all('Transaksi')).h1.kategori, Cc.id);
+
+  // 4) hapus sub -> transaksi ke induknya
+  var S1 = simpan('Bakso', 'riki', Cc.id);
+  st.upsert('Transaksi', tx({ id: 'h3', tipe: 'Pengeluaran', nominal: 5000, buku: 'riki', kategori: S1.id, kantong: 'bca' }));
+  h('u-riki', 'kategori.delete', { id: S1.id });
+  eq('transaksi sub pindah ke induk', C.byId(st.all('Transaksi')).h3.kategori, Cc.id);
+
+  // 5) aturan
+  lempar('ada transaksi tanpa pengganti ditolak', function () { h('u-riki', 'kategori.delete', { id: A1.id }); });
+  ok('ditolak = tidak ada yang berubah', !!kat()[A1.id]);
+  var masuk = h('u-riki', 'kategori.save', { nama: 'Gaji', tipe: 'Pemasukan', buku: 'riki' }).kategori;
+  lempar('pengganti beda tipe ditolak', function () { h('u-riki', 'kategori.delete', { id: A1.id, tx_ke: masuk.id }); });
+  lempar('kategori sistem tidak bisa dihapus', function () { h('u-riki', 'kategori.delete', { id: C.KAT_SETORAN }); });
+  lempar('kategori buku orang lain ditolak', function () { h('u-febie', 'kategori.delete', { id: Cc.id }); });
+  var R = simpan('Dapur', 'rt', '', 'kebutuhan', 'u-febie');
+  lempar('pengganti di buku lain ditolak', function () { h('u-riki', 'kategori.delete', { id: A1.id, tx_ke: R.id }); });
+  var X = simpan('Jajan', 'riki', '', 'kebutuhan'), X1 = simpan('Makan', 'riki', X.id);
+  lempar('sub jadi utama bentrok nama ditolak', function () { h('u-riki', 'kategori.delete', { id: X.id, sub_ke: '' }); });
+  lempar('sub hanya ke kategori utama', function () { h('u-riki', 'kategori.delete', { id: X.id, sub_ke: S1.id }); });
+  // budget tanpa pengganti di buku itu: dihapus, bulan tetap punya snapshot
+  h('u-riki', 'budget.save', { bulan: BL, buku: 'riki', items: (function () { var o = {}; o[X.id] = 70000; return o; })() });
+  h('u-riki', 'kategori.delete', { id: X.id, sub_ke: Cc.id === X.id ? '' : '_baru', nama_baru: 'Jajan lagi' });
+  ok('budget ikut kategori baru', C.effectiveBudget(dbOf(st), BL).riki.items[kat()[X1.id].induk] === 70000);
 })();
 
 console.log('\n' + lulus + ' cek lulus, ' + gagal + ' gagal.');

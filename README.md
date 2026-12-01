@@ -34,7 +34,12 @@ Data keuangan pribadi tidak disertakan di repo ini.
 - Catatan: tombol **Tulis catatan** jadi tombol melayang. Preview catatan menampilkan "Dibuat …" / "Diedit …".
 - Semua popup (sheet) bisa ditutup dengan menarik ke bawah.
 
-### Yang baru di rilis ini (v1.8.0)
+### 🆕 Hapus kategori & template keluarga (v1.11.0) — perlu migrasi + deploy
+- **Pengaturan › Kantong › Kategori › (pilih kategori) › Hapus kategori.** Sub-kategori bisa: **pindah ke kategori lain**, **masuk kategori baru** (nama diisi, ikut buku/warna/pos lama), atau **jadi kategori utama**. Transaksi pindah ke kategori pengganti (otomatis ke tujuan sub / induknya), budget digabung ke kategori utama pengganti. Kategori otomatis (setoran, reimburse) tidak bisa dihapus.
+- **Template kategori** diganti daftar keluarga: Personal (Makan/jajan, Ojol/taxi, Kendaraan pribadi, Emoney, Bank, Paket data, Cafe/hangout, Lain-lain) & Bersama (Cicilan … Tak terduga, 19 kategori). Pilihan level disembunyikan karena isinya satu daftar.
+- Backend: migrasi `20261201000000_hapus_kategori.sql` (`kantong_simpan` menerima baris hapus, hanya untuk tabel kategori & budget), Edge Function `kantong` perlu deploy ulang.
+
+### Rilis v1.8.0
 - **Fitur modular:** admin memilih fitur aktif (Panel Admin › Fitur). Bisa dipakai hanya untuk keuangan, tanpa fitur lain.
 - **Satu navigasi:** semua fitur (termasuk Daily Mood & Komitmen) memakai menu bawah & header yang sama. Daily Mood tidak lagi jadi app terpisah (manifest & service worker ikut app utama).
 - **Bersih saat pertama dibuka:** data contoh dihapus dari mode demo dan dari database (pasal Komitmen contoh).
