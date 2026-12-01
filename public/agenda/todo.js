@@ -92,12 +92,25 @@ function todoRow(t) {
     '</div></div>';
 }
 function catatanRow(t) {
-  var p = todoPemilikInfo(t.pemilik), isi = String(t.isi || t.judul);
+  var p = todoPemilikInfo(t.pemilik), isi = String(t.isi || t.judul), waktu = catatanWaktuLabel(t);
   var sisa = isi.indexOf('\n') >= 0 ? isi.slice(isi.indexOf('\n') + 1).replace(/\s+/g, ' ').trim() : '';
   return '<div class="todo-row note"><span class="note-ic" aria-hidden="true">' + ICON.note + '</span>' +
     '<div class="todo-main" role="button" tabindex="0" data-todo="' + esc(t.id) + '"><span class="t1">' + esc(t.judul) + '</span>' +
     '<span class="t2">' + (sisa ? '<span class="note-more">' + esc(sisa.slice(0, 90)) + '</span>' : '') +
-    '<span class="tag" style="--c:' + p.warna + '"><i></i>' + esc(t.pemilik === (me() || {}).id ? 'Pribadi' : p.nama) + '</span></span></div></div>';
+    '<span class="tag" style="--c:' + p.warna + '"><i></i>' + esc(t.pemilik === (me() || {}).id ? 'Pribadi' : p.nama) + '</span>' +
+    (waktu ? '<span class="td-st">' + esc(waktu) + '</span>' : '') + '</span></div></div>';
+}
+// "Diedit hari ini 14.05" / "Dibuat Sen, 3 Des" — waktu lokal dari stempel ISO (UTC) dibuat/diubah
+function catatanWaktuLabel(t) {
+  var dib = Date.parse(t.dibuat || ''), diu = Date.parse(t.diubah || '');
+  var ts = isNaN(diu) ? dib : diu;
+  if (isNaN(ts)) return '';
+  var edit = !isNaN(dib) && !isNaN(diu) && diu - dib > 60000;
+  var d = new Date(ts), iso = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  var l = dayLabel(iso);
+  if (l === 'Hari ini' || l === 'Kemarin') l = l.toLowerCase() + ' ' + pad(d.getHours()) + '.' + pad(d.getMinutes());
+  else if (iso.slice(0, 4) !== todayISO().slice(0, 4)) l += ' ' + iso.slice(0, 4);
+  return (edit ? 'Diedit ' : 'Dibuat ') + l;
 }
 function bindTodoRows(root) {
   if (!root) return;
@@ -237,26 +250,24 @@ var TodoView = {
       '<div class="seg" role="group" aria-label="Filter to-do">' + [['untukku', 'Untukku'], ['bersama', 'Bersama'], ['semua', 'Semua']].map(function (x) {
         return '<button type="button" data-tf="' + x[0] + '" aria-pressed="' + (todoFilter() === x[0]) + '">' + x[1] + '</button>';
       }).join('') + '</div>' +
-      '<div class="todo-add"><input id="td-new" class="input" type="text" maxlength="120" placeholder="Tulis to-do, lalu Enter" autocomplete="off" enterkeyhint="done" aria-label="To-do baru">' +
-      '<button type="button" class="btn small ghost" id="td-time" aria-label="Tambah agenda (dengan tanggal & jam)">' + ICON.cal + '<span>Agenda</span></button></div>' +
-      '<p class="br-help" style="margin:-4px 0 12px">To-do tanpa waktu, tercatat tanggal dibuatnya. Butuh tanggal & jam? Pakai Agenda (tampil di Kalender & Google Calendar).</p>' +
-      '<div id="td-list"></div>';
+      '<div id="td-list" style="margin-top:14px"></div>' +
+      '<div class="agenda-dock todo-add"><input id="td-new" class="input" type="text" maxlength="120" placeholder="Tulis to-do, lalu Enter" autocomplete="off" enterkeyhint="done" aria-label="To-do baru">' +
+      '<button type="button" class="btn small" id="td-kirim" aria-label="Simpan to-do">' + ICON.plus + '</button></div>';
     $$('[data-tf]', el).forEach(function (b) { b.addEventListener('click', function () {
       S.prefs.todoFilter = b.getAttribute('data-tf'); persist();
       $$('[data-tf]', el).forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
       self.update(el);
     }); });
     var inp = $('#td-new', el);
-    inp.addEventListener('keydown', function (e) {
-      if (e.key !== 'Enter') return;
-      e.preventDefault();
-      var judul = inp.value.trim(); if (!judul) return;
-      if (simpanTodo({ judul: judul, pemilik: todoDefaultPemilik(), aturWaktu: false, durasi: C.TODO_DURASI }, null)) { inp.value = ''; }
-    });
-    $('#td-time', el).addEventListener('click', function () {
-      openTodoSheet(null, { judul: inp.value.trim(), agenda: true });
-      inp.value = '';
-    });
+    function tambah() {
+      var judul = inp.value.trim(); if (!judul) { inp.focus(); return; }
+      if (simpanTodo({ judul: judul, pemilik: todoDefaultPemilik(), aturWaktu: false, durasi: C.TODO_DURASI }, null)) { inp.value = ''; inp.focus(); }
+    }
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); tambah(); } });
+    var kirim = $('#td-kirim', el);
+    kirim.addEventListener('mousedown', function (e) { e.preventDefault(); });   // keyboard HP tetap terbuka
+    kirim.addEventListener('click', tambah);
+    agendaDockKeyboard($('.agenda-dock', el));
     this.update(el);
   },
   update: function (el) {
@@ -271,7 +282,7 @@ var TodoView = {
     if (!buka.length && !beres.length) html = '<div class="list">' + emptyIl('kosong-todo', 'Belum ada to-do. Tulis satu hal yang mau dikerjain hari ini.') + '</div>';
     else {
       html = buka.length ? '<div class="list todo-list">' + buka.map(todoRow).join('') + '</div>'
-        : '<div class="list">' + emptyIl('kosong-todo', 'Semua beres. Tulis to-do berikutnya di atas.') + '</div>';
+        : '<div class="list">' + emptyIl('kosong-todo', 'Semua beres. Tulis to-do berikutnya di bawah.') + '</div>';
       if (beres.length) html += '<section class="section"><div class="section-h"><h2>Selesai</h2><span class="aside">' + beres.length + ' terakhir</span></div><div class="list todo-list">' + beres.map(todoRow).join('') + '</div></section>';
     }
     box.innerHTML = html;

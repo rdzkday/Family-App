@@ -17,7 +17,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ✅ Live | **Beranda** (`/`) | Sapaan + status sinkron, pintasan ke semua fitur, ringkasan Kantong (sisa dompet RT, budget terpakai, saldo pribadi, 3 transaksi terakhir), catat transaksi cepat, to-do & catatan + tambah cepat, pengingat evaluasi bulanan, pilih mood → lanjut ke Daily Mood |
 | ✅ Live | **Pengaturan** (`/pengaturan/`, akses dari ikon gear di Beranda) | Halaman sendiri, expand-collapse per fitur, tombol kembali ke Beranda di kanan atas: Umum (tema, akun, sinkron, putuskan koneksi) · Kantong (budget, kantong, kategori, setoran di grafik) · Agenda (filter awal, status Google Calendar, jadwalkan evaluasi) · Komitmen · Daily Mood (profil, kondisi, prompt, cadangan) |
 | ✅ Live | **Kantong** (`/kantong/`) | Catat pengeluaran/pemasukan/transfer, 3 buku (Riki, Febie, Rumah Tangga), budget bulanan, talangan, reimburse, Ringkasan (donut per kategori), Riwayat + pencarian |
-| ✅ Live | **Agenda** (`/agenda/`) | Tab **To-do** (tanpa waktu, tercatat tanggal dibuat), **Catatan**, **Kalender** (grid bulan + agenda terdekat; agenda = tanggal-jam-durasi, masuk Google Calendar). Pemilik Riki/Febie/Bersama, filter Untukku/Bersama/Semua |
+| ✅ Live | **Agenda** (`/agenda/`) | Tab **To-do** (tanpa waktu, tercatat tanggal dibuat; input melayang di bawah), **Catatan** (tombol Tulis catatan melayang, preview menampilkan tanggal dibuat/diedit), **Kalender** (grid bulan + agenda terdekat; agenda = tanggal-jam-durasi, masuk Google Calendar). Pemilik Riki/Febie/Bersama, filter Untukku/Bersama/Semua |
 | ✅ Live | **Siklus** (lapisan di Kalender Agenda + kartu Beranda + Pengaturan › Siklus) | Catatan haid Febie: mulai/selesai/catatan, perkiraan berikutnya (rata-rata 6 jarak terakhir, ±2 hari). Mati secara default; Febie setuju teks privasi lalu memilih bagikan jadwal (default ya) & catatan (default tidak) ke Riki. Tiap orang bisa menampilkan/menyembunyikan Siklus untuk dirinya sendiri. Aturan dijalankan di server |
 | ✅ Live | **Komitmen** (`/komitmen/`) | Baca & cari pasal (Kesepakatan + Definisi A–Z), filter (pranikah, usulan, dicabut). Usul **pasal baru, ubah, cabut, keterangan** (baru/ganti/cabut) → **Lembar Pengesahan** (sebelum vs sesudah + alasan) → **tanda tangan dengan jari** berdua → berlaku. "Diskusikan dulu" menunda item; isi lembar berubah = TTD batal. Riwayat versi per pasal. Pasal pranikah hanya bisa diberi keterangan |
 | ✅ Live | **Daily Mood** (`/daily-mood/`, dulu Ruang Catat) | Jurnal mood harian + prompt (acak/custom), kalender mood, ringkasan periode → unduh/bagikan PDF, cadangan & pulihkan. Data pribadi di Supabase (pasangan tidak bisa baca) |
@@ -27,6 +27,11 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ✅ Live | **Tema & mode demo** | Gelap/terang berlaku di semua fitur. Mode demo mulai kosong, data hanya di HP |
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
+
+### Perubahan terbaru (Agenda)
+- To-do: tombol Agenda dihapus (agenda ditambah lewat tab Kalender). Input to-do pindah ke bawah, melayang di atas menu, ikut naik saat keyboard terbuka.
+- Catatan: tombol **Tulis catatan** jadi tombol melayang. Preview catatan menampilkan "Dibuat …" / "Diedit …".
+- Semua popup (sheet) bisa ditutup dengan menarik ke bawah.
 
 ### Yang baru di rilis ini (v1.8.0)
 - **Fitur modular:** admin memilih fitur aktif (Panel Admin › Fitur). Bisa dipakai hanya untuk keuangan, tanpa fitur lain.

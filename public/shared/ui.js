@@ -44,11 +44,54 @@ function openSheet(title, build) {
   };
   scrim.addEventListener('click', function () { api.close(); });
   $('[data-close]', sh).addEventListener('click', function () { api.close(); });
+  sheetDragClose(sh, scrim, api);
   sheetStack.push(api);
   history.pushState({ sheet: sheetStack.length }, '');
   build(api);
   requestAnimationFrame(function () { scrim.classList.add('show'); sh.classList.add('show'); });
   return api;
+}
+// tarik sheet ke bawah untuk menutup: aktif kalau isi sheet sudah di paling atas (tidak mengganggu scroll isi)
+function sheetDragClose(sh, scrim, api) {
+  var y0 = 0, t0 = 0, dy = 0, aktif = false, mungkin = false;
+  function bisaScrollAtas(el) {
+    for (; el && el !== sh; el = el.parentNode) if (el.scrollTop > 0 && el.scrollHeight > el.clientHeight) return true;
+    return false;
+  }
+  function lepas(tutup) {
+    aktif = false; mungkin = false;
+    sh.style.transition = ''; scrim.style.transition = '';
+    if (tutup) { sh.style.transform = ''; scrim.style.opacity = ''; api.close(); return; }
+    sh.style.transform = ''; scrim.style.opacity = '';
+  }
+  sh.addEventListener('touchstart', function (e) {
+    var tg = e.target;
+    if (e.touches.length !== 1 || sh.scrollTop > 0 || bisaScrollAtas(tg) ||
+      (tg.closest && tg.closest('canvas, input[type="range"], [data-nodrag]'))) { mungkin = false; return; }
+    y0 = e.touches[0].clientY; t0 = Date.now(); dy = 0; mungkin = true; aktif = false;
+  }, { passive: true });
+  sh.addEventListener('touchmove', function (e) {
+    if (!mungkin) return;
+    dy = e.touches[0].clientY - y0;
+    if (!aktif) {
+      if (dy < -4) { mungkin = false; return; }     // gerak ke atas = scroll biasa
+      if (dy < 8) return;
+      aktif = true;
+      sh.style.transition = 'none'; scrim.style.transition = 'none';
+      if (document.activeElement && sh.contains(document.activeElement)) document.activeElement.blur();
+    }
+    e.preventDefault();
+    var geser = Math.max(0, dy - 8);
+    sh.style.transform = 'translateY(' + geser + 'px)';
+    scrim.style.opacity = String(Math.max(0, 1 - geser / Math.max(sh.offsetHeight, 1)));
+  }, { passive: false });
+  function akhir() {
+    if (!aktif) { mungkin = false; return; }
+    var v = dy / Math.max(Date.now() - t0, 1);    // px/ms
+    lepas(dy > Math.min(140, sh.offsetHeight * 0.3) || v > 0.6);
+  }
+  sh.addEventListener('touchend', akhir);
+  sh.addEventListener('touchcancel', function () { if (aktif) lepas(false); mungkin = false; });
 }
 window.addEventListener('popstate', function () {
   if (ignorePop > 0) { ignorePop--; return; }
