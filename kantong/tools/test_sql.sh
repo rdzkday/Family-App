@@ -206,5 +206,15 @@ CJ='[{"tabel":"jurnal_pasangan","baris":{"id":"cj|isi|riki|H:2026-11-24","jenis"
 [ "$(q "select jsonb_array_length(kantong_muat()->'jurnal_pasangan')")" = "1" ] || { echo "jurnal_pasangan harus ada di kantong_muat"; exit 1; }
 [ "$(psql -qtA "$PGURL" -c "set role anon; select count(*) from jurnal_pasangan" 2>&1 | tr -d '\n' | grep -c 'permission denied\|^0$')" = "1" ] || { echo "anon harus ditolak di jurnal_pasangan"; exit 1; }
 echo "✓ couple journaling: jurnal_pasangan tersimpan, ikut snapshot, anon ditolak"
+
+# Hapus kategori: baris hapus untuk kategori & budget; tabel lain ditolak; nama yang sama bisa dipakai lagi dalam 1 panggilan
+q "insert into kategori (id, nama, buku) values ('h-a', 'Hiburan', 'riki')" >/dev/null
+q "insert into budget (id, bulan, buku, kategori, nominal) values ('2026-12|riki|h-a', '2026-12', 'riki', 'h-a', 5)" >/dev/null
+HP='[{"tabel":"kategori","hapus":true,"baris":{"id":"h-a"}},{"tabel":"budget","hapus":true,"baris":{"id":"2026-12|riki|h-a"}},{"tabel":"kategori","baris":{"id":"h-b","nama":"Hiburan","tipe":"Pengeluaran","buku":"riki","warna":"#FFFFFF","hitung":true,"aktif":true,"urutan":1,"induk":"","pos":""}}]'
+[ "$(q "select kantong_simpan('$HP'::jsonb)")" = "3" ] || { echo "hapus kategori harus 3 baris"; exit 1; }
+[ "$(q "select count(*) from kategori where id = 'h-a'")$(q "select count(*) from budget where kategori = 'h-a'")$(q "select count(*) from kategori where id = 'h-b'")" = "001" ] || { echo "kategori/budget harus terhapus, kategori baru masuk"; exit 1; }
+if q "select kantong_simpan('[{\"tabel\":\"transaksi\",\"hapus\":true,\"baris\":{\"id\":\"x\"}}]'::jsonb)" 2>/dev/null; then echo "hapus permanen transaksi harus ditolak"; exit 1; fi
+q "select kantong_simpan('[{\"tabel\":\"kategori\",\"hapus\":true,\"baris\":{\"id\":\"tidak-ada\"}}]'::jsonb)" >/dev/null   # idempoten
+echo "✓ hapus kategori: kategori & budget terhapus, tabel lain ditolak, idempoten"
 echo
 echo "semua tes SQL lulus"

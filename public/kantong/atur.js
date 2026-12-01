@@ -97,6 +97,7 @@ function openKategoriSheet(k, tipe, bukuId, onSaved) {
     : { nama: '', tipe: tipe || 'Pengeluaran', buku: [bukuId || me().buku], warna: PALETTE[d.Kategori.length % PALETTE.length], hitung: true, aktif: true, induk: '', pos: '' };
   var punyaSub = !!k && d.Kategori.some(function (x) { return x.induk === k.id; });
   var editable = !k || f.buku.some(function (b) { return canWrite(b); });
+  var bolehHapus = !!k && !C.isSistem(k) && f.buku.every(function (b) { return canWrite(b); });
   openSheet(k ? (editable ? 'Ubah kategori' : k.nama) : 'Kategori ' + f.tipe.toLowerCase(), function (sh) {
     // pilih induk: kategori induk dengan tipe sama di buku yang bisa ditulis. Kategori yang punya sub tidak bisa jadi sub.
     function indukHtml() {
@@ -128,7 +129,8 @@ function openKategoriSheet(k, tipe, bukuId, onSaved) {
         '<div class="field"><span class="lbl">Warna</span><div class="swatches">' + PALETTE.map(function (c) { return '<button type="button" data-cw="' + c + '" aria-label="Warna ' + c + '" aria-pressed="' + (f.warna.toUpperCase() === c) + '" style="--c:' + c + '"' + (editable ? '' : ' disabled') + '></button>'; }).join('') + '</div></div>' +
         (editable ? toggleHtml('c-hitung', f.tipe === 'Pemasukan' ? 'Hitung sebagai pemasukan' : 'Hitung ke pengeluaran & budget', f.tipe === 'Pemasukan' ? 'Matikan untuk uang titipan atau reimburse' : 'Matikan untuk pos yang tidak ingin dianalisis', f.hitung) : '') +
         (k && editable ? toggleHtml('c-aktif', 'Aktif', 'Kategori nonaktif tetap muncul di riwayat', f.aktif) : '') +
-        (editable ? '<div class="err" id="c-err"></div><button class="btn" id="c-save">Simpan kategori</button>' : '');
+        (editable ? '<div class="err" id="c-err"></div><button class="btn" id="c-save">Simpan kategori</button>' : '') +
+        (bolehHapus ? '<button class="btn danger" id="c-hapus">Hapus kategori</button>' : '');
       if (!editable) return;
       $('#c-nama', sh.el).addEventListener('input', function (e) { f.nama = e.target.value; });
       $$('[data-ci]', sh.el).forEach(function (b) { b.addEventListener('click', function () {
@@ -145,10 +147,84 @@ function openKategoriSheet(k, tipe, bukuId, onSaved) {
       }); });
       $$('[data-cw]', sh.el).forEach(function (b) { b.addEventListener('click', function () { f.warna = b.getAttribute('data-cw'); $$('[data-cw]', sh.el).forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); }); });
       bindToggle(sh.el, 'c-hitung', f, 'hitung'); bindToggle(sh.el, 'c-aktif', f, 'aktif');
+      if ($('#c-hapus', sh.el)) $('#c-hapus', sh.el).addEventListener('click', function () { openHapusKategoriSheet(k, sh); });
       $('#c-save', sh.el).addEventListener('click', function () {
         var btn = this; btn.disabled = true;
         settingCall('kategori.save', { id: f.id, nama: f.nama, tipe: f.tipe, buku: f.buku.join(','), warna: f.warna, hitung: f.hitung, aktif: f.aktif, induk: f.induk, pos: f.pos }, 'Kategori disimpan')
           .then(function (res) { sh.close(); refresh(); if (onSaved) onSaved(res.kategori); }, function (e) { btn.disabled = false; $('#c-err', sh.el).textContent = e.message; });
+      });
+    }
+    draw();
+  });
+}
+
+// Hapus kategori: sub-nya dipindah (ke kategori lain / kategori baru / jadi kategori utama),
+// transaksinya dipindah ke kategori pengganti, budget-nya ikut ke induk pengganti. Aturan lengkap di core.js (kategori.delete).
+function openHapusKategoriSheet(k, parentSheet) {
+  var d = db(), kmap = C.byId(d.Kategori), scope = C.scopeOf(k);
+  var subs = d.Kategori.filter(function (x) { return x.induk === k.id; }).sort(function (a, b) { return a.urutan - b.urutan; });
+  var dalam = function (x) { return scope.every(function (b) { return C.scopeOf(x).indexOf(b) >= 0; }); };
+  // calon induk tujuan sub: kategori utama lain, tipe sama, di buku yang sama
+  var calonInduk = d.Kategori.filter(function (x) {
+    return x.id !== k.id && !x.induk && !C.isSistem(x) && x.tipe === k.tipe && C.bool(x.aktif) && dalam(x);
+  }).sort(function (a, b) { return a.urutan - b.urutan; });
+  // calon pengganti transaksi: kategori aktif tipe sama (utama & sub), kecuali yang dihapus & sub-nya
+  var calonTx = katUrutPohon(d.Kategori.filter(function (x) {
+    return x.id !== k.id && x.induk !== k.id && !C.isSistem(x) && x.tipe === k.tipe && C.bool(x.aktif) && dalam(x);
+  }));
+  var f = { mode: subs.length ? (calonInduk.length ? 'pindah' : 'baru') : '', ke: (calonInduk[0] || {}).id || '', nama: subs.length && !calonInduk.length ? k.nama : '', tx: '' };
+  openSheet('Hapus ' + k.nama, function (sh) {
+    function tujuanSubNama() {
+      if (f.mode === 'pindah') return (kmap[f.ke] || {}).nama || '';
+      if (f.mode === 'baru') return f.nama.trim();
+      return '';
+    }
+    function draw() {
+      var html = '<p class="faint" style="font-size:13px;margin:0 0 16px">' +
+        (k.induk ? 'Sub-kategori dari <b>' + esc((kmap[k.induk] || {}).nama || '') + '</b>. ' : '') +
+        'Kategori dihapus permanen. Transaksi lama tidak hilang, hanya pindah kategori.</p>';
+      if (subs.length) {
+        html += '<div class="field"><span class="lbl">' + subs.length + ' sub-kategori: ' + esc(subs.map(function (x) { return x.nama; }).join(', ')) + '</span>' +
+          '<div class="seg" style="margin-top:8px">' + [['pindah', 'Pindah ke lain'], ['baru', 'Kategori baru'], ['utama', 'Jadi utama']].map(function (m) {
+            return '<button type="button" data-hm="' + m[0] + '" aria-pressed="' + (f.mode === m[0]) + '"' + (m[0] === 'pindah' && !calonInduk.length ? ' disabled' : '') + '>' + m[1] + '</button>';
+          }).join('') + '</div></div>';
+        if (f.mode === 'pindah') {
+          html += '<div class="field"><span class="lbl">Pindahkan sub ke</span><div class="chips wrap">' + calonInduk.map(function (x) {
+            return '<button type="button" class="chip" data-hk="' + esc(x.id) + '" aria-pressed="' + (f.ke === x.id) + '" style="--c:' + x.warna + '"><span class="dot" style="background:' + x.warna + '"></span>' + esc(x.nama) + '</button>';
+          }).join('') + '</div></div>';
+        } else if (f.mode === 'baru') {
+          html += '<div class="field"><label for="h-nama">Nama kategori baru</label><input id="h-nama" class="input" maxlength="40" value="' + esc(f.nama) + '" placeholder="mis. Operasional rumah">' +
+            '<p class="faint" style="font-size:12px;margin:6px 0 0">Ikut buku, warna, dan pos budget "' + esc(k.nama) + '".</p></div>';
+        } else {
+          html += '<p class="faint" style="font-size:12px;margin:-8px 0 16px">Tiap sub jadi kategori utama sendiri.</p>';
+        }
+      }
+      var otomatis = tujuanSubNama() || (k.induk ? (kmap[k.induk] || {}).nama : '');
+      html += '<div class="field"><label for="h-tx">Transaksi di kategori ini pindah ke</label><select id="h-tx" class="input">' +
+        '<option value="">' + (otomatis ? esc(otomatis) + ' (otomatis)' : 'Pilih kategori…') + '</option>' +
+        calonTx.map(function (x) {
+          var sub = !!x.induk && !!kmap[x.induk];
+          return '<option value="' + esc(x.id) + '"' + (f.tx === x.id ? ' selected' : '') + '>' + (sub ? '— ' : '') + esc(x.nama) + '</option>';
+        }).join('') + '</select>' +
+        '<p class="faint" style="font-size:12px;margin:6px 0 0">Kalau belum ada transaksi, boleh dikosongkan. Budget ikut ke kategori utama pengganti.</p></div>' +
+        '<div class="err" id="h-err"></div><button class="btn" id="h-go" style="background:var(--over)">Hapus kategori</button>';
+      sh.el.innerHTML = html;
+      $$('[data-hm]', sh.el).forEach(function (b) { b.addEventListener('click', function () { f.mode = b.getAttribute('data-hm'); if (f.mode === 'baru' && !f.nama) f.nama = k.nama; draw(); }); });
+      $$('[data-hk]', sh.el).forEach(function (b) { b.addEventListener('click', function () { f.ke = b.getAttribute('data-hk'); draw(); }); });
+      var nm = $('#h-nama', sh.el);
+      if (nm) { nm.addEventListener('input', function () { f.nama = nm.value; }); nm.addEventListener('change', draw); }
+      $('#h-tx', sh.el).addEventListener('change', function (e) { f.tx = e.target.value; });
+      $('#h-go', sh.el).addEventListener('click', function () {
+        if (subs.length && f.mode === 'baru' && !f.nama.trim()) { $('#h-err', sh.el).textContent = 'Isi nama kategori baru'; return; }
+        var info = subs.length ? (f.mode === 'utama' ? 'Sub jadi kategori utama. ' : 'Sub pindah ke "' + tujuanSubNama() + '". ') : '';
+        if (!confirm('Hapus kategori "' + k.nama + '"? ' + info + 'Tidak bisa dibatalkan.')) return;
+        var btn = this; btn.disabled = true;
+        var p = { id: k.id, tx_ke: f.tx };
+        if (subs.length) { p.sub_ke = f.mode === 'pindah' ? f.ke : f.mode === 'baru' ? '_baru' : ''; p.nama_baru = f.nama.trim(); }
+        S.months = {};   // transaksi semua bulan dimuat ulang dengan kategori baru
+        settingCall('kategori.delete', p, 'Kategori "' + k.nama + '" dihapus').then(function () {
+          sh.close(); if (parentSheet) parentSheet.close(); refresh();
+        }, function (e) { btn.disabled = false; $('#h-err', sh.el).textContent = e.message; });
       });
     }
     draw();

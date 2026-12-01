@@ -8,6 +8,18 @@ var TPL_LEVEL_INFO = {
   menengah: ['Menengah', 'Plus sub-kategori yang sering dipakai'],
   detail: ['Detail', 'Paling rinci, buat yang suka mencatat detail']
 };
+// Template sekarang 1 daftar (semua level isinya sama): pilihan level disembunyikan.
+function tplSatuLevel(b) {
+  var j = C.jenisTemplate(b), n = C.templateDaftar(j, C.TEMPLATE_LEVEL[0]).length;
+  return C.TEMPLATE_LEVEL.every(function (lv) { return C.templateDaftar(j, lv).length === n; });
+}
+function tplLevelHtml(b, level) {
+  if (tplSatuLevel(b)) return '';
+  return '<div class="tpl-levels">' + C.TEMPLATE_LEVEL.map(function (lv) {
+    return '<button type="button" class="tpl-level" data-lv="' + lv + '" aria-pressed="' + (level === lv) + '"><span class="t1">' + TPL_LEVEL_INFO[lv][0] + '</span>' +
+      '<span class="t2">' + TPL_LEVEL_INFO[lv][1] + '</span><span class="n num">' + C.templateDaftar(C.jenisTemplate(b), lv).length + ' kategori</span></button>';
+  }).join('') + '</div>';
+}
 function bukuSistemNama(b) { return b.tipe === 'Bersama' ? b.nama : 'Pribadi ' + b.nama; }
 function manajerOf(b) { return b && b.manajer ? userName(b.manajer) : ''; }
 function bolehRencana(bukuId) { return C.bolehAturRencana(db(), me(), bukuId); }
@@ -79,15 +91,14 @@ function wizardHtml() {
   var head = '<div class="tpl-step">Langkah ' + st.step + ' dari 4 · ' + esc(bukuSistemNama(b)) + '</div>';
   var body = '';
   if (st.step === 1) {
-    body = '<h2 class="tpl-title">Pilih template kategori</h2><p class="tpl-lead">Kategori langsung terisi. Bisa diubah kapan saja di Pengaturan.</p>' +
-      '<div class="tpl-levels">' + C.TEMPLATE_LEVEL.map(function (lv) {
-        var n = C.templateDaftar(C.jenisTemplate(b), lv).length;
-        return '<button type="button" class="tpl-level" data-lv="' + lv + '" aria-pressed="' + (st.level === lv) + '"><span class="t1">' + TPL_LEVEL_INFO[lv][0] + '</span>' +
-          '<span class="t2">' + TPL_LEVEL_INFO[lv][1] + '</span><span class="n num">' + n + ' kategori</span></button>';
-      }).join('') + '</div>' +
+    var satu = tplSatuLevel(b);
+    body = '<h2 class="tpl-title">' + (satu ? 'Pakai template kategori?' : 'Pilih template kategori') + '</h2><p class="tpl-lead">' +
+      (satu ? tplDaftar(st).length + ' kategori ' + (b.tipe === 'Bersama' ? 'bersama' : 'personal') + ' langsung terisi. ' : 'Kategori langsung terisi. ') +
+      'Bisa ditambah, diubah, dan dihapus kapan saja di Pengaturan.</p>' +
+      tplLevelHtml(b, st.level) +
       '<div class="tpl-nav"><button type="button" class="btn ghost" data-tpl="kosong">Mulai kosong</button><button type="button" class="btn" data-tpl="next">Lihat isinya</button></div>';
   } else if (st.step === 2) {
-    body = '<h2 class="tpl-title">Isi template ' + TPL_LEVEL_INFO[st.level][0] + '</h2><p class="tpl-lead">Yang namanya sudah ada di buku ini akan dilewati.</p>' +
+    body = '<h2 class="tpl-title">Isi template' + (tplSatuLevel(b) ? '' : ' ' + TPL_LEVEL_INFO[st.level][0]) + '</h2><p class="tpl-lead">Yang namanya sudah ada di buku ini akan dilewati.</p>' +
       tplPreviewHtml(tplDaftar(st)) + '<div class="tpl-nav"><button type="button" class="btn ghost" data-tpl="back">Kembali</button><button type="button" class="btn" data-tpl="next">Lanjut</button></div>';
   } else if (st.step === 3) {
     body = '<h2 class="tpl-title">Penghasilan per bulan</h2><p class="tpl-lead">Dipakai untuk membagi budget 40:30:20:10 ke kategori. ' +
@@ -239,9 +250,7 @@ function openTemplateSheet() {
       sh.el.innerHTML = (bisa.length > 1 ? '<div class="field"><span class="lbl">Buku</span><div class="chips wrap">' + bisa.map(function (x) {
         return '<button type="button" class="chip" data-tb="' + esc(x.id) + '" aria-pressed="' + (f.buku === x.id) + '" style="--c:' + bukuColor(x.id) + '"><span class="dot" style="background:' + bukuColor(x.id) + '"></span>' + esc(x.nama) + '</button>';
       }).join('') + '</div></div>' : '') +
-        '<div class="tpl-levels">' + C.TEMPLATE_LEVEL.map(function (lv) {
-          return '<button type="button" class="tpl-level" data-lv="' + lv + '" aria-pressed="' + (f.level === lv) + '"><span class="t1">' + TPL_LEVEL_INFO[lv][0] + '</span><span class="t2">' + TPL_LEVEL_INFO[lv][1] + '</span><span class="n num">' + C.templateDaftar(C.jenisTemplate(b), lv).length + ' kategori</span></button>';
-        }).join('') + '</div>' +
+        tplLevelHtml(b, f.level) +
         '<p class="hint">' + baru + ' kategori baru, ' + (list.length - baru) + ' sudah ada (dilewati).</p>' + tplPreviewHtml(list) +
         '<div class="err" id="ts-err"></div><button class="btn" id="ts-save"' + (baru ? '' : ' disabled') + '>Tambahkan ' + baru + ' kategori</button>';
       $$('[data-tb]', sh.el).forEach(function (x) { x.addEventListener('click', function () { f.buku = x.getAttribute('data-tb'); draw(); }); });

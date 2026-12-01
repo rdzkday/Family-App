@@ -70,6 +70,11 @@ function mockDb() {
       for (const r of rows) {
         assert.ok(tabel[r.tabel], 'tabel tidak dikenal ' + r.tabel);
         const i = tabel[r.tabel].findIndex((x) => x.id === r.baris.id);
+        if (r.hapus) {   // sama dengan kantong_simpan: hanya kategori & budget yang boleh dihapus permanen
+          assert.ok(['kategori', 'budget'].includes(r.tabel), 'hapus permanen ditolak untuk ' + r.tabel);
+          if (i >= 0) tabel[r.tabel].splice(i, 1);
+          continue;
+        }
         if (i >= 0) tabel[r.tabel][i] = r.baris; else tabel[r.tabel].push(r.baris);
       }
       return { ok: true, status: 200, text: async () => String(rows.length) };
@@ -361,13 +366,30 @@ function mockGoogle() {
     assert.strictEqual(n.error, 'Hanya manajer keuangan yang bisa mengatur ini');
     const tp = ok(await call(R, 'kategori.template', { buku: 'riki', level: 'menengah' }));
     assert.ok(tp.dibuat > 10);
-    const sub = db.tabel.kategori.find((k) => k.buku === 'riki' && k.induk);
-    assert.ok(sub && sub.pos, 'induk & pos tersimpan di Postgres');
+    const induk = db.tabel.kategori.find((k) => k.id === 'riki-makan-jajan');
+    assert.ok(induk && induk.pos === 'kebutuhan', 'pos tersimpan di Postgres');
+    ok(await call(R, 'kategori.save', { nama: 'Kopi', tipe: 'Pengeluaran', buku: 'riki', induk: induk.id }));
+    const sub = db.tabel.kategori.find((k) => k.buku === 'riki' && k.induk === induk.id);
+    assert.ok(sub && sub.pos === 'kebutuhan', 'induk & pos sub tersimpan di Postgres');
     const rb = ok(await call(R, 'budget.rencana', { buku: 'riki', penghasilan: 10000000, bulan: '2026-11' }));
-    assert.strictEqual(rb.total, 10000000);
+    assert.strictEqual(rb.total, 4000000, 'template pribadi hanya pos kebutuhan (40%)');
     const br = db.tabel.buku.find((b) => b.id === 'riki');
     assert.strictEqual(br.penghasilan, 10000000, 'penghasilan = angka (bigint)'); assert.strictEqual(br.rasio, '40,30,20,10');
     assert.strictEqual(ok(await call(R, 'bootstrap', {})).rencana.riki.penghasilan, 10000000);
+  });
+  await t('hapus kategori lewat Edge Function: baris kategori & budget terhapus di Postgres, sub & transaksi pindah', async () => {
+    const induk = db.tabel.kategori.find((k) => k.id === 'riki-makan-jajan');
+    const sub = db.tabel.kategori.find((k) => k.induk === induk.id);
+    const tujuan = db.tabel.kategori.find((k) => k.id === 'riki-cafe-hangout');
+    assert.ok(db.tabel.budget.some((b) => b.kategori === induk.id), 'ada budget sebelum hapus');
+    const r = ok(await call(R, 'kategori.delete', { id: induk.id, sub_ke: tujuan.id }));
+    assert.strictEqual(r.sub, 1);
+    assert.ok(!db.tabel.kategori.some((k) => k.id === induk.id), 'kategori hilang dari Postgres');
+    assert.strictEqual(db.tabel.kategori.find((k) => k.id === sub.id).induk, tujuan.id);
+    assert.ok(!db.tabel.budget.some((b) => b.kategori === induk.id), 'budget lama hilang');
+    assert.ok(db.tabel.budget.some((b) => b.kategori === tujuan.id && b.nominal > 0), 'budget pindah ke tujuan');
+    const g = await call(I, 'kategori.delete', { id: tujuan.id, sub_ke: '' });
+    assert.strictEqual(g.ok, false, 'buku orang lain ditolak');
   });
   await t('couple journaling lewat Edge Function: aktif setelah dua persetujuan, harian privat sampai dibagikan', async () => {
     assert.strictEqual(ok(await call(R, 'cj.setuju', { setuju: true })).aktif, false);

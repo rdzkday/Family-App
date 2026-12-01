@@ -44,7 +44,7 @@ var KantongCore = (function () {
   var KAT_SETORAN_MASUK = 'setoran-rt-in'; // pemasukan otomatis di sisi dompet bersama
   var TIPE_TX = ['Pengeluaran', 'Pemasukan', 'Transfer'];
   var JENIS_KANTONG = ['Cash', 'Debit', 'E-wallet', 'Kredit'];
-  var VERSION = '1.10.0';
+  var VERSION = '1.11.0';
   // ---------- to-do ----------
   var TODO_BERSAMA = 'bersama';          // pemilik to-do bersama (selain itu: id user)
   var TODO_DURASI = 30;                  // menit, dipakai kalau jam diisi tapi durasi kosong
@@ -255,33 +255,42 @@ var KantongCore = (function () {
   // Template disimpan di kode (bukan database) supaya gampang diedit. Tiap baris: [nama, level minimal, pos, sub].
   // Level: s = Simpel, m = Menengah, d = Detail. Level lebih tinggi selalu memuat isi level di bawahnya.
   // Pos: K = kebutuhan, C = cicilan, T = tabungan, S = sosial. Sub: [nama, level minimal]. Kategori Pemasukan tanpa pos & budget.
+  // Isi = daftar kategori keluarga yang biasa dipakai (Personal & Bersama). Semua di level s, jadi ketiga level isinya sama.
   var TEMPLATE_KATEGORI = {
     pribadi: {
       pengeluaran: [
-        ['Makan & jajan', 's', 'K', [['Makan', 'm'], ['Kopi & jajan', 'm'], ['Makan siang kantor', 'd']]],
-        ['Transportasi', 's', 'K', [['Bensin', 'm'], ['Ojek & transport umum', 'm'], ['Parkir & tol', 'm'], ['Servis kendaraan', 'd']]],
-        ['Pulsa & internet', 's', 'K', []],
-        ['Kebutuhan pribadi', 's', 'K', [['Perawatan diri', 'm'], ['Pakaian', 'm'], ['Kesehatan', 'm'], ['Potong rambut', 'd'], ['Olahraga', 'd']]],
-        ['Pengembangan diri', 'd', 'K', [['Buku', 'd'], ['Kursus', 'd']]],
-        ['Hiburan', 's', 'K', [['Langganan', 'm'], ['Nongkrong', 'm'], ['Hobi', 'd'], ['Liburan', 'd']]],
-        ['Cicilan & utang', 's', 'C', [['Kartu kredit', 'm'], ['Paylater', 'm'], ['Cicilan gadget', 'd'], ['Pinjaman', 'd']]],
-        ['Tabungan & investasi', 's', 'T', [['Dana darurat', 'm'], ['Investasi', 'm'], ['Tabungan tujuan', 'd'], ['Reksa dana', 'd'], ['Emas', 'd']]],
-        ['Sosial & sedekah', 's', 'S', [['Sedekah', 'm'], ['Hadiah', 'm'], ['Zakat', 'd'], ['Kondangan', 'd'], ['Bantu keluarga', 'd']]]
+        ['Makan/jajan', 's', 'K', []],
+        ['Ojol/taxi', 's', 'K', []],
+        ['Kendaraan pribadi', 's', 'K', []],
+        ['Emoney', 's', 'K', []],
+        ['Bank', 's', 'K', []],
+        ['Paket data', 's', 'K', []],
+        ['Cafe/hangout', 's', 'K', []],
+        ['Lain-lain', 's', 'K', []]
       ],
-      pemasukan: [['Gaji', 's'], ['Bonus', 'm'], ['Freelance', 'm'], ['THR', 'd'], ['Hasil investasi', 'd'], ['Pemasukan lain', 's']]
+      pemasukan: [['Gaji', 's'], ['Bonus', 's'], ['Freelance', 's'], ['THR', 's'], ['Hasil investasi', 's'], ['Pemasukan lain', 's']]
     },
     rt: {
       pengeluaran: [
-        ['Belanja dapur', 's', 'K', [['Sayur & lauk', 'm'], ['Bumbu & sembako', 'm'], ['Galon & gas', 'm']]],
-        ['Tagihan rumah', 's', 'K', [['Listrik', 'm'], ['Air', 'm'], ['Internet', 'm'], ['IPL/iuran', 'd'], ['Asuransi', 'd']]],
-        ['Kebutuhan rumah', 's', 'K', [['Kebersihan', 'm'], ['Perlengkapan rumah', 'm'], ['Perbaikan rumah', 'd'], ['ART/laundry', 'd']]],
-        ['Transportasi keluarga', 's', 'K', []],
-        ['Kesehatan keluarga', 's', 'K', [['Obat', 'm'], ['Dokter', 'm']]],
-        ['Anak', 'd', 'K', [['Kebutuhan anak', 'd'], ['Pendidikan', 'd']]],
-        ['Hiburan keluarga', 'd', 'K', [['Makan di luar', 'd'], ['Langganan', 'd']]],
-        ['Cicilan', 's', 'C', [['Cicilan rumah', 'm'], ['Cicilan kendaraan', 'm']]],
-        ['Tabungan bersama', 's', 'T', [['Dana darurat', 'm'], ['Liburan', 'm'], ['Pendidikan anak', 'd'], ['Investasi', 'd']]],
-        ['Sosial & keluarga besar', 's', 'S', [['Orang tua', 'm'], ['Sedekah', 'm'], ['Kondangan', 'd'], ['Zakat', 'd']]]
+        ['Cicilan', 's', 'C', []],
+        ['Operasional rumah', 's', 'K', []],
+        ['Belanja bulanan', 's', 'K', []],
+        ['Bahan makanan', 's', 'K', []],
+        ['Perabotan rumah tangga', 's', 'K', []],
+        ['Laundry', 's', 'K', []],
+        ['Fashion', 's', 'K', []],
+        ['Kesehatan', 's', 'K', []],
+        ['Pendidikan', 's', 'K', []],
+        ['Hiburan', 's', 'K', []],
+        ['Sosial', 's', 'S', []],
+        ['Sumbangan keluarga', 's', 'S', []],
+        ['Subscription', 's', 'K', []],
+        ['Personal care', 's', 'K', []],
+        ['Belanja barang', 's', 'K', []],
+        ['Work', 's', 'K', []],
+        ['Modal usaha', 's', 'T', []],
+        ['Bangun rumah', 's', 'T', []],
+        ['Tak terduga', 's', 'K', []]
       ],
       // Setoran dari pribadi dibuat otomatis oleh sistem, jadi tidak ada di sini
       pemasukan: [['Pemasukan lain', 's']]
@@ -292,7 +301,8 @@ var KantongCore = (function () {
   var POS_NAMA = { kebutuhan: 'Kebutuhan', cicilan: 'Cicilan', tabungan: 'Tabungan', sosial: 'Sosial' };
   var POS_KODE = { K: 'kebutuhan', C: 'cicilan', T: 'tabungan', S: 'sosial' };
   var RASIO_BAKU = '40,30,20,10';
-  var TEMPLATE_WARNA = ['#FFC2B0', '#B8D4FF', '#A8E0E8', '#C9B8FF', '#FFE29A', '#FFC6DA', '#F4B8B8', '#B8E6CF', '#E3C6F2', '#FFD6A5'];
+  var TEMPLATE_WARNA = ['#FFC2B0', '#B8D4FF', '#A8E0E8', '#C9B8FF', '#FFE29A', '#FFC6DA', '#F4B8B8', '#B8E6CF', '#E3C6F2', '#FFD6A5',
+    '#C6EBA8', '#D5DCE6', '#F7D9C4', '#BFE3F5', '#E8E1A6', '#D9C2FF'];
   var WARNA_MASUK = ['#34D399', '#5EEAD4', '#6EE7B7', '#A7F3D0', '#99F6E4', '#86EFAC'];
   var KAT_SISTEM = [KAT_REIMBURSE, KAT_SETORAN, KAT_SETORAN_MASUK];
 
@@ -2172,6 +2182,86 @@ var KantongCore = (function () {
         hasilT.kategori = sortBy(db.Kategori, 'urutan');
         return hasilT;
       }
+      case 'kategori.delete': {
+        // payload: { id, sub_ke: '' (sub jadi kategori utama) | id induk lain | '_baru', nama_baru, tx_ke: id kategori pengganti }
+        // Semua dicek dulu, baru ditulis (batch tidak boleh menyisakan tulisan setengah jadi).
+        var kmapH = byId(db.Kategori), kh = kmapH[String(payload.id || '')];
+        if (!kh) return { id: String(payload.id || '') };     // idempoten
+        if (isSistem(kh)) throw err('Kategori otomatis tidak bisa dihapus');
+        var scopeH = scopeOf(kh);
+        if (!scopeH.every(function (b) { return canWrite(db, user, b); })) throw err('Tidak bisa menghapus kategori buku orang lain');
+        var subsH = db.Kategori.filter(function (x) { return x.induk === kh.id; });
+        var subKe = subsH.length ? String(payload.sub_ke || '') : '', indukBaru = null;
+        var tujuanSub = null;   // kategori induk tujuan sub (lama atau baru)
+        if (subKe === '_baru') {
+          var namaB = String(payload.nama_baru || '').trim().slice(0, 40);
+          if (!namaB) throw err('Isi nama kategori baru');
+          var kembarB = kategoriKembar(db, namaB, scopeH, '', kh.id);
+          if (kembarB) throw err('Kategori "' + kembarB.nama + '" sudah ada. Pilih "Pindah ke kategori lain".');
+          var idB = slug(scopeH[0] + ' ' + namaB);
+          if (!idB || kmapH[idB]) idB = (idB || 'kat') + '-' + Math.random().toString(36).slice(2, 6);
+          indukBaru = { id: idB, nama: namaB, tipe: kh.tipe, buku: kh.buku, warna: kh.warna, hitung: bool(kh.hitung), aktif: true,
+            urutan: num(kh.urutan), induk: '', pos: kh.tipe === 'Pemasukan' ? '' : String(kh.pos || '') };
+          tujuanSub = indukBaru;
+        } else if (subKe) {
+          tujuanSub = kmapH[subKe];
+          if (!tujuanSub || tujuanSub.id === kh.id) throw err('Kategori tujuan sub tidak ditemukan');
+          if (tujuanSub.induk) throw err('Sub hanya bisa dipindah ke kategori utama');
+          if (isSistem(tujuanSub)) throw err('Kategori otomatis tidak bisa punya sub');
+          if (tujuanSub.tipe !== kh.tipe) throw err('Tipe kategori tujuan harus sama');
+        }
+        subsH.forEach(function (s) {
+          if (tujuanSub) {
+            if (!scopeOf(s).every(function (b) { return scopeOf(tujuanSub).indexOf(b) >= 0; })) throw err('Kategori tujuan harus di buku yang sama');
+            var dobelS = !indukBaru && kategoriKembar(db, s.nama, scopeOf(s), tujuanSub.id, s.id);
+            if (dobelS && bool(s.aktif)) throw err('Sub "' + s.nama + '" sudah ada di ' + tujuanSub.nama + '. Ganti nama salah satunya dulu.');
+          } else if (bool(s.aktif)) {
+            var dobelU = kategoriKembar(db, s.nama, scopeOf(s), '', s.id);
+            if (dobelU && dobelU.id !== kh.id) throw err('Kategori utama "' + s.nama + '" sudah ada. Ganti nama sub-nya dulu atau pindahkan ke kategori lain.');
+          }
+        });
+        // kategori pengganti untuk transaksi: pilihan user, atau tujuan sub, atau induknya (kalau yang dihapus sub)
+        var txH = db.Transaksi.filter(function (t) { return t.kategori === kh.id; });
+        var txKe = String(payload.tx_ke || '') || (tujuanSub ? tujuanSub.id : '') || String(kh.induk || '');
+        var penggantiH = txKe === (indukBaru && indukBaru.id) ? indukBaru : kmapH[txKe];
+        if (penggantiH && penggantiH.id === kh.id) penggantiH = null;
+        if (txH.length) {
+          if (!penggantiH) throw err('Ada ' + txH.length + ' transaksi di kategori ini. Pilih kategori pengganti.');
+          if (isSistem(penggantiH)) throw err('Kategori otomatis tidak bisa dipilih sebagai pengganti');
+          if (penggantiH.tipe !== kh.tipe) throw err('Tipe kategori pengganti harus sama');
+          var bukuTx = {}; txH.forEach(function (t) { if (!t.dihapus) bukuTx[t.buku] = 1; });
+          Object.keys(bukuTx).forEach(function (b) {
+            if (scopeOf(penggantiH).indexOf(b) < 0) throw err('Kategori pengganti tidak tersedia di buku ' + ((byId(db.Buku)[b] || {}).nama || b));
+          });
+        }
+        // --- tulis ---
+        store.remove('Kategori', kh.id);   // dihapus dulu supaya nama yang sama bisa dipakai kategori baru
+        if (indukBaru) { store.upsert('Kategori', indukBaru); kmapH[indukBaru.id] = indukBaru; }
+        subsH.forEach(function (s) {
+          var us = clone(s);
+          us.induk = tujuanSub ? tujuanSub.id : '';
+          us.pos = tujuanSub ? String(tujuanSub.pos || '') : String(kh.pos || '');
+          store.upsert('Kategori', us); kmapH[us.id] = us;
+        });
+        txH.forEach(function (t) { var ut = clone(t); ut.kategori = penggantiH.id; ut.diubah = nowIso; store.upsert('Transaksi', ut); });
+        // budget (hanya di induk): digabung ke induk pengganti kalau ada di buku yang sama, selain itu dihapus
+        var indukG = penggantiH ? kmapH[indukDari(kmapH, penggantiH.id)] : (tujuanSub || null);
+        var budgetMap = byId(db.Budget), budgetPindah = 0;
+        db.Budget.filter(function (r) { return r.kategori === kh.id; }).forEach(function (r) {
+          store.remove('Budget', r.id); delete budgetMap[r.id];
+          if (indukG && indukG.id !== kh.id && scopeOf(indukG).indexOf(r.buku) >= 0) {
+            var gid = r.bulan + '|' + r.buku + '|' + indukG.id, g = budgetMap[gid];
+            var row = { id: gid, bulan: r.bulan, buku: r.buku, kategori: indukG.id, nominal: (g ? num(g.nominal) : 0) + num(r.nominal) };
+            store.upsert('Budget', row); budgetMap[gid] = row; budgetPindah++;
+          } else {
+            // bulan itu tetap punya snapshot sendiri supaya budget bulan lain tidak ikut berubah
+            var sisa = Object.keys(budgetMap).some(function (id) { var x = budgetMap[id]; return x.bulan === r.bulan && x.buku === r.buku; });
+            if (!sisa) { var ph = { id: r.bulan + '|' + r.buku + '|_', bulan: r.bulan, buku: r.buku, kategori: '_', nominal: 0 }; store.upsert('Budget', ph); budgetMap[ph.id] = ph; }
+          }
+        });
+        return { id: kh.id, sub: subsH.length, transaksi: txH.length, budget_pindah: budgetPindah,
+          kategori_baru: indukBaru, pengganti: penggantiH ? penggantiH.id : '' };
+      }
       case 'buku.manajer': {
         var bm = byId(db.Buku)[String(payload.buku || '')];
         if (!bm || bm.tipe !== 'Bersama') throw err('Manajer keuangan hanya untuk buku bersama');
@@ -2286,7 +2376,8 @@ var KantongCore = (function () {
         var row = {}; SCHEMA[t].forEach(function (h) { row[h] = obj[h] === undefined ? '' : obj[h]; });
         for (var i = 0; i < data[t].length; i++) if (data[t][i].id === row.id) { data[t][i] = row; return row; }
         data[t].push(row); return row;
-      }
+      },
+      remove: function (t, id) { data[t] = data[t].filter(function (r) { return r.id !== id; }); }
     };
   }
 
