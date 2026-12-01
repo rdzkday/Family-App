@@ -28,10 +28,11 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
-### 🆕 Hapus kategori & template keluarga (v1.11.0) — perlu migrasi + deploy
+### Yang baru di rilis ini (v1.11.0 · 1 Des 2026) — hapus kategori & template keluarga
 - **Pengaturan › Kantong › Kategori › (pilih kategori) › Hapus kategori.** Sub-kategori bisa: **pindah ke kategori lain**, **masuk kategori baru** (nama diisi, ikut buku/warna/pos lama), atau **jadi kategori utama**. Transaksi pindah ke kategori pengganti (otomatis ke tujuan sub / induknya), budget digabung ke kategori utama pengganti. Kategori otomatis (setoran, reimburse) tidak bisa dihapus.
 - **Template kategori** diganti daftar keluarga: Personal (Makan/jajan, Ojol/taxi, Kendaraan pribadi, Emoney, Bank, Paket data, Cafe/hangout, Lain-lain) & Bersama (Cicilan … Tak terduga, 19 kategori). Pilihan level disembunyikan karena isinya satu daftar.
-- Backend: migrasi `20261201000000_hapus_kategori.sql` (`kantong_simpan` menerima baris hapus, hanya untuk tabel kategori & budget), Edge Function `kantong` perlu deploy ulang.
+- Backend: migrasi `20261201000000_hapus_kategori.sql` (`kantong_simpan` menerima baris hapus, hanya untuk tabel kategori & budget) terpasang, Edge Function `kantong` v39.
+- Data: kategori buku Riki & Rumah Tangga sudah diganti ke daftar baru; budget Rumah Tangga Des 2026 (Rp13 jt) dibagi ulang 40:30:20:10.
 
 ### Rilis v1.8.0
 - **Fitur modular:** admin memilih fitur aktif (Panel Admin › Fitur). Bisa dipakai hanya untuk keuangan, tanpa fitur lain.
