@@ -30,6 +30,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 
 ### Perubahan terbaru (Agenda)
 - To-do: tombol Agenda dihapus (agenda ditambah lewat tab Kalender). Input to-do pindah ke bawah, melayang di atas menu, ikut naik saat keyboard terbuka.
+- To-do bisa diberi **jam opsional** (default tanpa jam): ikon jam di input bawah atau field "Jam (opsional)" saat ubah to-do. Hanya penanda jam, tanpa tanggal, tidak masuk Kalender/Google Calendar. To-do berjam tampil paling atas, urut jam. Butuh Edge Function `kantong` versi baru (aturan `cleanTodo`).
 - Catatan: tombol **Tulis catatan** jadi tombol melayang. Preview catatan menampilkan "Dibuat …" / "Diedit …".
 - Semua popup (sheet) bisa ditutup dengan menarik ke bawah.
 

@@ -332,3 +332,17 @@ body.br-page :focus-visible { outline: 2px solid var(--br-agenda); outline-offse
 .br-view:has(.agenda-dock), .br-view:has(.agenda-fab) { padding-bottom: calc(var(--safe-b) + var(--nav-h) + 112px); }
 body.br-page:has(.agenda-dock) .toast, body.br-page:has(.agenda-fab) .toast { bottom: calc(var(--safe-b) + var(--nav-h) + 84px); }
 @media (min-width: 900px) { .agenda-dock, .agenda-fab { --dock-b: calc(var(--nav-h) + 28px); } }
+/* jam opsional to-do: ikon jam di input bawah → pemilih jam + ✕ */
+.td-jam-dock { display: flex; align-items: center; flex: none; gap: 2px; }
+.td-jam-btn, .td-jam-x { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 48px; border: 0; background: transparent;
+  color: var(--br-muted); border-radius: var(--br-r-in); }
+.td-jam-btn svg { width: 22px; height: 22px; }
+.td-jam-x { width: 32px; font-size: 14px; }
+.td-jam-in { width: 128px; min-height: 40px; padding: 0 6px 0 10px; border: 1px solid var(--br-border); border-radius: 10px; background: var(--br-bg);
+  color: var(--br-text); font: inherit; font-weight: 700; color-scheme: dark light; }
+.td-jam-btn[hidden], .td-jam-in[hidden], .td-jam-x[hidden] { display: none; }
+.td-st.jam { color: var(--br-agenda); font-weight: 700; }
+.td-jam-row { display: flex; gap: 8px; align-items: stretch; }
+.td-jam-row .input { flex: 1; min-width: 0; }
+.td-jam-row .btn.small { min-height: auto; }
+.field label .opsional { font-weight: 600; color: var(--br-muted); }

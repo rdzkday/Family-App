@@ -581,7 +581,8 @@ var KantongCore = (function () {
     if (t.pemilik !== TODO_BERSAMA && !byId(db.Users || [])[t.pemilik]) throw err('Pilih untuk siapa to-do ini');
     if (tipe === 'evaluasi' && !t.tanggal) throw err('Evaluasi butuh tanggal');
     if (t.tanggal && !isDate(t.tanggal)) throw err('Tanggal tidak valid');
-    if (!t.tanggal) t.jam = '';                       // tanpa tanggal = tanpa waktu sama sekali
+    // to-do boleh punya jam saja (opsional, tanpa tanggal): penanda jam, tidak masuk kalender. Selain to-do: tanpa tanggal = tanpa jam
+    if (!t.tanggal && tipe !== 'todo') t.jam = '';
     if (t.jam && !isTime(t.jam)) throw err('Jam tidak valid');
     if (!(t.durasi >= 5 && t.durasi <= 1440)) throw err('Durasi 5 menit sampai 24 jam');
     return t;
