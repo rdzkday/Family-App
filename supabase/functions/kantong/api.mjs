@@ -5,6 +5,7 @@
  */
 import KantongCore from './core.mjs';
 import { createStore, rpc } from './store.mjs';
+import { aksiPush, jalankanCron } from './push.mjs';
 
 const TZ_OFFSET_MIN = 7 * 60;   // Asia/Jakarta, tanpa DST
 
@@ -61,8 +62,15 @@ function perbaruiData(data, t) {
   if (data && Array.isArray(data.results)) data.results.forEach((r) => ganti(r.data));
 }
 
+// pg_cron (tiap menit) → kirim pengingat agenda. Diautentikasi header x-push-key (index.ts), bukan token user.
+export async function handlePushCron(deps) {
+  const cfg = { url: deps.url, serviceKey: deps.serviceKey, fetch: deps.fetch };
+  try { return await jalankanCron(cfg, deps.push || null, nowIsoJakarta(deps.now).slice(0, 16)); }
+  catch (e) { return { ok: false, error: String(e && e.message ? e.message : e).slice(0, 200) }; }
+}
+
 export async function handleRequest(rawBody, deps) {
-  // deps: { url, serviceKey, fetch, calendar (adapter async | null), now (ms, opsional), crypto (opsional) }
+  // deps: { url, serviceKey, fetch, calendar (adapter async | null), push (pengirim Web Push | null), now (ms, opsional), crypto (opsional) }
   let body;
   try { body = JSON.parse(rawBody || ''); } catch (e) { return { ok: false, error: 'Request tidak valid' }; }
   if (!body || typeof body !== 'object') return { ok: false, error: 'Request tidak valid' };
@@ -140,6 +148,11 @@ export async function handleRequest(rawBody, deps) {
   if (typeof body.action === 'string' && body.action.indexOf('kalender.') === 0) {
     try { KantongCore.cekFitur(store.fitur, body.action); } catch (e) { return { ok: false, error: e.message }; }
     return aksiKalender(deps.calendar, body.action, body.payload || {});
+  }
+
+  if (typeof body.action === 'string' && body.action.indexOf('push.') === 0) {
+    try { KantongCore.cekFitur(store.fitur, body.action); } catch (e) { return { ok: false, error: e.message }; }
+    return aksiPush(cfg, deps.push || null, user, body.action, body.payload || {}, deps.crypto);
   }
 
   const planner = calendarPlanner();

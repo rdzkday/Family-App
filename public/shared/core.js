@@ -62,7 +62,7 @@ var KantongCore = (function () {
   // aksi: prefiks/nama aksi milik fitur itu. Fitur nonaktif = aksinya ditolak.
   var FITUR = [
     { id: 'kantong', nama: 'Kantong', aksi: ['month', 'tx.', 'budget.', 'kantong.', 'kategori.', 'talangan.', 'buku.'] },
-    { id: 'agenda', nama: 'Agenda', aksi: ['todo.', 'kalender.', 'siklus.'] },   // Siklus = lapisan di Kalender Agenda
+    { id: 'agenda', nama: 'Agenda', aksi: ['todo.', 'kalender.', 'siklus.', 'push.'] },   // push. = notifikasi HP agenda   // Siklus = lapisan di Kalender Agenda
     { id: 'komitmen', nama: 'Komitmen', aksi: ['komitmen.', 'pengesahan.'] },
     { id: 'mood', nama: 'Daily Mood', aksi: ['jurnal.', 'cj.'] }   // cj. = Couple Journaling
   ];

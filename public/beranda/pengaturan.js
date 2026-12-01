@@ -154,6 +154,7 @@ var AturAgenda = {
         [['untukku', 'Untukku'], ['bersama', 'Bersama'], ['semua', 'Semua']].map(function (x) { return '<button type="button" data-ag-f="' + x[0] + '" aria-pressed="' + (f === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       aturBaris('Google Calendar', esc(status), gagal.length && kal && kal.siap ? '<span class="atur-badge bad">Coba lagi</span>' : '', ' data-ag="gcal"') +
       (S.conn.mode === 'demo' ? '' : aturBaris('Email penerima kalender', esc(subEmail), '', ' data-ag="email"')) +
+      aturBaris('Notifikasi HP', esc(typeof pushRingkas === 'function' ? pushRingkas() : ''), S.pushAktif ? '<span class="atur-badge">Aktif</span>' : '', ' data-ag="push"') +
       aturBaris('Jadwalkan evaluasi bulanan', 'Pengingat muncul di Beranda ' + C.EVALUASI_PENGINGAT_JAM + ' jam sebelumnya', '', ' data-ag="eval"') +
       aturBaris('Buka Agenda', 'To-do, catatan, kalender', '', ' data-ag="buka"');
     $$('[data-ag-f]', el).forEach(function (b) { b.addEventListener('click', function () { S.prefs.todoFilter = b.getAttribute('data-ag-f'); persist(); refresh(); AturAgenda.render(el); }); });
@@ -164,10 +165,12 @@ var AturAgenda = {
         if (!kirimUlangMendatang()) sync(); toast('Menyinkronkan…');
       }
       if (a === 'email') openKalenderSheet(el);
+      if (a === 'push') openPushSheet(function () { if (el.isConnected) AturAgenda.render(el); });
       if (a === 'eval') openTodoSheet(null, { tipe: 'evaluasi', pemilik: C.TODO_BERSAMA });
       if (a === 'buka') location.href = Fitur.url('agenda');
     }); });
     if (!kal) muatKalender().then(function (d) { if (d && el.isConnected) AturAgenda.render(el); });
+    if (S.pushAktif === undefined && typeof cekPushAktif === 'function') cekPushAktif().then(function () { if (el.isConnected) AturAgenda.render(el); });
   }
 };
 
