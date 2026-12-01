@@ -32,6 +32,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 ### Yang baru di rilis ini (v1.12.0 · 1 Des 2026) — transfer internal bukan pengeluaran
 - Semua **transfer antar kantong** (pindah kantong, setoran pribadi → Rumah Tangga, penggantian talangan) **tidak dihitung** sebagai pengeluaran/pemasukan dan tidak memakai budget. Yang dihitung = belanja nyata. Di Ringkasan tampil terpisah sebagai "Transfer masuk/keluar (tidak dihitung)".
 - Toggle "Tampilkan setoran Rumah Tangga di grafik" dihapus (tidak relevan lagi). Kategori sistem setoran disembunyikan dari daftar kategori & budget; budget setoran lama diabaikan.
+- Server: Edge Function `kantong` v42 (gabungan push agenda + transfer internal).
 
 ### Perubahan terbaru (Agenda)
 - To-do: tombol Agenda dihapus (agenda ditambah lewat tab Kalender). Input to-do pindah ke bawah, melayang di atas menu, ikut naik saat keyboard terbuka.
