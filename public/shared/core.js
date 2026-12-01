@@ -39,11 +39,13 @@ var KantongCore = (function () {
     JurnalPasangan: ['id', 'jenis', 'pemilik', 'kunci', 'isi', 'dibuat', 'diubah', 'dihapus']
   };
   var KAT_REIMBURSE = 'reimburse-masuk';   // kategori pemasukan otomatis, tidak dihitung sebagai pendapatan
-  var KAT_SETORAN = 'setoran-rt';          // pengeluaran otomatis: topup dari kantong pribadi ke dompet bersama
-  var KAT_SETORAN_MASUK = 'setoran-rt-in'; // pemasukan otomatis di sisi dompet bersama
+  // Kategori sistem lama untuk setoran pribadi -> dompet bersama. Sejak v1.12 setoran = transfer internal
+  // (bukan pengeluaran/pemasukan, tidak memakai budget); id tetap dipakai untuk data & budget lama.
+  var KAT_SETORAN = 'setoran-rt';
+  var KAT_SETORAN_MASUK = 'setoran-rt-in';
   var TIPE_TX = ['Pengeluaran', 'Pemasukan', 'Transfer'];
   var JENIS_KANTONG = ['Cash', 'Debit', 'E-wallet', 'Kredit'];
-  var VERSION = '1.11.0';
+  var VERSION = '1.12.0';
   // ---------- to-do ----------
   var TODO_BERSAMA = 'bersama';          // pemilik to-do bersama (selain itu: id user)
   var TODO_DURASI = 30;                  // menit, dipakai kalau jam diisi tapi durasi kosong
@@ -207,17 +209,12 @@ var KantongCore = (function () {
         s.pemasukan += n; inc[km] = (inc[km] || 0) + n;
       } else if (t.tipe === 'Transfer') {
         var src = inSet(t.buku), dst = inSet(bukuOfKantong(db, t.kantong_tujuan));
-        // src && dst berarti kedua sisi ada di tampilan ini (mis. buku 'all' atau pindah dalam buku):
-        // sengaja tidak dihitung supaya satu rupiah tidak kehitung dua kali.
-        if (arahTransfer(db, t) === 'topup') {
-          // setoran ke dompet bersama = pengeluaran di buku pribadi, pemasukan di buku bersama
-          if (src && !dst) { s.pengeluaran += n; s.setoran += n; spend[KAT_SETORAN] = (spend[KAT_SETORAN] || 0) + n; }
-          else if (dst && !src) { s.pemasukan += n; s.setoranMasuk += n; inc[KAT_SETORAN_MASUK] = (inc[KAT_SETORAN_MASUK] || 0) + n; }
-        } else {
-          // penggantian talangan dan pindah antar kantong: bukan pengeluaran/pemasukan baru
-          if (src && !dst) s.transferKeluar += n;
-          if (dst && !src) s.transferMasuk += n;
-        }
+        // Transfer internal (pindah antar kantong, setoran pribadi -> dompet bersama, penggantian talangan)
+        // BUKAN pengeluaran/pemasukan dan tidak memakai budget. Yang dihitung pengeluaran = belanja nyata.
+        // src && dst berarti kedua sisi ada di tampilan ini (mis. buku 'all' atau pindah dalam buku): tidak dicatat.
+        var topup = arahTransfer(db, t) === 'topup';
+        if (src && !dst) { s.transferKeluar += n; if (topup) s.setoran += n; }
+        if (dst && !src) { s.transferMasuk += n; if (topup) s.setoranMasuk += n; }
       }
     });
     var bud = {};
@@ -225,7 +222,10 @@ var KantongCore = (function () {
       if (!inSet(b)) return;
       var items = budgets[b].items || {};
       // budget hanya di induk; kalau ada budget lama di sub, ikut ke induknya
-      Object.keys(items).forEach(function (kid) { var ki = indukDari(kmap, kid); bud[ki] = (bud[ki] || 0) + num(items[kid]); });
+      Object.keys(items).forEach(function (kid) {
+        if (kid === KAT_SETORAN || kid === KAT_SETORAN_MASUK) return;   // budget setoran lama: transfer, bukan pengeluaran
+        var ki = indukDari(kmap, kid); bud[ki] = (bud[ki] || 0) + num(items[kid]);
+      });
     });
     var ids = {};
     Object.keys(spend).forEach(function (k) { ids[k] = 1; });

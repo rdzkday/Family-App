@@ -84,7 +84,7 @@ function utangAntara(store, bersama, pribadi) {
 }
 
 // ---------------------------------------------------------------- versi & salinan core
-eq('versi core naik ke 1.11.0', C.VERSION, '1.11.0');
+eq('versi core naik ke 1.12.0', C.VERSION, '1.12.0');
 (function () {
   // core.mjs (Edge Function Supabase) harus persis hasil build_core.js
   var fs = require('fs'), build = require(path.join(__dirname, 'build_core.js'));
@@ -111,22 +111,24 @@ eq('versi core naik ke 1.11.0', C.VERSION, '1.11.0');
     tx({ id: 't2', tipe: 'Pengeluaran', nominal: 200000, buku: 'riki', kategori: 'makan', kantong: 'bca' }),
     tx({ id: 't3', tipe: 'Pengeluaran', nominal: 400000, buku: 'rt', kategori: 'dapur', kantong: 'kas-rt' })
   ]);
+  // transfer internal (setoran pribadi -> dompet bersama) bukan pengeluaran/pemasukan
   var r = ringkas(store, 'riki');
-  eq('topup jadi pengeluaran Riki', r.pengeluaran, 5200000);
-  eq('porsi setoran terpisah', r.setoran, 5000000);
-  eq('topup tidak lagi masuk transfer keluar', r.transferKeluar, 0);
-  var katSet = r.perKategori.filter(function (k) { return k.id === 'setoran-rt'; })[0];
-  ok('setoran muncul sebagai kategori', !!katSet);
-  eq('nominal kategori setoran', katSet ? katSet.total : 0, 5000000);
-  eq('budget setoran terbaca', katSet ? katSet.budget : 0, 5000000);
-  eq('total budget Riki', r.budgetTotal, 6000000);
+  eq('topup bukan pengeluaran Riki', r.pengeluaran, 200000);
+  eq('topup tercatat sebagai transfer keluar', r.transferKeluar, 5000000);
+  eq('porsi setoran tetap tercatat (info)', r.setoran, 5000000);
+  ok('setoran tidak muncul sebagai kategori pengeluaran', !r.perKategori.some(function (k) { return k.id === 'setoran-rt'; }));
+  eq('budget setoran lama tidak dihitung', r.budgetTotal, 1000000);
 
   var rt = ringkas(store, 'rt');
-  eq('topup jadi pemasukan RT', rt.pemasukan, 5000000);
-  eq('porsi setoran masuk', rt.setoranMasuk, 5000000);
-  eq('pengeluaran RT tidak kena topup', rt.pengeluaran, 400000);
-  var katIn = rt.perMasuk.filter(function (k) { return k.id === 'setoran-rt-in'; })[0];
-  ok('setoran masuk muncul di pemasukan RT', !!katIn);
+  eq('topup bukan pemasukan RT', rt.pemasukan, 0);
+  eq('topup tercatat sebagai transfer masuk RT', rt.transferMasuk, 5000000);
+  eq('porsi setoran masuk (info)', rt.setoranMasuk, 5000000);
+  eq('pengeluaran RT = belanja nyata', rt.pengeluaran, 400000);
+  ok('setoran masuk tidak muncul di pemasukan', !rt.perMasuk.some(function (k) { return k.id === 'setoran-rt-in'; }));
+  // pindah antar kantong dalam satu buku: tidak dicatat sama sekali
+  var dalam = ringkas(setup([tx({ id: 'p1', tipe: 'Transfer', nominal: 750000, buku: 'riki', kantong: 'bca', tujuan: 'cash-riki' })]), 'riki');
+  eq('pindah kantong sebuku: bukan pengeluaran', dalam.pengeluaran, 0);
+  eq('pindah kantong sebuku: bukan transfer keluar', dalam.transferKeluar, 0);
 
   var all = ringkas(store, 'all');
   eq('tampilan semua tidak dobel hitung topup', all.pengeluaran, 600000);
@@ -1033,7 +1035,7 @@ function komCall(st, uid, action, payload) {
   var c = h(st, 'u-riki', 'tx.save', { id: 's3', tanggal: BL + '-06', tipe: 'Pengeluaran', nominal: 10000, buku: 'riki', kategori: by['Makan/jajan > Makan'].id, kantong: 'bca' });
   ok('catat transaksi di sub boleh', !!c.tx);
   // budget lama di kategori tanpa induk tetap jalan
-  eq('budget lama tetap jalan', ringkas(setup([]), 'riki').budgetTotal, 6000000);
+  eq('budget lama tetap jalan (tanpa setoran)', ringkas(setup([]), 'riki').budgetTotal, 1000000);
 
   console.log('\nManajer keuangan');
   var sm = C.memoryStore(seed());

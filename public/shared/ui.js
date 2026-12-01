@@ -80,10 +80,6 @@ function kantongLabel(id) { var k = C.byId(db().Kantong)[id]; return k ? k.nama 
 function kategoriOf(id) { return C.byId(db().Kategori)[id]; }
 // pengeluaran dihitung kecuali reimburse yang sudah terbayar
 function isCounted(t) { return t.tipe === 'Pengeluaran' && !(C.bool(t.reimburse) && t.terbayar); }
-// setoran ke dompet bersama ikut dihitung ke pengeluaran & budget,
-// tapi porsinya biasanya jauh lebih besar dari pos lain sehingga donut jadi susah dibaca
-function showSetoran() { return !!S.prefs.showSetoran; }
-function setSetoran(v) { S.prefs.showSetoran = !!v; persist(); }
 function reimStatus(t) { if (t.tipe !== 'Pengeluaran' || !C.bool(t.reimburse)) return ''; return t.terbayar ? 'paid' : 'wait'; }
 function shortDate(iso) { var p = String(iso).split('-'); return p.length === 3 ? (+p[2]) + ' ' + BULAN[+p[1] - 1].slice(0, 3) : iso; }
 

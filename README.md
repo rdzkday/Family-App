@@ -15,7 +15,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | Status | Fitur | Bisa apa |
 |---|---|---|
 | ✅ Live | **Beranda** (`/`) | Sapaan + status sinkron, pintasan ke semua fitur, ringkasan Kantong (sisa dompet RT, budget terpakai, saldo pribadi, 3 transaksi terakhir), catat transaksi cepat, to-do & catatan + tambah cepat, pengingat evaluasi bulanan, pilih mood → lanjut ke Daily Mood |
-| ✅ Live | **Pengaturan** (`/pengaturan/`, akses dari ikon gear di Beranda) | Halaman sendiri, expand-collapse per fitur, tombol kembali ke Beranda di kanan atas: Umum (tema, akun, sinkron, putuskan koneksi) · Kantong (budget, kantong, kategori, setoran di grafik) · Agenda (filter awal, status Google Calendar, jadwalkan evaluasi) · Komitmen · Daily Mood (profil, kondisi, prompt, cadangan) |
+| ✅ Live | **Pengaturan** (`/pengaturan/`, akses dari ikon gear di Beranda) | Halaman sendiri, expand-collapse per fitur, tombol kembali ke Beranda di kanan atas: Umum (tema, akun, sinkron, putuskan koneksi) · Kantong (budget, kantong, kategori) · Agenda (filter awal, status Google Calendar, jadwalkan evaluasi) · Komitmen · Daily Mood (profil, kondisi, prompt, cadangan) |
 | ✅ Live | **Kantong** (`/kantong/`) | Catat pengeluaran/pemasukan/transfer, 3 buku (Riki, Febie, Rumah Tangga), budget bulanan, talangan, reimburse, Ringkasan (donut per kategori), Riwayat + pencarian |
 | ✅ Live | **Agenda** (`/agenda/`) | Tab **To-do** (tanpa waktu, tercatat tanggal dibuat), **Catatan**, **Kalender** (grid bulan + agenda terdekat; agenda = tanggal-jam-durasi, masuk Google Calendar). Pemilik Riki/Febie/Bersama, filter Untukku/Bersama/Semua |
 | ✅ Live | **Siklus** (lapisan di Kalender Agenda + kartu Beranda + Pengaturan › Siklus) | Catatan haid Febie: mulai/selesai/catatan, perkiraan berikutnya (rata-rata 6 jarak terakhir, ±2 hari). Mati secara default; Febie setuju teks privasi lalu memilih bagikan jadwal (default ya) & catatan (default tidak) ke Riki. Tiap orang bisa menampilkan/menyembunyikan Siklus untuk dirinya sendiri. Aturan dijalankan di server |
@@ -28,7 +28,11 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
-### Yang baru di rilis ini (v1.11.0 · 1 Des 2026) — hapus kategori & template keluarga
+### Yang baru di rilis ini (v1.12.0 · 1 Des 2026) — transfer internal bukan pengeluaran
+- Semua **transfer antar kantong** (pindah kantong, setoran pribadi → Rumah Tangga, penggantian talangan) **tidak dihitung** sebagai pengeluaran/pemasukan dan tidak memakai budget. Yang dihitung = belanja nyata. Di Ringkasan tampil terpisah sebagai "Transfer masuk/keluar (tidak dihitung)".
+- Toggle "Tampilkan setoran Rumah Tangga di grafik" dihapus (tidak relevan lagi). Kategori sistem setoran disembunyikan dari daftar kategori & budget; budget setoran lama diabaikan.
+
+### v1.11.0 · 1 Des 2026 — hapus kategori & template keluarga
 - **Pengaturan › Kantong › Kategori › (pilih kategori) › Hapus kategori.** Sub-kategori bisa: **pindah ke kategori lain**, **masuk kategori baru** (nama diisi, ikut buku/warna/pos lama), atau **jadi kategori utama**. Transaksi pindah ke kategori pengganti (otomatis ke tujuan sub / induknya), budget digabung ke kategori utama pengganti. Kategori otomatis (setoran, reimburse) tidak bisa dihapus.
 - **Template kategori** diganti daftar keluarga: Personal (Makan/jajan, Ojol/taxi, Kendaraan pribadi, Emoney, Bank, Paket data, Cafe/hangout, Lain-lain) & Bersama (Cicilan … Tak terduga, 19 kategori). Pilihan level disembunyikan karena isinya satu daftar.
 - Backend: migrasi `20261201000000_hapus_kategori.sql` (`kantong_simpan` menerima baris hapus, hanya untuk tabel kategori & budget) terpasang, Edge Function `kantong` v39.

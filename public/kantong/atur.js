@@ -62,7 +62,7 @@ var AturKategori = {
     var d = db();
     el.innerHTML =
       '<div class="seg" style="margin-bottom:16px">' + ['Pengeluaran', 'Pemasukan'].map(function (t) { return '<button data-ct="' + t + '" aria-pressed="' + (S.catTab === t) + '">' + t + '</button>'; }).join('') + '</div>' +
-      '<div class="list">' + katUrutPohon(d.Kategori.filter(function (k) { return k.tipe === S.catTab && k.id !== C.KAT_REIMBURSE; })).map(function (k) {
+      '<div class="list">' + katUrutPohon(d.Kategori.filter(function (k) { return k.tipe === S.catTab && !C.isSistem(k); })).map(function (k) {
         var sub = !!k.induk && !!kategoriOf(k.induk);
         return '<button class="wallet' + (sub ? ' kat-sub' : '') + '" data-c="' + esc(k.id) + '"' + (C.bool(k.aktif) ? '' : ' style="opacity:.45"') + '><span style="width:12px;height:12px;border-radius:4px;background:' + k.warna + ';flex:none"></span><span class="main"><span class="t1" style="display:block">' + esc(k.nama) + '</span><span class="t2" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">' +
           (sub ? '' : C.scopeOf(k).map(function (b) { var bk = bukuById(b); return bk ? '<span class="tag" style="--c:' + bukuColor(b) + '"><i></i>' + esc(bk.nama) + '</span>' : ''; }).join('') +
@@ -248,7 +248,8 @@ var BudgetEdit = {
     this.waiting = false;
     var eff = (m.budget || {})[this.buku] || { sumber: null, items: {} };
     // budget hanya di induk; pengeluaran sub otomatis masuk ke induknya
-    var cats = d.Kategori.filter(function (k) { return k.tipe === 'Pengeluaran' && !k.induk && (C.bool(k.aktif) || eff.items[k.id]) && C.scopeOf(k).indexOf(self.buku) >= 0; })
+    // kategori sistem (setoran = transfer internal) tidak punya budget
+    var cats = d.Kategori.filter(function (k) { return k.tipe === 'Pengeluaran' && !k.induk && !C.isSistem(k) && (C.bool(k.aktif) || eff.items[k.id]) && C.scopeOf(k).indexOf(self.buku) >= 0; })
       .sort(function (a, b) { return a.urutan - b.urutan; });
     this.vals = {}; cats.forEach(function (k) { self.vals[k.id] = eff.items[k.id] || 0; });
     var note = !eff.sumber ? 'Belum ada budget. Isi lalu simpan, bulan berikutnya otomatis ikut.' :

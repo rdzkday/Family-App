@@ -59,25 +59,15 @@ var RingkasanView = {
     if (!m) { box.innerHTML = skeleton(5); return; }
     var d = db(), s = C.summarize(d, m.transaksi, m.budget, S.bukuView);
     var used = s.budgetTotal ? Math.min(1, s.pengeluaran / s.budgetTotal) : 0;
-    // setoran boleh disembunyikan dari grafik saja; rincian kategori dan angka total tetap utuh
-    var sembunyiSetoran = s.setoran > 0 && !showSetoran();
-    var donutItems = sembunyiSetoran
-      ? s.perKategori.filter(function (k) { return k.id !== C.KAT_SETORAN; }) : s.perKategori;
-    var donutTotal = sembunyiSetoran ? s.pengeluaran - s.setoran : s.pengeluaran;
-    var donutLabel = sembunyiSetoran ? 'Di luar setoran' : 'Pengeluaran';
-    var setoranNote = s.setoran > 0
-      ? '<button type="button" class="setoran-note" data-setoran>' +
-        (sembunyiSetoran
-          ? 'Setoran ke dompet bersama <b class="num">' + rp(s.setoran) + '</b> tidak ikut grafik, tapi tetap masuk total dan budget. <span class="lnk">Tampilkan</span>'
-          : 'Setoran ke dompet bersama <b class="num">' + rp(s.setoran) + '</b> ikut grafik. <span class="lnk">Sembunyikan</span>') +
-        '</button>' : '';
+    // transfer internal (termasuk setoran ke dompet bersama) tidak masuk pengeluaran, grafik, maupun budget
+    var donutItems = s.perKategori, donutTotal = s.pengeluaran, donutLabel = 'Pengeluaran';
     var extra = [];
-    if (s.transferMasuk) extra.push(['Transfer masuk', '+' + fmt(s.transferMasuk)]);
-    if (s.transferKeluar) extra.push(['Transfer keluar', '−' + fmt(s.transferKeluar)]);
+    if (s.transferMasuk) extra.push(['Transfer masuk (tidak dihitung)', '+' + fmt(s.transferMasuk)]);
+    if (s.transferKeluar) extra.push(['Transfer keluar (tidak dihitung)', '−' + fmt(s.transferKeluar)]);
     if (s.reimburseMenunggu) extra.push(['Menunggu reimburse (sudah dihitung)', fmt(s.reimburseMenunggu)]);
     if (s.reimburse) extra.push(['Sudah terbayar (tidak dihitung)', fmt(s.reimburse)]);
     box.innerHTML = readonlyNote() + '<div id="rk-tal"></div>' +
-      '<div class="card overview">' + donut(donutItems, donutTotal, donutLabel) + setoranNote +
+      '<div class="card overview">' + donut(donutItems, donutTotal, donutLabel) +
       '<div class="stats"><div class="stat"><small>Pemasukan</small><b class="num in">' + rp(s.pemasukan) + '</b></div>' +
       '<div class="stat"><small>Pengeluaran</small><b class="num">' + rp(s.pengeluaran) + '</b></div>' +
       '<div class="stat"><small>Selisih</small><b class="num' + (s.selisih < 0 ? ' over' : '') + '">' + rp(s.selisih) + '</b></div></div></div>' +
@@ -99,10 +89,6 @@ var RingkasanView = {
       }).join('') + '</div></section>' : '') +
       '<section class="section"><div class="section-h"><h2>Saldo kantong</h2><span class="aside">saat ini</span></div>' + walletsHtml(S.bukuView) + '</section>';
     renderTalangan($('#rk-tal', box), S.bukuView);
-    var self2 = this;
-    $$('[data-setoran]', box).forEach(function (b) {
-      b.addEventListener('click', function () { setSetoran(!showSetoran()); self2.update(el); });
-    });
     $$('[data-cat]', box).forEach(function (b) { b.addEventListener('click', function () { goSub({ type: 'cat', id: b.getAttribute('data-cat') }); }); });
     $$('[data-kantong]', box).forEach(function (b) { b.addEventListener('click', function () { openKantongSheet(C.byId(db().Kantong)[b.getAttribute('data-kantong')]); }); });
   }
