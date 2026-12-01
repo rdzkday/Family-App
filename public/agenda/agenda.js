@@ -10,12 +10,24 @@ function agendaFilterSeg(attr) {
   }).join('') + '</div>';
 }
 
+// input/tombol melayang di bawah (di atas menu): naik mengikuti keyboard HP lewat visualViewport
+function agendaDockKeyboard(dock) {
+  var vv = window.visualViewport; if (!vv || !dock) return;
+  function atur() {
+    if (!dock.isConnected) { vv.removeEventListener('resize', atur); vv.removeEventListener('scroll', atur); return; }
+    var kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    dock.classList.toggle('kb', kb > 80);
+    dock.style.setProperty('--kb', (kb > 80 ? kb : 0) + 'px');
+  }
+  vv.addEventListener('resize', atur); vv.addEventListener('scroll', atur); atur();
+}
+
 // ---------- Catatan: teks bebas, tidak masuk kalender ----------
 var CatatanView = {
   render: function (el) {
     el.innerHTML = agendaHead() + agendaFilterSeg('data-cf') +
-      '<button type="button" class="br-btn primary" id="ct-new" style="width:100%">' + ICON.plus + 'Tulis catatan</button>' +
-      '<div id="ct-list" style="margin-top:14px"></div>';
+      '<div id="ct-list" style="margin-top:14px"></div>' +
+      '<button type="button" class="agenda-fab" id="ct-new">' + ICON.plus + '<span>Tulis catatan</span></button>';
     $$('[data-cf]', el).forEach(function (b) { b.addEventListener('click', function () {
       S.prefs.todoFilter = b.getAttribute('data-cf'); persist(); CatatanView.render(el);
     }); });

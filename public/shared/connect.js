@@ -108,6 +108,7 @@ function bukaUbahPassword() {
 function disconnect(alasan) {
   alasanLogin = alasan || 'masuk';
   if (S.conn && S.conn.mode === 'remote') rpc('logout', {}).catch(function () {});   // cabut sesi perangkat ini
+  if (typeof Push !== 'undefined') { Push.matikan().catch(function () {}); S.pushAktif = undefined; S.push = null; }   // HP ini berhenti menerima notif akun ini
   ['k_conn', 'k_boot', 'k_months', 'k_outbox', 'k_demo', 'k_todos', 'k_komitmen', 'k_siklus', 'k_sk_tawar'].forEach(LS.del);
   demoStore = null;
   S.conn = null; S.boot = null; S.months = {}; S.outbox = []; S.todos = null; S.siklus = null; S.sub = null; S.tab = tabDariHash(); S.bukuView = null;

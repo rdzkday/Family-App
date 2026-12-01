@@ -64,7 +64,7 @@ var KantongCore = (function () {
   // aksi: prefiks/nama aksi milik fitur itu. Fitur nonaktif = aksinya ditolak.
   var FITUR = [
     { id: 'kantong', nama: 'Kantong', aksi: ['month', 'tx.', 'budget.', 'kantong.', 'kategori.', 'talangan.', 'buku.'] },
-    { id: 'agenda', nama: 'Agenda', aksi: ['todo.', 'kalender.', 'siklus.'] },   // Siklus = lapisan di Kalender Agenda
+    { id: 'agenda', nama: 'Agenda', aksi: ['todo.', 'kalender.', 'siklus.', 'push.'] },   // push. = notifikasi HP agenda   // Siklus = lapisan di Kalender Agenda
     { id: 'komitmen', nama: 'Komitmen', aksi: ['komitmen.', 'pengesahan.'] },
     { id: 'mood', nama: 'Daily Mood', aksi: ['jurnal.', 'cj.'] }   // cj. = Couple Journaling
   ];
@@ -591,7 +591,8 @@ var KantongCore = (function () {
     if (t.pemilik !== TODO_BERSAMA && !byId(db.Users || [])[t.pemilik]) throw err('Pilih untuk siapa to-do ini');
     if (tipe === 'evaluasi' && !t.tanggal) throw err('Evaluasi butuh tanggal');
     if (t.tanggal && !isDate(t.tanggal)) throw err('Tanggal tidak valid');
-    if (!t.tanggal) t.jam = '';                       // tanpa tanggal = tanpa waktu sama sekali
+    // to-do boleh punya jam saja (opsional, tanpa tanggal): penanda jam, tidak masuk kalender. Selain to-do: tanpa tanggal = tanpa jam
+    if (!t.tanggal && tipe !== 'todo') t.jam = '';
     if (t.jam && !isTime(t.jam)) throw err('Jam tidak valid');
     if (!(t.durasi >= 5 && t.durasi <= 1440)) throw err('Durasi 5 menit sampai 24 jam');
     return t;

@@ -315,3 +315,34 @@ body.br-page :focus-visible { outline: 2px solid var(--br-agenda); outline-offse
 .sk-row:disabled { opacity: 1; cursor: default; }
 .section-h .lnk { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
 .section-h .lnk svg { width: 16px; height: 16px; }
+
+/* Agenda: input to-do & tombol catatan melayang di bawah, di atas menu (mudah dijangkau jempol) */
+.agenda-dock, .agenda-fab { --dock-b: calc(var(--safe-b) + var(--nav-h) + 12px); position: fixed; z-index: 21; bottom: var(--dock-b); }
+.agenda-dock.kb, .agenda-fab.kb { bottom: calc(var(--kb) + 8px); }
+.agenda-dock { left: 50%; transform: translateX(-50%); width: min(720px, calc(100% - 32px)); margin: 0; padding: 6px;
+  background: var(--br-surface); border: 1px solid var(--br-border); border-radius: calc(var(--br-r-in) + 6px); box-shadow: 0 8px 28px rgba(0, 0, 0, .28); }
+.agenda-dock .input { min-height: 48px; border: 0; background: transparent; }
+.agenda-dock .btn.small { width: 48px; min-height: 48px; padding: 0; flex: none; border-radius: var(--br-r-in); }
+.agenda-dock .btn.small svg { width: 22px; height: 22px; }
+.agenda-fab { right: max(16px, calc((100% - 720px) / 2)); display: inline-flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 22px 0 18px;
+  border: 0; border-radius: 999px; background: var(--br-kantong); color: var(--br-on-accent); font-size: 15px; font-weight: 800; letter-spacing: .01em;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .3); }
+.agenda-fab svg { width: 22px; height: 22px; }
+.agenda-fab:active { transform: scale(.97); }
+.br-view:has(.agenda-dock), .br-view:has(.agenda-fab) { padding-bottom: calc(var(--safe-b) + var(--nav-h) + 112px); }
+body.br-page:has(.agenda-dock) .toast, body.br-page:has(.agenda-fab) .toast { bottom: calc(var(--safe-b) + var(--nav-h) + 84px); }
+@media (min-width: 900px) { .agenda-dock, .agenda-fab { --dock-b: calc(var(--nav-h) + 28px); } }
+/* jam opsional to-do: ikon jam di input bawah → pemilih jam + ✕ */
+.td-jam-dock { display: flex; align-items: center; flex: none; gap: 2px; }
+.td-jam-btn, .td-jam-x { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 48px; border: 0; background: transparent;
+  color: var(--br-muted); border-radius: var(--br-r-in); }
+.td-jam-btn svg { width: 22px; height: 22px; }
+.td-jam-x { width: 32px; font-size: 14px; }
+.td-jam-in { width: 128px; min-height: 40px; padding: 0 6px 0 10px; border: 1px solid var(--br-border); border-radius: 10px; background: var(--br-bg);
+  color: var(--br-text); font: inherit; font-weight: 700; color-scheme: dark light; }
+.td-jam-btn[hidden], .td-jam-in[hidden], .td-jam-x[hidden] { display: none; }
+.td-st.jam { color: var(--br-agenda); font-weight: 700; }
+.td-jam-row { display: flex; gap: 8px; align-items: stretch; }
+.td-jam-row .input { flex: 1; min-width: 0; }
+.td-jam-row .btn.small { min-height: auto; }
+.field label .opsional { font-weight: 600; color: var(--br-muted); }

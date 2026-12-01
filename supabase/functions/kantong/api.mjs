@@ -5,6 +5,7 @@
  */
 import KantongCore from './core.mjs';
 import { createStore, rpc } from './store.mjs';
+import { aksiPush, jalankanCron } from './push.mjs';
 
 const TZ_OFFSET_MIN = 7 * 60;   // Asia/Jakarta, tanpa DST
 
@@ -61,8 +62,22 @@ function perbaruiData(data, t) {
   if (data && Array.isArray(data.results)) data.results.forEach((r) => ganti(r.data));
 }
 
+// Pengirim Web Push: deps.push (tes) atau deps.getPush() (index.ts: kunci VAPID dari Vault, disiapkan saat perlu)
+async function ambilPush(deps) {
+  if (deps.push !== undefined) return deps.push;
+  if (!deps.getPush) return null;
+  try { return await deps.getPush(); } catch (e) { console.error('push belum siap:', e && e.message); return null; }
+}
+
+// pg_cron (tiap menit) → kirim pengingat agenda. Diautentikasi header x-push-key (index.ts), bukan token user.
+export async function handlePushCron(deps) {
+  const cfg = { url: deps.url, serviceKey: deps.serviceKey, fetch: deps.fetch };
+  try { return await jalankanCron(cfg, await ambilPush(deps), nowIsoJakarta(deps.now).slice(0, 16)); }
+  catch (e) { return { ok: false, error: String(e && e.message ? e.message : e).slice(0, 200) }; }
+}
+
 export async function handleRequest(rawBody, deps) {
-  // deps: { url, serviceKey, fetch, calendar (adapter async | null), now (ms, opsional), crypto (opsional) }
+  // deps: { url, serviceKey, fetch, calendar (adapter async | null), push | getPush (pengirim Web Push), now (ms, opsional), crypto (opsional) }
   let body;
   try { body = JSON.parse(rawBody || ''); } catch (e) { return { ok: false, error: 'Request tidak valid' }; }
   if (!body || typeof body !== 'object') return { ok: false, error: 'Request tidak valid' };
@@ -140,6 +155,11 @@ export async function handleRequest(rawBody, deps) {
   if (typeof body.action === 'string' && body.action.indexOf('kalender.') === 0) {
     try { KantongCore.cekFitur(store.fitur, body.action); } catch (e) { return { ok: false, error: e.message }; }
     return aksiKalender(deps.calendar, body.action, body.payload || {});
+  }
+
+  if (typeof body.action === 'string' && body.action.indexOf('push.') === 0) {
+    try { KantongCore.cekFitur(store.fitur, body.action); } catch (e) { return { ok: false, error: e.message }; }
+    return aksiPush(cfg, await ambilPush(deps), user, body.action, body.payload || {}, deps.crypto);
   }
 
   const planner = calendarPlanner();

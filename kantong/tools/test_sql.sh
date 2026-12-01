@@ -216,5 +216,18 @@ HP='[{"tabel":"kategori","hapus":true,"baris":{"id":"h-a"}},{"tabel":"budget","h
 if q "select kantong_simpan('[{\"tabel\":\"transaksi\",\"hapus\":true,\"baris\":{\"id\":\"x\"}}]'::jsonb)" 2>/dev/null; then echo "hapus permanen transaksi harus ditolak"; exit 1; fi
 q "select kantong_simpan('[{\"tabel\":\"kategori\",\"hapus\":true,\"baris\":{\"id\":\"tidak-ada\"}}]'::jsonb)" >/dev/null   # idempoten
 echo "✓ hapus kategori: kategori & budget terhapus, tabel lain ditolak, idempoten"
+# Push notifikasi agenda: daftar ulang = update, klaim anti dobel, hapus hanya milik sendiri, gagal 10x dihapus, anon ditolak
+U1=$(q "select id from users order by id limit 1")
+q "select kantong_push_daftar('ps1', '$U1', 'https://push/1', 'p', 'a', 'Android')" >/dev/null
+q "select kantong_push_daftar('ps1', '$U1', 'https://push/1', 'p2', 'a2', 'Android')" >/dev/null
+[ "$(q "select count(*) || p256dh from push_langganan group by p256dh")" = "1p2" ] || { echo "daftar ulang harus update"; exit 1; }
+[ "$(q "select kantong_push_klaim(array['k1','k2'])::text")$(q "select kantong_push_klaim(array['k2','k3'])::text")" = '["k1", "k2"]["k3"]' ] || { echo "klaim push harus anti dobel"; exit 1; }
+q "select kantong_push_hapus('ps1', 'orang-lain')" >/dev/null
+[ "$(q "select count(*) from push_langganan")" = "1" ] || { echo "hapus langganan orang lain harus ditolak"; exit 1; }
+q "update push_langganan set gagal = 9" >/dev/null; q "select kantong_push_hasil('{}', array['ps1'], '{}')" >/dev/null
+[ "$(q "select count(*) from push_langganan")" = "0" ] || { echo "langganan gagal 10x harus dihapus"; exit 1; }
+if q "select kantong_push_atur('$U1', 10, '25:00')" 2>/dev/null; then echo "jam pagi tidak valid harus ditolak"; exit 1; fi
+if psql -qtA "$PGURL" -c "set role anon; select kantong_push_muat('2026-01-01','2026-01-02')" 2>/dev/null; then echo "anon tidak boleh baca push"; exit 1; fi
+echo "✓ push: daftar ulang, klaim anti dobel, hapus milik sendiri, gagal 10x dihapus, anon ditolak"
 echo
 echo "semua tes SQL lulus"

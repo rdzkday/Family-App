@@ -248,7 +248,9 @@ function brTodoRow(t) {
     var gagal = !t._pending && t.gcal_status === 'gagal';
     meta = '<span class="br-when' + (gagal || todoTerlewat(t) ? ' bad' : '') + '">' + (gagal ? ICON.calx : ICON.cal) + esc(todoWaktuLabel(t)) + '</span>' +
       (t.pemilik !== me().id ? '<span class="br-owner">' + esc(p.nama) + '</span>' : '');
-  } else meta = '<span class="br-owner">' + esc(p.id === me().id ? me().nama : p.nama) + '</span>' + (todoDibuatLabel(t) ? '<span class="br-when">' + esc(todoDibuatLabel(t)) + '</span>' : '');
+  } else meta = '<span class="br-owner">' + esc(p.id === me().id ? me().nama : p.nama) + '</span>' +
+    (todoJamLabel(t) ? '<span class="br-when">' + ICON.clock + esc(todoJamLabel(t)) + '</span>' : '') +
+    (todoDibuatLabel(t) ? '<span class="br-when">' + esc(todoDibuatLabel(t)) + '</span>' : '');
   if (ev) meta = '<span class="br-owner amber">' + ICON.heart + 'Evaluasi</span>' + meta;
   return '<div class="br-todo' + (selesai ? ' done' : '') + '">' +
     '<button type="button" class="br-chk" role="checkbox" aria-checked="' + selesai + '" data-tdone="' + esc(t.id) + '" aria-label="' + (selesai ? 'Batalkan selesai' : 'Tandai selesai') + ': ' + esc(t.judul) + '"' + (bisa ? '' : ' disabled') + '><i>' + ICON_CHECK + '</i></button>' +

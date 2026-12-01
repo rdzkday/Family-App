@@ -473,7 +473,9 @@ function todoById(store, id) { return C.byId(store.all('Todo'))[id]; }
   lempar('todo.durasi terlalu kecil ditolak', function () { todoCall(st, 'u-riki', 'todo.save', { id: 'v1', judul: 'X', tanggal: '2026-11-18', jam: '10:00', durasi: 1 }); });
   lempar('todo.id kosong ditolak', function () { todoCall(st, 'u-riki', 'todo.save', { judul: 'X' }); });
   var r = todoCall(st, 'u-riki', 'todo.save', { id: 'v2', judul: 'X', jam: '10:00' });
-  eq('todo.jam tanpa tanggal diabaikan', r.todo.jam, '');
+  eq('todo.jam tanpa tanggal disimpan (jam opsional to-do)', r.todo.jam, '10:00');
+  eq('todo.jam tanpa tanggal tidak masuk kalender', C.todoPerluEvent(r.todo), false);
+  lempar('todo.jam tanpa tanggal tetap divalidasi', function () { todoCall(st, 'u-riki', 'todo.save', { id: 'v3', judul: 'X', jam: '24:61' }); });
   var panjang = new Array(200).join('a');
   eq('todo.judul dipotong 120', todoCall(st, 'u-riki', 'todo.save', { id: 'v3', judul: panjang }).todo.judul.length, 120);
   eq('todo.event lewat tengah malam', C.todoEventSpec({ id: 'x', judul: 'X', pemilik: 'u-riki', tanggal: '2026-12-31', jam: '23:50', durasi: 30 }, dbOf(st)).akhir, '2027-01-01T00:20');

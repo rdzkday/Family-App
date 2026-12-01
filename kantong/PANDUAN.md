@@ -172,6 +172,28 @@ Migrasi `20261121000000_siklus.sql` (tabel `siklus`, `siklus_atur`). Pemilik = u
 - Tidak pernah dikirim ke Google Calendar. Pemilik project Supabase tetap bisa membuka tabel lewat dashboard (disebutkan di teks privasi).
 - Teks privasi berubah → naikkan `SIKLUS_VERSI_TEKS` di `core.js`; istri diminta setuju ulang.
 
+## 9. Push notifikasi Agenda (sekali pasang, ±10 menit)
+
+Pengingat agenda muncul di HP walau app ditutup (Web Push, standar PWA). Alurnya: `pg_cron` memanggil Edge Function `kantong` tiap menit → fungsi mencari agenda yang jatuh tempo → kirim ke HP yang sudah mengaktifkan notifikasi.
+
+1. **Migrasi** `20261202000000_push.sql` (tabel, `pg_cron` + `pg_net`, jadwal `kantong-push-agenda`) dan `20261202010000_push_kunci.sql` (kunci cron acak di Vault, fungsi kunci VAPID).
+2. **Kontak & URL** di Vault (SQL editor, sekali):
+   ```sql
+   select vault.create_secret('mailto:<email-pemilik>', 'kantong_vapid_subject');
+   select vault.create_secret('https://<ref>.supabase.co/functions/v1/kantong', 'kantong_push_url');
+   ```
+3. **Deploy** Edge Function `kantong` (file `push.mjs` ikut). Kunci VAPID dibuat otomatis oleh fungsi saat notifikasi pertama kali diaktifkan, lalu disimpan di Vault (`kantong_vapid_public`, `kantong_vapid_private`). Jangan dihapus: semua HP yang sudah berlangganan terikat ke kunci itu.
+4. (Opsional) Secret Edge Function `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `PUSH_CRON_KEY` kalau ingin memakai kunci sendiri; nilainya didahulukan daripada Vault.
+5. Cron hanya memanggil fungsi kalau ada HP yang berlangganan.
+6. Di tiap HP: **Pengaturan › Agenda › Notifikasi HP** → nyalakan → **Kirim notifikasi tes**.
+
+Aturan: agenda berjam diingatkan N menit sebelum mulai (pilihan per orang: saat mulai / 10 / 30 / 60 / 120 menit, bawaan 30). Agenda seharian diingatkan jam 07.00 di hari-H (bisa diubah). Agenda **Bersama** dikirim ke dua orang. Catatan, to-do tanpa tanggal, agenda selesai/dihapus tidak dikirim. Fitur Agenda dimatikan admin = tidak ada notif.
+
+- **iPhone**: hanya iOS 16.4+ dan hanya dari app yang dipasang di Layar Utama (Safari › Bagikan › Tambah ke Layar Utama).
+- **Android**: Chrome / Samsung Internet / Edge, langsung dari browser maupun app terpasang.
+- Keluar akun = HP ini berhenti berlangganan. Langganan yang sudah tidak berlaku (410) dihapus otomatis.
+- Cek kiriman: Supabase → Edge Functions → kantong → Logs; jadwal: `select * from cron.job_run_details order by start_time desc limit 5;`
+
 ## Cara update nanti
 
 - **Logika (`public/shared/core.js`)**: ubah, lalu `node kantong/tools/build_core.js` supaya salinan untuk Edge Function (`core.mjs`) ikut. `node kantong/tools/test_core.js` menolak kalau salinan tidak sinkron.
@@ -185,6 +207,7 @@ Migrasi `20261121000000_siklus.sql` (tabel `siklus`, `siklus_atur`). Pemilik = u
 node kantong/tools/test_core.js        # logika bersama (tanpa data asli)
 node kantong/tools/test_siklus.js      # Siklus: perkiraan + aturan privasi
 node kantong/tools/test_supabase.js    # Edge Function dengan database & Google tiruan
+node kantong/tools/test_push.js        # push notifikasi agenda (jadwal, anti dobel, aksi app)
 bash kantong/tools/test_sql.sh         # skema SQL di Postgres lokal (Ubuntu: butuh paket postgresql)
 ```
 
