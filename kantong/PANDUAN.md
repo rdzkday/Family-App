@@ -176,15 +176,15 @@ Migrasi `20261121000000_siklus.sql` (tabel `siklus`, `siklus_atur`). Pemilik = u
 
 Pengingat agenda muncul di HP walau app ditutup (Web Push, standar PWA). Alurnya: `pg_cron` memanggil Edge Function `kantong` tiap menit → fungsi mencari agenda yang jatuh tempo → kirim ke HP yang sudah mengaktifkan notifikasi.
 
-1. **Kunci VAPID** (sekali): `npx web-push generate-vapid-keys`. Simpan kunci privat di tempat aman, jangan di repo.
-2. **Secret Edge Function** (Supabase → Edge Functions → Secrets): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:email-pemilik` atau URL app), `PUSH_CRON_KEY` (string acak panjang).
-3. **Migrasi** `supabase/migrations/20261202000000_push.sql` (tabel `push_langganan`, `push_atur`, `push_terkirim`, ekstensi `pg_cron` + `pg_net`, jadwal `kantong-push-agenda`).
-4. **Secret Vault** untuk penjadwal (SQL editor):
+1. **Migrasi** `20261202000000_push.sql` (tabel, `pg_cron` + `pg_net`, jadwal `kantong-push-agenda`) dan `20261202010000_push_kunci.sql` (kunci cron acak di Vault, fungsi kunci VAPID).
+2. **Kontak & URL** di Vault (SQL editor, sekali):
    ```sql
+   select vault.create_secret('mailto:<email-pemilik>', 'kantong_vapid_subject');
    select vault.create_secret('https://<ref>.supabase.co/functions/v1/kantong', 'kantong_push_url');
-   select vault.create_secret('<isi PUSH_CRON_KEY yang sama>', 'kantong_push_key');
    ```
-5. **Deploy** Edge Function `kantong` (file `push.mjs` ikut).
+3. **Deploy** Edge Function `kantong` (file `push.mjs` ikut). Kunci VAPID dibuat otomatis oleh fungsi saat notifikasi pertama kali diaktifkan, lalu disimpan di Vault (`kantong_vapid_public`, `kantong_vapid_private`). Jangan dihapus: semua HP yang sudah berlangganan terikat ke kunci itu.
+4. (Opsional) Secret Edge Function `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `PUSH_CRON_KEY` kalau ingin memakai kunci sendiri; nilainya didahulukan daripada Vault.
+5. Cron hanya memanggil fungsi kalau ada HP yang berlangganan.
 6. Di tiap HP: **Pengaturan › Agenda › Notifikasi HP** → nyalakan → **Kirim notifikasi tes**.
 
 Aturan: agenda berjam diingatkan N menit sebelum mulai (pilihan per orang: saat mulai / 10 / 30 / 60 / 120 menit, bawaan 30). Agenda seharian diingatkan jam 07.00 di hari-H (bisa diubah). Agenda **Bersama** dikirim ke dua orang. Catatan, to-do tanpa tanggal, agenda selesai/dihapus tidak dikirim. Fitur Agenda dimatikan admin = tidak ada notif.
