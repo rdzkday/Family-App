@@ -583,7 +583,7 @@
     var bar = document.getElementById('km-demo');
     if (demo && !bar) { bar = document.createElement('div'); bar.id = 'km-demo'; bar.className = 'demo-bar'; root.parentNode.insertBefore(bar, root); }
     if (bar && !demo) { bar.remove(); bar = null; }
-    if (bar) bar.innerHTML = 'Mode demo, data hanya di HP ini.' + (conn ? '' : ' <a href="../">Masuk</a>') +
+    if (bar) bar.innerHTML = 'Mode demo, data hanya di HP ini.' + (conn ? ' <button type="button" id="demo-keluar">Keluar</button>' : ' <a href="../">Masuk</a>') +
       (adaSimulasi() ? ' <button type="button" id="demo-reset">Kosongkan</button>' : '');
     root.innerHTML = '<div class="km-list">' + listHtml() + '</div><div class="km-detail">' +
       (n ? pasalHtml(n) : sid ? lembarHtml(sid) : '<div class="km-empty"><p>Pilih pasal untuk membaca isinya.</p></div>') + '</div>';
@@ -623,6 +623,11 @@
     $$('[data-filter]', root).forEach(function (b) { b.addEventListener('click', function () { S.filter = b.getAttribute('data-filter'); LS.set('k_km_ui', { filter: S.filter, tab: S.tab }); render(); }); });
     $$('[data-tab]', root).forEach(function (b) { b.addEventListener('click', function () { S.tab = b.getAttribute('data-tab'); LS.set('k_km_ui', { filter: S.filter, tab: S.tab }); render(); }); });
     var bb = $('#pasal-baru'); if (bb) bb.addEventListener('click', function () { bukaFormBaru({ tipe: S.tab === 'definisi' ? 'definisi' : 'kesepakatan' }); });
+    var dk = $('#demo-keluar'); if (dk) dk.addEventListener('click', function () {   // sama dengan Keluar di bar demo halaman lain
+      if (!confirm('Keluar dari mode demo?')) return;
+      ['k_conn', 'k_boot', 'k_months', 'k_outbox', 'k_demo', 'k_todos', 'k_komitmen', 'k_siklus', 'k_sk_tawar'].forEach(LS.del);
+      location.href = '../';
+    });
     var dr = $('#demo-reset'); if (dr) dr.addEventListener('click', function () { if (confirm('Hapus semua isian Komitmen di mode demo?')) resetDemo(); });
     var tk = $('#tarik'); if (tk) tk.addEventListener('click', function () {
       if (!confirm('Tarik usulan ini? Usulan hilang dari daftar dan lembar pengesahannya dibatalkan.')) return;

@@ -252,8 +252,9 @@
     if (calMode === 'pick') return renderPick();
     if (calMode === 'summary') return renderSummary();
     const y = calMonth.getFullYear(), m = calMonth.getMonth();
-    const first = new Date(y,m,1).getDay(), days = new Date(y,m+1,0).getDate();
-    let cells = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'].map(d=>'<div class="dow">'+d+'</div>').join('');
+    // minggu mulai Senin, sama dengan Kalender Agenda
+    const first = (new Date(y,m,1).getDay() + 6) % 7, days = new Date(y,m+1,0).getDate();
+    let cells = ['Sen','Sel','Rab','Kam','Jum','Sab','Min'].map(d=>'<div class="dow">'+d+'</div>').join('');
     for (let i=0;i<first;i++) cells += '<div class="day pad"></div>';
     for (let d=1; d<=days; d++){
       const k = y+'-'+pad(m+1)+'-'+pad(d), e = state.entries[k];

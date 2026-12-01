@@ -22,7 +22,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .num { font-variant-numeric: tabular-nums; }
 .muted { color: var(--text-2); }
 .faint { color: var(--text-3); }
-.hidden { display: none !important; }
+.hidden, [hidden] { display: none !important; }
 
 /* ---------- shell ---------- */
 #app { max-width: 480px; margin: 0 auto; min-height: 100dvh; position: relative; }
@@ -368,6 +368,9 @@ textarea.input { resize: vertical; min-height: 96px; line-height: 1.5; font-fami
 .ph-back { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow);
   display: grid; place-items: center; color: var(--text); text-decoration: none; }
 .ph-back svg { width: 20px; height: 20px; }
+/* Permukaan bersama: garis tipis 1px seperti kartu Beranda & Daily Mood (bayangan = none di tokens),
+   supaya kartu tetap terbaca di tema terang dan seragam di semua fitur. */
+.card, .list, .menu, .monthbar, .ph-back, .sync, .theme-btn { border: 1px solid var(--line); }
 .ph-text { flex: 1; min-width: 0; }
 .ph h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; overflow-wrap: anywhere; }
 .ph-sub { margin: 2px 0 0; font-size: 13px; color: var(--text-2); font-weight: 600; }

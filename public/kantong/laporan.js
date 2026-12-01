@@ -158,7 +158,7 @@ var RiwayatView = {
   render: function (el) {
     var self = this;
     el.innerHTML = fiturHead(longToday()) + bukuTabs(true) + monthBar() +
-      '<input class="input" id="q" type="search" placeholder="Cari keterangan atau kategori" value="' + esc(this.q) + '" aria-label="Cari">' +
+      '<div><input class="input" id="q" type="search" placeholder="Cari keterangan atau kategori" value="' + esc(this.q) + '" aria-label="Cari"></div>' +
       '<div class="chips wrap" style="margin-top:10px"><button type="button" class="chip" id="rw-wait" aria-pressed="' + this.onlyWait + '">Menunggu reimburse</button></div>' +
       '<div id="rw"></div>';
     bindNav(el, function () { self.render(el); });

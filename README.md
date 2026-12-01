@@ -34,6 +34,13 @@ Data keuangan pribadi tidak disertakan di repo ini.
 - Toggle "Tampilkan setoran Rumah Tangga di grafik" dihapus (tidak relevan lagi). Kategori sistem setoran disembunyikan dari daftar kategori & budget; budget setoran lama diabaikan.
 - Server: Edge Function `kantong` v42 (gabungan push agenda + transfer internal).
 
+### Perubahan terbaru (UI konsisten)
+- **Daily Mood desktop**: kolom 720px & jarak atas 40px, sama dengan Kantong/Agenda/Pengaturan; latar tidak lagi bergaris; tab bergaya segmen yang sama; sel kalender tidak lagi persegi raksasa; minggu mulai Senin (sama dengan Kalender Agenda).
+- **Kartu & tombol bulat** di Kantong, Agenda, Komitmen, Pengaturan memakai garis tipis 1px seperti Beranda (lebih terbaca di tema terang).
+- Beranda: kartu Siklus yang disembunyikan tidak lagi tampil sebagai kotak kosong.
+- Komitmen: bar mode demo punya tombol **Keluar** seperti halaman lain; jarak atas disamakan.
+- Kantong › Riwayat: kolom cari kembali sejajar kolom konten di desktop.
+
 ### Perubahan terbaru (Agenda)
 - To-do: tombol Agenda dihapus (agenda ditambah lewat tab Kalender). Input to-do pindah ke bawah, melayang di atas menu, ikut naik saat keyboard terbuka.
 - To-do bisa diberi **jam opsional** (default tanpa jam): ikon jam di input bawah atau field "Jam (opsional)" saat ubah to-do. Hanya penanda jam, tanpa tanggal, tidak masuk Kalender/Google Calendar. To-do berjam tampil paling atas, urut jam. Server: Edge Function `kantong` v40.
