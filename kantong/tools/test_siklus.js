@@ -163,5 +163,13 @@ eq('batch: list ok, simpan suami ditolak', [b.results[0].ok, b.results[1].ok], [
 // data lain tidak bocor: jurnal & siklus tetap terpisah
 eq('bootstrap tidak memuat data siklus', 'siklus' in h(s2, RIKI, 'bootstrap'), false);
 
+// rumah tangga lain (tanpa user 'istri'): pemilik = anggota (bukan master); master = pembaca
+var dbLain = { Users: [{ id: 'budi', nama: 'Budi', buku: 'budi', peran: 'master' }, { id: 'ani', nama: 'Ani', buku: 'ani', peran: 'anggota' }],
+  Buku: [{ id: 'budi', urutan: 1 }, { id: 'ani', urutan: 2 }], SiklusAtur: [], Siklus: [] };
+eq('rumah tangga lain: pemilik Siklus = anggota', C.siklusPemilik(dbLain), 'ani');
+eq('rumah tangga lain: master = pembaca', C.siklusView(dbLain, dbLain.Users[0]).peran, 'pembaca');
+eq('rumah tangga lain: anggota = pemilik', [C.siklusView(dbLain, dbLain.Users[1]).peran, C.siklusView(dbLain, dbLain.Users[1]).pemilik.nama], ['pemilik', 'Ani']);
+eq('rumah tangga 1 tetap istri', C.siklusPemilik({ Users: [{ id: 'riki', peran: 'master' }, { id: 'istri', peran: 'anggota' }] }), 'istri');
+
 console.log('\n' + lulus + ' cek lulus, ' + gagal + ' gagal.');
 process.exit(gagal ? 1 : 0);

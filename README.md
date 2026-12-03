@@ -29,7 +29,18 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
-### Yang baru di rilis ini (v1.12.0 · 1 Des 2026) — transfer internal bukan pengeluaran
+### Yang baru (v1.13.0 · 3 Des 2026) — multi rumah tangga, database terpisah
+- **Tiap rumah tangga punya schema Postgres sendiri** (`rt_1`, `rt_2`, …) berisi semua datanya (keuangan, agenda, komitmen, jurnal, siklus, setelan fitur). Tidak ada baris yang dipakai bersama antar rumah tangga.
+- `public` hanya menyimpan akun: `rumah_tangga`, `login`, `sesi`, `push_*`. Server menentukan schema dari **sesi login**, tidak pernah dari app.
+- **Panel Admin › Tambah akun** wajib memilih dulu: **Rumah tangga baru** (akun jadi *master*, schema baru dibuat otomatis dari cetakan `rt_template`) atau **Gabung rumah tangga** yang sudah ada (*anggota*).
+- Admin hanya melihat akun & setelan (fitur, manajer keuangan, nama rumah tangga) **per rumah tangga**; isi data tidak pernah dikirim ke panel.
+- Data Riki & Febie dipindah utuh ke `rt_1` (tanpa salin/ubah baris). Akun Dhika (tanpa data) dihapus.
+- Peran `master`/`anggota` menggantikan hardcode `riki`/`istri`: kotak TTD Komitmen (master = kotak pertama), pemilik Siklus di rumah tangga lain = anggota pertama.
+- Google Calendar "Rumah Kita" (satu kalender) hanya untuk rumah tangga yang ditandai `rumah_tangga.kalender` (= `rt_1`). Push agenda "Bersama" hanya ke anggota rumah tangga itu.
+- Kode koneksi lama (`akses`) tidak dipakai lagi; login wajib username + password.
+- Backend: migrasi `20261203000000_rumah_tangga.sql`, Edge Function `kantong` v43.
+
+### Rilis v1.12.0 (1 Des 2026) — transfer internal bukan pengeluaran
 - Semua **transfer antar kantong** (pindah kantong, setoran pribadi → Rumah Tangga, penggantian talangan) **tidak dihitung** sebagai pengeluaran/pemasukan dan tidak memakai budget. Yang dihitung = belanja nyata. Di Ringkasan tampil terpisah sebagai "Transfer masuk/keluar (tidak dihitung)".
 - Toggle "Tampilkan setoran Rumah Tangga di grafik" dihapus (tidak relevan lagi). Kategori sistem setoran disembunyikan dari daftar kategori & budget; budget setoran lama diabaikan.
 - Server: Edge Function `kantong` v42 (gabungan push agenda + transfer internal).
@@ -95,14 +106,16 @@ Data keuangan pribadi tidak disertakan di repo ini.
    ```
 4. **Merge branch ke `main`** → Vercel rilis otomatis.
 5. **Buka admin panel** `https://<url-vercel>/admin/` → masuk dengan akun admin.
-6. **Buat akun Febie** di panel: Buat login (baris Febie) → isi username → Simpan → salin password yang muncul → kirim ke Febie lewat jalur pribadi.
+6. **Buat akun lain** di panel: **+ Tambah akun** → pilih **Rumah tangga baru** (isi nama) atau **Gabung rumah tangga** → isi ID, nama, username → Simpan → salin password yang muncul → kirim lewat jalur pribadi.
 7. **Login di HP**: buka app → isi username + password → Masuk.
 
 ### Admin panel (`/admin/`)
-- Tambah akun (user baru otomatis dapat buku pribadi), ubah nama/username, aktif/nonaktif, jadikan admin.
+- **Rumah tangga**: chip per rumah tangga (jumlah akun), ganti nama. Akun, Fitur, dan Manajer keuangan tampil per rumah tangga yang dipilih.
+- Tambah akun: **wajib pilih rumah tangga baru / gabung** (rumah tangga tidak bisa dipindah setelahnya). User baru otomatis dapat buku pribadi di rumah tangganya. Ubah nama/username, aktif/nonaktif, jadikan admin.
+- **Privasi**: panel hanya mengelola akun & setelan; isi data rumah tangga tidak bisa dibuka dari sini.
 - **Reset password** (user lupa) → password **sementara** acak 12 karakter, tampil sekali, semua HP user itu keluar. Saat login, user **wajib membuat password baru sendiri** — admin tidak pernah tahu password user.
 - User bisa ganti password kapan saja: **Beranda › Pengaturan › Umum › Ubah password** (perangkat lain otomatis keluar).
-- Keluarkan semua HP, hapus login (data keuangan tetap aman).
+- Keluarkan semua HP, hapus login (data rumah tangganya tetap aman).
 - Pengaman: admin tidak bisa menonaktifkan/menghapus akunnya sendiri; non-admin ditolak server.
 
 ## Cara pakai
@@ -183,13 +196,16 @@ Data keuangan pribadi tidak disertakan di repo ini.
 ## Update & tes
 
 ```bash
-node kantong/tools/test_core.js        # 398 cek logika bersama
-node kantong/tools/test_siklus.js      # 75 cek Siklus: perkiraan + aturan privasi
+node kantong/tools/test_core.js        # 435 cek logika bersama
+node kantong/tools/test_siklus.js      # 79 cek Siklus: perkiraan + aturan privasi
 node kantong/tools/test_cj.js          # 74 cek Couple Journaling: periode, kesimpulan, privasi, persetujuan
-node kantong/tools/test_supabase.js    # 25 tes Edge Function (DB & Google tiruan)
-bash kantong/tools/test_sql.sh         # skema SQL di Postgres lokal
+node kantong/tools/test_supabase.js    # 28 tes Edge Function (DB & Google tiruan, isolasi rumah tangga)
+node kantong/tools/test_push.js        # 12 tes push agenda (termasuk multi rumah tangga)
+bash kantong/tools/test_sql.sh         # skema SQL di Postgres lokal (termasuk pindah ke rt_1 & isolasi schema)
 ```
 
 - Ubah `public/shared/core.js` → `node kantong/tools/build_core.js` (salinan untuk Edge Function).
 - Deploy API: `supabase functions deploy kantong --no-verify-jwt` atau `SUPABASE_ACCESS_TOKEN=sbp_xxx node kantong/tools/deploy_supabase.js serskylzlevhjidqrvjm` (di sesi Claude Code cloud: tanpa token, tambah `NODE_USE_ENV_PROXY=1`).
 - PWA: push ke `main`.
+- **Ubah tabel rumah tangga** (migrasi baru): jalankan di semua schema sekaligus, termasuk cetakan:
+  `select kantong_semua_rt('alter table %I.todo add column if not exists contoh text not null default ''''');`

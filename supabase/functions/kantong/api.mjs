@@ -126,10 +126,13 @@ export async function handleRequest(rawBody, deps) {
     let r;
     try {
       const d = p.data || {};
+      // fitur & manajer berlaku per rumah tangga: data.rt = id rumah tangga (angka)
+      const rt = Number.isInteger(Number(d.rt)) && Number(d.rt) > 0 ? Number(d.rt) : 0;
+      if ((p.aksi === 'fitur' || p.aksi === 'manajer') && !rt) return { ok: false, error: 'Pilih rumah tangga' };
       if (p.aksi === 'fitur')   // baca / simpan fitur aktif (data.fitur kosong = baca saja)
-        r = await rpc(cfg, 'kantong_admin_fitur', { p_hash: hash, p_fitur: d.fitur || null });
+        r = await rpc(cfg, 'kantong_admin_fitur', { p_hash: hash, p_rt: rt, p_fitur: d.fitur || null });
       else if (p.aksi === 'manajer')   // baca / ganti manajer keuangan buku bersama (data.buku kosong = baca saja)
-        r = await rpc(cfg, 'kantong_admin_manajer', { p_hash: hash, p_buku: d.buku ? String(d.buku) : null, p_user: String(d.user || '') });
+        r = await rpc(cfg, 'kantong_admin_manajer', { p_hash: hash, p_rt: rt, p_buku: d.buku ? String(d.buku) : null, p_user: String(d.user || '') });
       else r = await rpc(cfg, 'kantong_admin', { p_hash: hash, p_aksi: String(p.aksi || ''), p_data: d });
     }
     catch (e) { return { ok: false, error: 'Kesalahan server: ' + e.message }; }
@@ -138,23 +141,30 @@ export async function handleRequest(rawBody, deps) {
     return { ok: true, data: r };
   }
 
-  let store, sesiUser, fitur;
+  // Sesi menentukan rumah tangga (schema rt_<n>). Data hanya dimuat dari schema itu; app tidak bisa memilih schema.
+  let sesiUser;
+  try { sesiUser = await rpc(cfg, 'kantong_sesi', { p_hash: hash }); }
+  catch (e) { return { ok: false, error: 'Kesalahan server: ' + e.message }; }
+  if (!sesiUser || !sesiUser.user_id || !sesiUser.rt) return { ok: false, error: 'Sesi berakhir, silakan masuk lagi', code: 'AUTH' };
+  if (sesiUser.wajib_ganti) return { ok: false, error: 'Buat password baru dulu', code: 'GANTI_PW' };
+  const rt = sesiUser.rt;
+
+  let store, fitur;
   try {
-    [store, sesiUser, fitur] = await Promise.all([createStore(cfg), rpc(cfg, 'kantong_sesi', { p_hash: hash }),
-      rpc(cfg, 'kantong_fitur', {}).catch(() => null)]);   // null = semua fitur aktif
+    [store, fitur] = await Promise.all([createStore(cfg, rt),
+      rpc(cfg, 'kantong_fitur', { p_rt: rt }).catch(() => null)]);   // null = semua fitur aktif
   } catch (e) { return { ok: false, error: 'Kesalahan server: ' + e.message }; }
   store.fitur = fitur && typeof fitur === 'object' ? fitur : null;
 
-  const ak = store.akses.find((a) => a.token_hash === hash);   // kode koneksi lama (transisi)
-  if (sesiUser && sesiUser.wajib_ganti) return { ok: false, error: 'Buat password baru dulu', code: 'GANTI_PW' };
-  const uid = (sesiUser && sesiUser.user_id) || (ak && ak.user_id);
-  const u = uid && store.all('Users').find((x) => x.id === uid);
+  const u = store.all('Users').find((x) => x.id === sesiUser.user_id);
   if (!u) return { ok: false, error: 'Sesi berakhir, silakan masuk lagi', code: 'AUTH' };
-  const user = { id: u.id, nama: u.nama, buku: u.buku };
+  const user = { id: u.id, nama: u.nama, buku: u.buku, peran: u.peran };
+  // Google Calendar "Rumah Kita" = satu kalender: hanya untuk rumah tangga yang ditandai (rumah_tangga.kalender)
+  const calendar = sesiUser.kalender ? deps.calendar : null;
 
   if (typeof body.action === 'string' && body.action.indexOf('kalender.') === 0) {
     try { KantongCore.cekFitur(store.fitur, body.action); } catch (e) { return { ok: false, error: e.message }; }
-    return aksiKalender(deps.calendar, body.action, body.payload || {});
+    return aksiKalender(calendar, body.action, body.payload || {});
   }
 
   if (typeof body.action === 'string' && body.action.indexOf('push.') === 0) {
@@ -163,13 +173,13 @@ export async function handleRequest(rawBody, deps) {
   }
 
   const planner = calendarPlanner();
-  if (deps.calendar) store.calendar = planner.sync;
+  if (calendar) store.calendar = planner.sync;
 
   let data;
   try { data = KantongCore.handle(store, user, body.action, body.payload, nowIsoJakarta(deps.now)); }
   catch (err) { return { ok: false, error: err.userFacing ? err.message : 'Kesalahan server: ' + err.message }; }
 
-  if (deps.calendar && planner.plan.length) await jalankanPlan(store, deps.calendar, planner.plan, data);
+  if (calendar && planner.plan.length) await jalankanPlan(store, calendar, planner.plan, data);
 
   try { await store.flush(); }
   catch (e) { return { ok: false, error: 'Gagal menyimpan ke database: ' + e.message }; }
@@ -177,7 +187,7 @@ export async function handleRequest(rawBody, deps) {
 }
 
 // Pengaturan > Agenda > Google Calendar: lihat / bagikan / cabut akses kalender "Rumah Kita" per email.
-// Semua user yang login boleh (hanya Riki & Febie punya akun).
+// Semua user rumah tangga yang memakai kalender ini (rumah_tangga.kalender) boleh.
 const EMAIL_RE = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[a-z]{2,}$/i;
 export async function aksiKalender(calendar, action, p) {
   if (!calendar) return { ok: true, data: { siap: false, kunci: false, akses: [] } };

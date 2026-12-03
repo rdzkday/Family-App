@@ -52,7 +52,9 @@ SUPABASE_ACCESS_TOKEN=sbp_xxx node kantong/tools/deploy_supabase.js <PROJECT_ID>
 
 URL API: `https://<PROJECT_ID>.supabase.co/functions/v1/kantong`. Buka di browser, harus muncul `{"ok":true,"app":"Kantong API","backend":"supabase"}`.
 
-## 4. Buat kode koneksi (2 menit)
+## 4. Buat kode koneksi (usang)
+
+> Sejak multi rumah tangga (migrasi `20261203000000_rumah_tangga.sql`) kode koneksi tidak dipakai lagi dan `kantong_buat_kode` dihapus. Buat akun lewat **Panel Admin** (`/admin/`): pilih rumah tangga baru / gabung. Bagian di bawah hanya catatan sejarah.
 
 Di **SQL Editor**, jalankan satu per satu (ganti `<PROJECT_ID>`):
 
@@ -158,6 +160,12 @@ URL lama (`/kantong.html`, `/komitmen.html`, `/ruang-catat/`, `/#todo`, `/#agend
 
 Aturan ini dijalankan di server (`core.js` di Edge Function), bukan cuma di tampilan.
 
+### Antar rumah tangga
+- Tiap rumah tangga = schema Postgres sendiri (`rt_1`, `rt_2`, …). Edge Function memuat & menulis **hanya** schema dari sesi login (`kantong_sesi` → `rt`). App tidak bisa memilih schema.
+- Schema rumah tangga tidak bisa dibaca langsung oleh `anon`, `authenticated`, maupun `service_role`; semua akses lewat fungsi `kantong_*` yang memeriksa nama schema terdaftar di `rumah_tangga`.
+- Panel admin hanya menerima daftar akun & setelan, tidak pernah isi data.
+- Catatan jujur: pemilik project Supabase (SQL Editor / dashboard) secara teknis tetap bisa membuka semua schema. Pemisahan ini mencegah akses lewat app & panel admin, bukan dari pemilik server.
+
 ### Siklus (catatan haid)
 
 Migrasi `20261121000000_siklus.sql` (tabel `siklus`, `siklus_atur`). Pemilik = user `istri`.
@@ -198,7 +206,7 @@ Aturan: agenda berjam diingatkan N menit sebelum mulai (pilihan per orang: saat 
 
 - **Logika (`public/shared/core.js`)**: ubah, lalu `node kantong/tools/build_core.js` supaya salinan untuk Edge Function (`core.mjs`) ikut. `node kantong/tools/test_core.js` menolak kalau salinan tidak sinkron.
 - **API**: `supabase functions deploy kantong --no-verify-jwt`. URL tidak berubah, kode koneksi tetap berlaku.
-- **Skema**: tambah file di `supabase/migrations/`, lalu `supabase db push`.
+- **Skema**: tambah file di `supabase/migrations/`, lalu `supabase db push`. Perubahan tabel rumah tangga wajib lewat `kantong_semua_rt('... %I.tabel ...')` supaya semua rumah tangga + `rt_template` ikut.
 - **PWA**: push ke `main`. HP otomatis memuat versi baru saat online.
 
 ## Tes

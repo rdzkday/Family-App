@@ -102,12 +102,17 @@ export async function jalankanCron(cfg, push, nowLocal) {
   if (!push) return { ok: false, error: 'VAPID belum diisi' };
   const tgl = nowLocal.slice(0, 10);
   const d = (await rpc(cfg, 'kantong_push_muat', { p_dari: KantongCore.addDays(tgl, -1), p_sampai: KantongCore.addDays(tgl, 1) })) || {};
-  if (d.fitur && d.fitur.agenda === false) return { ok: true, dikirim: 0, alasan: 'Agenda nonaktif' };
   const subs = d.langganan || [];
   if (!subs.length) return { ok: true, dikirim: 0 };
-  const due = agendaJatuhTempo(d.todo || [], d.users || [], d.atur || [], nowLocal)
-    .filter((x) => subs.some((s) => s.user_id === x.user_id));
-  if (!due.length) return { ok: true, dikirim: 0 };
+  // per rumah tangga: agenda "Bersama" hanya ke anggota rumah tangga itu; Agenda nonaktif = rumah tangga itu dilewati
+  const daftarRt = Array.isArray(d.rumah_tangga) ? d.rumah_tangga : [d];
+  let due = [];
+  for (const r of daftarRt) {
+    if (r.fitur && r.fitur.agenda === false) continue;
+    due = due.concat(agendaJatuhTempo(r.todo || [], r.users || [], d.atur || [], nowLocal));
+  }
+  due = due.filter((x) => subs.some((s) => s.user_id === x.user_id));
+  if (!due.length) return daftarRt.every((r) => r.fitur && r.fitur.agenda === false) ? { ok: true, dikirim: 0, alasan: 'Agenda nonaktif' } : { ok: true, dikirim: 0 };
   // klaim dulu: kunci yang sudah pernah diklaim (cron dobel / request diulang) tidak dikirim lagi
   const klaim = (await rpc(cfg, 'kantong_push_klaim', { p_kunci: due.map((x) => x.kunci) })) || [];
   let n = 0;
