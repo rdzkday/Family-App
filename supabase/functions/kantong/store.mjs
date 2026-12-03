@@ -5,6 +5,7 @@
  *   store.remove(tabel, id) -> hapus di memori + antre untuk dihapus
  *   store.flush()           -> satu panggilan RPC kantong_simpan (satu transaksi)
  * Semua baca lewat RPC kantong_muat (satu snapshot). Hanya memakai fetch, tanpa library.
+ * rt = schema rumah tangga dari sesi (rt_1, rt_2, ...): semua baca/tulis hanya ke schema itu.
  */
 import KantongCore from './core.mjs';
 
@@ -58,14 +59,14 @@ export async function rpc(cfg, nama, args) {
   return text ? JSON.parse(text) : null;
 }
 
-// cfg: { url, serviceKey, fetch }
-export async function createStore(cfg) {
-  const snap = (await rpc(cfg, 'kantong_muat', {})) || {};
+// cfg: { url, serviceKey, fetch }, rt: schema rumah tangga (dari kantong_sesi)
+export async function createStore(cfg, rt) {
+  if (!rt) throw new Error('rumah tangga belum ditentukan');
+  const snap = (await rpc(cfg, 'kantong_muat', { p_rt: rt })) || {};
   const data = {};
   for (const t of Object.keys(KantongCore.SCHEMA)) data[t] = (snap[TABEL[t]] || []).map((r) => dariDb(t, r));
   const pending = [];
   return {
-    akses: snap.akses || [],
     all(t) { return data[t].map((r) => ({ ...r })); },
     upsert(t, obj) {
       const row = keDb(t, obj);
@@ -88,7 +89,7 @@ export async function createStore(cfg) {
     async flush() {
       if (!pending.length) return 0;
       const rows = pending.splice(0, pending.length);
-      return rpc(cfg, 'kantong_simpan', { rows });
+      return rpc(cfg, 'kantong_simpan', { p_rt: rt, rows });
     }
   };
 }

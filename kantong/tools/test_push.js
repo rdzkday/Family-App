@@ -20,7 +20,8 @@ function mockDb(awal) {
     const nama = url.match(/\/rpc\/(\w+)$/)[1], a = JSON.parse(opt.body || '{}');
     db.panggil.push(nama);
     let r = null;
-    if (nama === 'kantong_push_muat') r = { todo: db.todo, users: USERS, langganan: db.langganan, atur: db.atur, fitur: db.fitur };
+    if (nama === 'kantong_push_muat') r = { rumah_tangga: [{ rt: 'rt_1', todo: db.todo, users: USERS, fitur: db.fitur }].concat(db.rtLain || []),
+      langganan: db.langganan, atur: db.atur };
     else if (nama === 'kantong_push_klaim') r = a.p_kunci.filter((k) => !db.terkirim.has(k) && db.terkirim.add(k));
     else if (nama === 'kantong_push_hasil') { db.langganan = db.langganan.filter((s) => !a.p_hapus.includes(s.id)); db.hasil = a; }
     else if (nama === 'kantong_push_daftar') {
@@ -31,8 +32,8 @@ function mockDb(awal) {
     } else if (nama === 'kantong_push_hapus') db.langganan = db.langganan.filter((s) => !(s.id === a.p_id && s.user_id === a.p_user));
     else if (nama === 'kantong_push_atur') db.atur = db.atur.filter((x) => x.id !== a.p_user).concat([{ id: a.p_user, menit: a.p_menit, pagi: a.p_pagi }]);
     else if (nama === 'kantong_push_milik') r = db.langganan.filter((s) => s.user_id === a.p_user);
-    else if (nama === 'kantong_muat') r = { users: USERS.map((u) => ({ ...u, buku: u.id })), buku: [], akses: [{ user_id: 'riki', token_hash: sha('r'.repeat(40)) }] };
-    else if (nama === 'kantong_sesi') r = null;
+    else if (nama === 'kantong_muat') { assert.strictEqual(a.p_rt, 'rt_1'); r = { users: USERS.map((u) => ({ ...u, buku: u.id })), buku: [] }; }
+    else if (nama === 'kantong_sesi') r = a.p_hash === sha('r'.repeat(40)) ? { user_id: 'riki', wajib_ganti: false, rt: 'rt_1', kalender: true } : null;
     else if (nama === 'kantong_fitur') r = db.fitur;
     else throw new Error('rpc tidak dikenal ' + nama);
     return { ok: true, status: 200, text: async () => (r === null ? '' : JSON.stringify(r)) };
@@ -124,6 +125,21 @@ function mockPush(gagalUntuk) {
     assert.strictEqual((await P.jalankanCron(b.cfg, pb, '2026-12-02T09:30')).dikirim, 0);
     assert.strictEqual(pb.log.length, 0);
     assert.strictEqual((await P.jalankanCron(b.cfg, null, '2026-12-02T09:30')).ok, false);
+  });
+
+  await t('cron multi rumah tangga: agenda Bersama hanya ke anggota rumah tangganya; Agenda mati per rumah tangga', async () => {
+    const lain = { rt: 'rt_2', todo: [todo({ id: 'a', judul: 'Arisan', pemilik: 'bersama', oleh: 'budi', jam: '10:00' })],
+      users: [{ id: 'budi', nama: 'Budi' }, { id: 'ani', nama: 'Ani' }], fitur: {} };
+    const subs = ['riki', 'istri', 'budi', 'ani'].map((u) => ({ id: 'h-' + u, user_id: u, endpoint: 'https://push/' + u, p256dh: 'p', auth: 'a' }));
+    const { cfg } = mockDb({ todo: [todo({ id: 'a', judul: 'Dokter', pemilik: 'bersama', jam: '10:00' })], langganan: subs, rtLain: [lain] });
+    const push = mockPush();
+    assert.strictEqual((await P.jalankanCron(cfg, push, '2026-12-02T09:30')).dikirim, 4);
+    const ke = (judul) => push.log.filter((k) => k.notif.title.endsWith(judul)).map((k) => k.sub.endpoint).sort();
+    assert.deepStrictEqual(ke('Dokter'), ['https://push/istri', 'https://push/riki']);
+    assert.deepStrictEqual(ke('Arisan'), ['https://push/ani', 'https://push/budi']);
+    const m = mockDb({ todo: [todo({ id: 'a', pemilik: 'bersama', jam: '10:00' })], langganan: subs, rtLain: [{ ...lain, fitur: { agenda: false } }] });
+    const p2 = mockPush();
+    assert.strictEqual((await P.jalankanCron(m.cfg, p2, '2026-12-02T09:30')).dikirim, 2, 'rumah tangga dengan Agenda mati dilewati');
   });
 
   await t('aksi app lewat handleRequest: status → daftar → atur → tes → hapus', async () => {

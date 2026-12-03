@@ -33,27 +33,31 @@ function mockDb() {
       ttd_febie_at: 'y', isi_hash: '', status: 'sah', dibuat_at: '' }, { id: 's-2', judul: 'Usulan', jenis: 'tunggal', evaluasi_id: '', ttd_riki: 'M0 0',
       ttd_riki_at: 'x', ttd_febie: '', ttd_febie_at: '', isi_hash: '', status: 'menunggu', dibuat_at: '' }],
     evaluasi: [], jurnal: [], siklus: [], siklus_atur: [], jurnal_pasangan: [],
-    sesi: [],
-    akses: [{ user_id: 'riki', token_hash: sha('r'.repeat(40)) }, { user_id: 'istri', token_hash: sha('i'.repeat(40)) }]
+    // sesi login (rt = schema rumah tangga dari kantong_sesi). R/I = token sesi Riki & Febie di rt_1.
+    sesi: [{ token_hash: sha('r'.repeat(40)), user_id: 'riki', rt: 'rt_1' }, { token_hash: sha('i'.repeat(40)), user_id: 'istri', rt: 'rt_1' }]
   };
+  const rtLain = { buku: [{ id: 'budi', nama: 'Budi', tipe: 'Pribadi', pemilik: 'budi', urutan: 1 }], users: [{ id: 'budi', nama: 'Budi', buku: 'budi', peran: 'master' }],
+    kategori: [], kantong: [], budget: [], transaksi: [], todo: [] };
   const calls = [];
   const fetch = async (url, opt) => {
     calls.push({ url, opt });
     const m = url.match(/\/rest\/v1\/rpc\/(\w+)$/);
     assert.ok(m, 'url rpc tidak dikenal: ' + url);
     assert.strictEqual(opt.headers.Authorization, 'Bearer SERVICE', 'service key harus dikirim');
-    if (m[1] === 'kantong_muat') return { ok: true, status: 200, text: async () => JSON.stringify(tabel) };
-    if (m[1] === 'kantong_fitur') return { ok: true, status: 200, text: async () => JSON.stringify(tabel.fitur || {}) };
+    const arg = JSON.parse(opt.body || '{}');
+    const pilih = (rt) => { assert.ok(rt === 'rt_1' || rt === 'rt_2', 'schema rumah tangga wajib: ' + rt); return rt === 'rt_1' ? tabel : rtLain; };
+    if (m[1] === 'kantong_muat') { const { sesi, ...isi } = pilih(arg.p_rt); return { ok: true, status: 200, text: async () => JSON.stringify(isi) }; }
+    if (m[1] === 'kantong_fitur') return { ok: true, status: 200, text: async () => JSON.stringify(pilih(arg.p_rt).fitur || {}) };
     if (m[1] === 'kantong_login') {
       const a = JSON.parse(opt.body);
       const ok = a.p_username === 'febie' && a.p_password === 'rahasia123';
       const r = ok ? { ok: true, token: 's'.repeat(64), user_id: 'istri' } : { ok: false, alasan: 'salah' };
-      if (ok) tabel.sesi.push({ token_hash: sha('s'.repeat(64)), user_id: 'istri' });
+      if (ok) tabel.sesi.push({ token_hash: sha('s'.repeat(64)), user_id: 'istri', rt: 'rt_1' });
       return { ok: true, status: 200, text: async () => JSON.stringify(r) };
     }
     if (m[1] === 'kantong_sesi') {
       const s = tabel.sesi.find((x) => x.token_hash === JSON.parse(opt.body).p_hash);
-      return { ok: true, status: 200, text: async () => JSON.stringify(s ? { user_id: s.user_id, wajib_ganti: !!s.wajib_ganti } : null) };
+      return { ok: true, status: 200, text: async () => JSON.stringify(s ? { user_id: s.user_id, wajib_ganti: !!s.wajib_ganti, rt: s.rt, kalender: s.rt === 'rt_1' } : null) };
     }
     if (m[1] === 'kantong_ganti_password') {
       const a = JSON.parse(opt.body); const s = tabel.sesi.find((x) => x.token_hash === a.p_hash);
@@ -66,22 +70,22 @@ function mockDb() {
       return { ok: true, status: 200, text: async () => '' };
     }
     if (m[1] === 'kantong_simpan') {
-      const rows = JSON.parse(opt.body).rows;
+      const rows = arg.rows, db = pilih(arg.p_rt);
       for (const r of rows) {
-        assert.ok(tabel[r.tabel], 'tabel tidak dikenal ' + r.tabel);
-        const i = tabel[r.tabel].findIndex((x) => x.id === r.baris.id);
+        assert.ok(db[r.tabel], 'tabel tidak dikenal ' + r.tabel);
+        const i = db[r.tabel].findIndex((x) => x.id === r.baris.id);
         if (r.hapus) {   // sama dengan kantong_simpan: hanya kategori & budget yang boleh dihapus permanen
           assert.ok(['kategori', 'budget'].includes(r.tabel), 'hapus permanen ditolak untuk ' + r.tabel);
-          if (i >= 0) tabel[r.tabel].splice(i, 1);
+          if (i >= 0) db[r.tabel].splice(i, 1);
           continue;
         }
-        if (i >= 0) tabel[r.tabel][i] = r.baris; else tabel[r.tabel].push(r.baris);
+        if (i >= 0) db[r.tabel][i] = r.baris; else db[r.tabel].push(r.baris);
       }
       return { ok: true, status: 200, text: async () => String(rows.length) };
     }
     return { ok: false, status: 404, text: async () => 'not found' };
   };
-  return { tabel, calls, fetch };
+  return { tabel, rtLain, calls, fetch };
 }
 
 // ---------- Google tiruan ----------
@@ -156,7 +160,7 @@ function mockGoogle() {
     const d = ok(await call('', 'login', { username: 'febie', password: 'rahasia123' }));
     assert.strictEqual(d.user_id, 'istri');
     assert.strictEqual(ok(await call(d.token, 'bootstrap')).user.id, 'istri');
-    db.tabel.sesi.find((x) => x.user_id === 'istri').wajib_ganti = true;
+    db.tabel.sesi.find((x) => x.token_hash === sha(d.token)).wajib_ganti = true;
     assert.strictEqual((await call(d.token, 'bootstrap')).code, 'GANTI_PW');
     assert.strictEqual((await call(d.token, 'password.ganti', { lama: 'x', baru: 'barubaru1' })).ok, false);
     ok(await call(d.token, 'password.ganti', { lama: 'rahasia123', baru: 'barubaru1' }));
@@ -402,6 +406,28 @@ function mockGoogle() {
     assert.strictEqual(row.pemilik, 'riki'); assert.strictEqual(JSON.parse(row.isi).jawaban.H1.n, 3);
     const lihat = ok(await call(I, 'cj.state', {})).isian.find((x) => x.pemilik === 'riki');
     assert.deepStrictEqual([lihat.terisi, lihat.jawaban], [true, undefined], 'pasangan hanya lihat status');
+  });
+  await t('rumah tangga lain: data hanya dari schema sesinya, tulisan tidak menyentuh rt_1, tanpa kalender bersama', async () => {
+    const B = 'b'.repeat(40);
+    db.tabel.sesi.push({ token_hash: sha(B), user_id: 'budi', rt: 'rt_2' });
+    const tx1 = db.tabel.transaksi.length, gcal = g.calls.length;
+    const d = ok(await call(B, 'bootstrap'));
+    assert.strictEqual(d.user.id, 'budi'); assert.strictEqual(d.user.peran, 'master');
+    assert.deepStrictEqual(d.users.map((u) => u.id), ['budi'], 'tidak melihat user rumah tangga lain');
+    assert.deepStrictEqual(d.buku.map((b) => b.id), ['budi'], 'tidak melihat buku rt_1');
+    assert.deepStrictEqual(d.kantong, []);
+    ok(await call(B, 'todo.save', { id: 'tb-1', judul: 'Arisan', pemilik: 'budi', tanggal: '2026-12-05', jam: '10:00' }));
+    assert.ok(db.rtLain.todo.some((x) => x.id === 'tb-1'), 'tersimpan di rt_2');
+    assert.ok(!db.tabel.todo.some((x) => x.id === 'tb-1'), 'tidak masuk rt_1');
+    assert.strictEqual(db.tabel.transaksi.length, tx1);
+    assert.strictEqual(g.calls.length, gcal, 'kalender Rumah Kita tidak dipakai rumah tangga lain');
+    assert.deepStrictEqual(ok(await call(B, 'kalender.status', {})), { siap: false, kunci: false, akses: [] });
+  });
+  await t('sesi tanpa rumah tangga ditolak; admin fitur/manajer wajib pilih rumah tangga', async () => {
+    db.tabel.sesi.push({ token_hash: sha('z'.repeat(40)), user_id: 'riki', rt: '' });
+    assert.strictEqual((await call('z'.repeat(40), 'bootstrap')).code, 'AUTH');
+    const r = await call(R, 'admin', { aksi: 'fitur', data: {} });
+    assert.strictEqual(r.ok, false); assert.strictEqual(r.error, 'Pilih rumah tangga');
   });
   resetTokenCache();
   console.log(`\n${lulus} test lulus`);

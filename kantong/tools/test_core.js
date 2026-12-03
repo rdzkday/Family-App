@@ -681,6 +681,8 @@ function komCall(st, uid, action, payload) {
   eq('komitmen.menunggu TTD Febie', komCall(st, 'u-febie', 'komitmen.list').menunggu_ttd, 1);
   eq('komitmen.slot TTD Riki', C.slotTtd({ id: 'u-riki', buku: 'riki' }), 'riki');
   eq('komitmen.slot TTD pasangan', C.slotTtd({ id: 'istri', buku: 'istri' }), 'febie');
+  eq('komitmen.slot TTD master rumah tangga lain', C.slotTtd({ id: 'budi', buku: 'budi', peran: 'master' }), 'riki');
+  eq('komitmen.slot TTD anggota rumah tangga lain', C.slotTtd({ id: 'ani', buku: 'ani', peran: 'anggota' }), 'febie');
   // lihat juga
   eq('komitmen.lihat juga definisi Selingkuh', by[16].lihat_juga.join(','), '4');
   eq('komitmen.lihat juga definisi Lawan jenis (ayat + keterangan)', by[17].lihat_juga.join(','), '3,4');

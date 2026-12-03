@@ -68,6 +68,22 @@ h2.sec:first-of-type { margin-top: 0; }
 .sw:checked { background: var(--accent); }
 .sw:checked::after { transform: translateX(18px); }
 .sw:disabled { opacity: .5; }
+.rt-bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 4px; }
+.chip { padding: 8px 14px; border-radius: 99px; border: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; min-height: 40px; }
+.chip small { color: var(--muted); font-weight: 600; margin-left: 4px; }
+.chip[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.chip[aria-pressed=true] small { color: inherit; opacity: .8; }
+.privasi { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--muted); margin: 0 0 20px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; }
+.privasi b { color: var(--text); }
+fieldset { border: 0; padding: 0; margin: 16px 0 0; }
+legend { font-size: 13px; font-weight: 700; color: var(--muted); padding: 0; margin-bottom: 6px; }
+.opt { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; font-size: 14px; color: var(--text); font-weight: 600; }
+.opt:has(input:checked) { border-color: var(--accent); }
+.opt input { margin-top: 3px; accent-color: var(--accent); }
+.opt small { display: block; color: var(--muted); font-weight: 500; font-size: 13px; }
+select.inp { width: 100%; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--inset); color: var(--text); font: inherit; }
+.rt-info { margin: 14px 0 0; font-size: 14px; }
+[hidden] { display: none !important; }
 @media (max-width: 700px) {
   thead { display: none; }
   tr { display: block; border-top: 1px solid var(--border); padding: 12px 0; }
@@ -86,7 +102,15 @@ h2.sec:first-of-type { margin-top: 0; }
   <form id="f-akun" method="dialog" novalidate>
     <h2 id="f-judul">Tambah akun</h2>
     <p class="muted" id="f-sub" style="margin:0">Password dibuat otomatis dan tampil sekali.</p>
-    <label for="f-uid">ID user</label>
+    <fieldset id="f-rt-box">
+      <legend>1. Rumah tangga</legend>
+      <label class="opt"><input type="radio" name="f-rt" value="baru"><span>Rumah tangga baru<small>Akun ini jadi master. Database terpisah dibuat otomatis.</small></span></label>
+      <label class="opt"><input type="radio" name="f-rt" value="gabung"><span>Gabung rumah tangga yang ada<small>Untuk pasangan/anggota. Melihat data rumah tangga itu saja.</small></span></label>
+      <div id="f-rt-baru" hidden><label for="f-rtnama">Nama rumah tangga</label><input type="text" id="f-rtnama" maxlength="60" autocomplete="off" placeholder="mis. Keluarga Budi"></div>
+      <div id="f-rt-gabung" hidden><label for="f-rtpilih">Pilih rumah tangga</label><select class="inp" id="f-rtpilih"></select></div>
+    </fieldset>
+    <p class="rt-info muted" id="f-rt-tetap" hidden></p>
+    <label for="f-uid" id="f-uid-l">2. ID user</label>
     <input type="text" id="f-uid" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="mis. febie">
     <label for="f-nama">Nama tampilan</label>
     <input type="text" id="f-nama" autocomplete="off" placeholder="mis. Febie">
@@ -96,6 +120,16 @@ h2.sec:first-of-type { margin-top: 0; }
     <label class="check"><input type="checkbox" id="f-admin"> Admin (boleh buka panel ini)</label>
     <div class="err" id="f-err" role="alert"></div>
     <div class="row"><button type="button" class="btn" data-close>Batal</button><button type="submit" class="btn primary" id="f-simpan">Simpan</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-rt">
+  <form id="f-rtform" method="dialog" novalidate>
+    <h2>Ganti nama rumah tangga</h2>
+    <label for="r-nama">Nama</label>
+    <input type="text" id="r-nama" maxlength="60" autocomplete="off">
+    <div class="err" id="r-err" role="alert"></div>
+    <div class="row"><button type="button" class="btn" data-close>Batal</button><button type="submit" class="btn primary" id="r-simpan">Simpan</button></div>
   </form>
 </dialog>
 
@@ -112,7 +146,7 @@ h2.sec:first-of-type { margin-top: 0; }
 'use strict';
 var API = window.KANTONG_API || 'https://serskylzlevhjidqrvjm.supabase.co/functions/v1/kantong';
 var KEY = 'admin_token';
-var S = { token: get(), saya: '', akun: [], fitur: null, manajer: null };
+var S = { token: get(), saya: '', akun: [], rt: [], pilih: 0, fokus: '', fitur: null, manajer: null };   // pilih = id rumah tangga yang dibuka
 function get() { try { return sessionStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
 function put(v) { try { v ? sessionStorage.setItem(KEY, v) : sessionStorage.removeItem(KEY); } catch (e) {} }
 function $(s) { return document.querySelector(s); }
@@ -199,17 +233,35 @@ function renderGantiPw(lama, wajib) {
   });
 }
 
-// ---------- muat: fitur + akun ----------
+// ---------- muat: rumah tangga + akun, lalu fitur & manajer rumah tangga yang dibuka ----------
+// Panel ini hanya melihat AKUN. Isi data rumah tangga (keuangan, agenda, jurnal) tidak pernah dikirim ke sini.
 function muat() {
-  return Promise.all([admin('list'), admin('fitur').catch(function () { return { fitur: null }; }),
-    admin('manajer').catch(function () { return null; })]).then(function (r) {
-    S.saya = r[0].saya; S.akun = r[0].akun; S.fitur = r[1].fitur; S.manajer = r[2]; renderDaftar();
+  return admin('list').then(function (d) {
+    S.saya = d.saya; S.akun = d.akun || []; S.rt = d.rumah_tangga || [];
+    var fokus = S.fokus && cari(S.fokus); S.fokus = '';   // akun yang baru dibuat: buka rumah tangganya
+    if (fokus) S.pilih = fokus.rumah_tangga;
+    else if (!S.rt.some(function (r) { return r.id === S.pilih; })) {
+      var milikku = cari(S.saya);
+      S.pilih = milikku ? milikku.rumah_tangga : (S.rt[0] ? S.rt[0].id : 0);
+    }
+    return muatSetelan();
   }).catch(function (e) { if (e.code !== 'AUTH') toast(e.message); });
 }
-// Fitur aktif untuk seluruh rumah tangga. Daftar & keterangan dari registry yang sama dengan app (shared/fitur.js).
+function muatSetelan() {
+  S.fitur = null; S.manajer = null;
+  if (!S.pilih) return renderDaftar();
+  var rt = S.pilih;
+  return Promise.all([admin('fitur', { rt: rt }).catch(function () { return { fitur: null }; }),
+    admin('manajer', { rt: rt }).catch(function () { return null; })]).then(function (r) {
+    if (rt !== S.pilih) return;
+    S.fitur = r[0].fitur; S.manajer = r[1]; renderDaftar();
+  });
+}
+function rtIni() { return S.rt.filter(function (r) { return r.id === S.pilih; })[0]; }
+// Fitur aktif untuk rumah tangga yang dibuka. Daftar & keterangan dari registry yang sama dengan app (shared/fitur.js).
 function fiturHtml() {
   if (!S.fitur) return '<div class="card"><p class="muted" style="margin:0">Setelan fitur belum tersedia di server.</p></div>';
-  return '<div class="card"><p class="muted" style="margin:0 0 8px;font-size:14px">Fitur yang dimatikan hilang dari menu semua user. Datanya tetap tersimpan dan muncul lagi saat dinyalakan.</p>' +
+  return '<div class="card"><p class="muted" style="margin:0 0 8px;font-size:14px">Fitur yang dimatikan hilang dari menu anggota rumah tangga ini. Datanya tetap tersimpan dan muncul lagi saat dinyalakan.</p>' +
     '<div class="fitur">' + Fitur.DAFTAR.map(function (f) {
       return '<label><span><b>' + esc(f.nama) + '</b><small class="muted">' + esc(f.ket) + '</small></span>' +
         '<input type="checkbox" class="sw" data-fitur="' + f.id + '"' + (S.fitur[f.id] !== false ? ' checked' : '') + ' aria-label="' + esc(f.nama) + ' aktif"></label>';
@@ -217,7 +269,7 @@ function fiturHtml() {
 }
 // Manajer keuangan buku Bersama: hanya dia yang memilih template kategori & budget 40:30:20:10 buku itu.
 function manajerHtml() {
-  if (!S.manajer) return '<div class="card"><p class="muted" style="margin:0">Setelan manajer keuangan belum tersedia di server (jalankan migrasi template kategori).</p></div>';
+  if (!S.manajer) return '<div class="card"><p class="muted" style="margin:0">Setelan manajer keuangan belum tersedia di server.</p></div>';
   return '<div class="card"><p class="muted" style="margin:0 0 8px;font-size:14px">Manajer memilih template kategori dan mengatur budget 40:30:20:10 buku bersama. Kosongkan untuk memunculkan lagi layar pilih manajer di app.</p>' +
     S.manajer.buku.map(function (b) {
       return '<label class="mj"><b>' + esc(b.nama) + '</b><select data-mj="' + esc(b.id) + '"><option value="">Belum dipilih</option>' +
@@ -227,7 +279,7 @@ function manajerHtml() {
 function ubahManajer(ev) {
   var sel = ev.target.closest('[data-mj]'); if (!sel) return;
   sel.disabled = true;
-  admin('manajer', { buku: sel.dataset.mj, user: sel.value }).then(function (d) {
+  admin('manajer', { rt: S.pilih, buku: sel.dataset.mj, user: sel.value }).then(function (d) {
     S.manajer = d; sel.disabled = false; toast('Manajer keuangan disimpan. Berlaku di HP setelah sinkron berikutnya.');
   }).catch(function (e) { sel.disabled = false; toast(e.message); muat(); });
 }
@@ -236,52 +288,75 @@ function ubahFitur(ev) {
   var baru = {}; Fitur.DAFTAR.forEach(function (f) { baru[f.id] = S.fitur[f.id] !== false; });
   var id = c.dataset.fitur, nama = Fitur.info(id).nama;
   baru[id] = c.checked; c.disabled = true;
-  admin('fitur', { fitur: baru }).then(function (d) {
+  admin('fitur', { rt: S.pilih, fitur: baru }).then(function (d) {
     S.fitur = d.fitur; c.disabled = false;
-    toast(nama + (c.checked ? ' dinyalakan' : ' dimatikan') + '. Berlaku di HP setelah sinkron berikutnya.');
+    toast(nama + (c.checked ? ' dinyalakan' : ' dimatikan') + ' untuk ' + (rtIni() || {}).nama + '. Berlaku di HP setelah sinkron berikutnya.');
   }).catch(function (e) { c.checked = !c.checked; c.disabled = false; toast(e.message); });
 }
+function barisAkun(a) {
+  var status = (a.aktif ? '<span class="badge b-on">Aktif</span>' : '<span class="badge b-off">Nonaktif</span>') +
+    (a.admin ? '<span class="badge b-admin">Admin</span>' : '') + (a.terkunci ? '<span class="badge b-lock">Terkunci</span>' : '') +
+    (a.wajib_ganti ? '<span class="badge b-lock">Password sementara</span>' : '');
+  var saya = a.user_id === S.saya;
+  var aksi = '<button class="btn sm" data-a="ubah" data-id="' + esc(a.user_id) + '">Ubah</button>' +
+    '<button class="btn sm" data-a="reset" data-id="' + esc(a.user_id) + '">Reset password</button>' +
+    (a.sesi && !saya ? '<button class="btn sm" data-a="cabut" data-id="' + esc(a.user_id) + '">Keluarkan semua HP</button>' : '') +
+    (saya ? '' : '<button class="btn sm danger" data-a="hapus" data-id="' + esc(a.user_id) + '">Hapus</button>');
+  return '<tr><td><b>' + esc(a.nama || a.user_id) + '</b>' + (saya ? ' <span class="muted">(kamu)</span>' : '') +
+    '<div class="muted" style="font-size:13px">id: ' + esc(a.user_id) + '</div></td>' +
+    '<td>' + esc(a.username) + '</td>' +
+    '<td>' + status + '</td>' +
+    '<td><span class="muted" style="font-size:13px">' + a.sesi + ' perangkat · ' + waktu(a.terakhir) + '</span></td>' +
+    '<td class="aksi">' + aksi + '</td></tr>';
+}
 function renderDaftar() {
-  var baris = S.akun.map(function (a) {
-    var status = !a.punya_login ? '<span class="badge b-off">Belum ada login</span>'
-      : (a.aktif ? '<span class="badge b-on">Aktif</span>' : '<span class="badge b-off">Nonaktif</span>') +
-        (a.admin ? '<span class="badge b-admin">Admin</span>' : '') + (a.terkunci ? '<span class="badge b-lock">Terkunci</span>' : '') +
-        (a.wajib_ganti ? '<span class="badge b-lock">Password sementara</span>' : '');
-    var saya = a.user_id === S.saya;
-    var aksi = !a.punya_login
-      ? '<button class="btn sm" data-a="buat" data-id="' + esc(a.user_id) + '">Buat login</button>'
-      : '<button class="btn sm" data-a="ubah" data-id="' + esc(a.user_id) + '">Ubah</button>' +
-        '<button class="btn sm" data-a="reset" data-id="' + esc(a.user_id) + '">Reset password</button>' +
-        (a.sesi && !saya ? '<button class="btn sm" data-a="cabut" data-id="' + esc(a.user_id) + '">Keluarkan semua HP</button>' : '') +
-        (saya ? '' : '<button class="btn sm danger" data-a="hapus" data-id="' + esc(a.user_id) + '">Hapus</button>');
-    return '<tr><td><b>' + esc(a.nama || a.user_id) + '</b>' + (saya ? ' <span class="muted">(kamu)</span>' : '') +
-      '<div class="muted" style="font-size:13px">id: ' + esc(a.user_id) + '</div></td>' +
-      '<td>' + (a.username ? esc(a.username) : '<span class="muted">–</span>') + '</td>' +
-      '<td>' + status + '</td>' +
-      '<td><span class="muted" style="font-size:13px">' + a.sesi + ' perangkat · ' + waktu(a.terakhir) + '</span></td>' +
-      '<td class="aksi">' + aksi + '</td></tr>';
+  var r = rtIni();
+  var anggota = S.akun.filter(function (a) { return a.rumah_tangga === S.pilih; });
+  var chips = S.rt.map(function (x) {
+    return '<button type="button" class="chip" data-rt="' + x.id + '" aria-pressed="' + (x.id === S.pilih) + '">' + esc(x.nama) + '<small>' + x.anggota + '</small></button>';
   }).join('');
-  $('#app').innerHTML = '<div class="top"><div><h1>Panel Admin</h1><p class="muted" style="margin:0">Family App</p></div>' +
+  $('#app').innerHTML = '<div class="top"><div><h1>Panel Admin</h1><p class="muted" style="margin:0">Family App · ' +
+      S.rt.length + ' rumah tangga · ' + S.akun.length + ' akun</p></div>' +
     '<div class="act"><button class="btn" id="ubahpw">Ubah password saya</button><button class="btn" id="keluar">Keluar</button></div></div>' +
-    '<h2 class="sec">Fitur</h2>' + fiturHtml() +
-    '<h2 class="sec" style="margin-top:28px">Manajer keuangan</h2>' + manajerHtml() +
-    '<div class="top" style="margin:28px 0 10px"><div><h2 class="sec" style="margin:0">Akun</h2><p class="muted" style="margin:0;font-size:14px">' + S.akun.length + ' user · ' +
-      S.akun.filter(function (a) { return a.aktif; }).length + ' aktif</p></div><button class="btn primary" id="tambah">+ Tambah akun</button></div>' +
-    '<div class="card"><table><thead><tr><th>User</th><th>Username</th><th>Status</th><th>Sesi · terakhir aktif</th><th></th></tr></thead>' +
-    '<tbody>' + baris + '</tbody></table></div>';
+    '<p class="privasi"><span aria-hidden="true">🔒</span><span>Tiap rumah tangga punya database terpisah. Panel ini hanya mengelola <b>akun & setelan</b>; isi data (keuangan, agenda, jurnal, komitmen) tidak bisa dibuka dari sini.</span></p>' +
+    '<div class="top" style="margin-bottom:10px"><h2 class="sec" style="margin:0">Rumah tangga</h2><button class="btn primary" id="tambah">+ Tambah akun</button></div>' +
+    '<div class="rt-bar" role="group" aria-label="Pilih rumah tangga">' + chips + '</div>' +
+    (!r ? '<div class="card" style="margin-top:12px"><p class="muted" style="margin:0">Belum ada rumah tangga. Tambah akun dan pilih "Rumah tangga baru".</p></div>' :
+      '<div class="top" style="margin:24px 0 10px"><div><h2 class="sec" style="margin:0">Akun · ' + esc(r.nama) + '</h2><p class="muted" style="margin:0;font-size:14px">' +
+        anggota.length + ' akun · ' + anggota.filter(function (a) { return a.aktif; }).length + ' aktif</p></div>' +
+        '<div class="act"><button class="btn sm" id="rtnama">Ganti nama</button><button class="btn sm" id="tambah-sini">+ Tambah anggota</button></div></div>' +
+      '<div class="card"><table><thead><tr><th>User</th><th>Username</th><th>Status</th><th>Sesi · terakhir aktif</th><th></th></tr></thead>' +
+        '<tbody>' + (anggota.map(barisAkun).join('') || '<tr><td colspan="5" class="muted">Belum ada akun di rumah tangga ini.</td></tr>') + '</tbody></table></div>' +
+      '<h2 class="sec" style="margin-top:28px">Fitur · ' + esc(r.nama) + '</h2>' + fiturHtml() +
+      '<h2 class="sec" style="margin-top:28px">Manajer keuangan · ' + esc(r.nama) + '</h2>' + manajerHtml());
   $('#tambah').onclick = function () { bukaForm(null); };
   $('#ubahpw').onclick = function () { renderGantiPw('', false); };
   $('#keluar').onclick = function () { call('logout').catch(function () {}); put(''); S.token = ''; renderLogin(); };
+  $('#app').querySelector('.rt-bar').addEventListener('click', function (ev) {
+    var c = ev.target.closest('[data-rt]'); if (!c || +c.dataset.rt === S.pilih) return;
+    S.pilih = +c.dataset.rt; renderDaftar(); muatSetelan();
+  });
+  if (!r) return;
+  $('#tambah-sini').onclick = function () { bukaForm(null, S.pilih); };
+  $('#rtnama').onclick = function () { $('#r-nama').value = r.nama; $('#r-err').textContent = ''; $('#dlg-rt').showModal(); $('#r-nama').focus(); };
   $('#app').querySelector('tbody').addEventListener('click', aksiBaris);
   var fl = $('#app').querySelector('.fitur'); if (fl) fl.addEventListener('change', ubahFitur);
   $$mj().forEach(function (x) { x.addEventListener('change', ubahManajer); });
 }
+$('#f-rtform').addEventListener('submit', function (ev) {
+  ev.preventDefault();
+  var nama = $('#r-nama').value.trim(), btn = $('#r-simpan');
+  if (!nama) { $('#r-err').textContent = 'Isi nama rumah tangga.'; return; }
+  btn.disabled = true;
+  admin('rt_nama', { rt: S.pilih, rt_nama: nama }).then(function () { btn.disabled = false; $('#dlg-rt').close(); toast('Nama rumah tangga disimpan'); muat(); })
+    .catch(function (e) { btn.disabled = false; $('#r-err').textContent = e.message; });
+});
 function cari(id) { return S.akun.filter(function (a) { return a.user_id === id; })[0]; }
 
 function aksiBaris(ev) {
   var b = ev.target.closest('[data-a]'); if (!b) return;
   var a = cari(b.dataset.id), nama = a.nama || a.user_id;
-  if (b.dataset.a === 'buat' || b.dataset.a === 'ubah') return bukaForm(a);
+  if (b.dataset.a === 'ubah') return bukaForm(a);
   if (b.dataset.a === 'reset') {
     if (!confirm('Buat password sementara untuk ' + nama + '? Password lama langsung tidak berlaku, semua HP-nya keluar, dan ia wajib membuat password baru saat login.')) return;
     b.disabled = true;
@@ -293,40 +368,74 @@ function aksiBaris(ev) {
     admin('cabut', { user_id: a.user_id }).then(function () { toast('Semua sesi ' + nama + ' dicabut'); muat(); }).catch(function (e) { toast(e.message); });
   }
   if (b.dataset.a === 'hapus') {
-    if (!confirm('Hapus login ' + nama + '? Data keuangan & catatannya tetap tersimpan; hanya akses login yang dihapus.')) return;
+    if (!confirm('Hapus login ' + nama + '? Data di rumah tangganya tetap tersimpan; hanya akses login yang dihapus.')) return;
     admin('hapus', { user_id: a.user_id }).then(function () { toast('Login ' + nama + ' dihapus'); muat(); }).catch(function (e) { toast(e.message); });
   }
 }
 
 // ---------- form tambah/ubah ----------
+// Akun baru WAJIB memilih dulu: rumah tangga baru (jadi master, database baru) atau gabung ke rumah tangga yang ada.
 var edit = null;
-function bukaForm(a) {
+function pilihanRt() { var c = document.querySelector('input[name=f-rt]:checked'); return c ? c.value : ''; }
+function tampilRt() {
+  var v = pilihanRt();
+  $('#f-rt-baru').hidden = v !== 'baru'; $('#f-rt-gabung').hidden = v !== 'gabung';
+}
+document.querySelectorAll('input[name=f-rt]').forEach(function (x) {
+  x.addEventListener('change', function () { tampilRt(); (x.value === 'baru' ? $('#f-rtnama') : $('#f-rtpilih')).focus(); });
+});
+function bukaForm(a, rtGabung) {
   edit = a;
-  var ada = !!(a && a.punya_login);
-  $('#f-judul').textContent = !a ? 'Tambah akun' : ada ? 'Ubah akun ' + (a.nama || a.user_id) : 'Buat login ' + (a.nama || a.user_id);
-  $('#f-sub').textContent = ada ? 'Untuk ganti password, pakai tombol Reset password.' : 'Password sementara dibuat otomatis; user wajib menggantinya saat login pertama.';
+  $('#f-judul').textContent = a ? 'Ubah akun ' + (a.nama || a.user_id) : 'Tambah akun';
+  $('#f-sub').textContent = a ? 'Untuk ganti password, pakai tombol Reset password.' : 'Password sementara dibuat otomatis; user wajib menggantinya saat login pertama.';
+  $('#f-rt-box').hidden = !!a; $('#f-rt-tetap').hidden = !a;
+  $('#f-uid-l').textContent = a ? 'ID user' : '2. ID user';
+  if (a) $('#f-rt-tetap').textContent = 'Rumah tangga: ' + (a.rt_nama || '–') + ' (tidak bisa dipindah)';
+  else {
+    document.querySelectorAll('input[name=f-rt]').forEach(function (x) { x.checked = rtGabung ? x.value === 'gabung' : false; });
+    $('#f-rtnama').value = '';
+    $('#f-rtpilih').innerHTML = '<option value="">Pilih…</option>' + S.rt.map(function (r) {
+      return '<option value="' + r.id + '"' + (r.id === rtGabung ? ' selected' : '') + '>' + esc(r.nama) + ' (' + r.anggota + ' akun)</option>';
+    }).join('');
+    tampilRt();
+  }
   $('#f-uid').value = a ? a.user_id : ''; $('#f-uid').disabled = !!a;
   $('#f-nama').value = a ? a.nama : '';
-  $('#f-uname').value = a && a.username ? a.username : (a ? a.user_id : '');
-  $('#f-aktif').checked = ada ? a.aktif : true;
-  $('#f-admin').checked = ada ? a.admin : false;
+  $('#f-uname').value = a ? a.username : '';
+  $('#f-aktif').checked = a ? a.aktif : true;
+  $('#f-admin').checked = a ? a.admin : false;
   var saya = a && a.user_id === S.saya;
   $('#f-aktif').disabled = saya; $('#f-admin').disabled = saya;
   $('#f-err').textContent = '';
   $('#dlg-akun').showModal();
-  (a ? $('#f-nama') : $('#f-uid')).focus();
+  (a ? $('#f-nama') : rtGabung ? $('#f-uid') : document.querySelector('input[name=f-rt]')).focus();
 }
+$('#f-uid').addEventListener('input', function () { if (!edit && !$('#f-uname').dataset.ubah) $('#f-uname').value = $('#f-uid').value.trim().toLowerCase(); });
+$('#f-uname').addEventListener('input', function () { $('#f-uname').dataset.ubah = '1'; });
+$('#dlg-akun').addEventListener('close', function () { delete $('#f-uname').dataset.ubah; });
 $('#f-akun').addEventListener('submit', function (ev) {
   ev.preventDefault();
   var data = { user_id: $('#f-uid').value.trim().toLowerCase(), nama: $('#f-nama').value.trim(),
     username: $('#f-uname').value.trim().toLowerCase(), aktif: $('#f-aktif').checked, admin: $('#f-admin').checked };
-  if (!data.user_id || !data.username) { $('#f-err').textContent = 'ID user dan username wajib diisi.'; return; }
+  var err = $('#f-err');
+  if (!edit) {
+    var v = pilihanRt();
+    if (!v) { err.textContent = 'Pilih dulu: rumah tangga baru atau gabung yang sudah ada.'; return; }
+    if (v === 'baru') {
+      data.rt = 'baru'; data.rt_nama = $('#f-rtnama').value.trim();
+      if (!data.rt_nama) { err.textContent = 'Isi nama rumah tangga baru.'; $('#f-rtnama').focus(); return; }
+    } else {
+      data.rt = $('#f-rtpilih').value;
+      if (!data.rt) { err.textContent = 'Pilih rumah tangga yang mau digabung.'; $('#f-rtpilih').focus(); return; }
+    }
+  }
+  if (!data.user_id || !data.username) { err.textContent = 'ID user dan username wajib diisi.'; return; }
   var btn = $('#f-simpan'); btn.disabled = true;
   admin('simpan', data).then(function (d) {
     btn.disabled = false; $('#dlg-akun').close();
     if (d.password) tampilPw(data.nama || data.user_id, data.username, d.password); else toast('Tersimpan');
-    muat();
-  }).catch(function (e) { btn.disabled = false; $('#f-err').textContent = e.message; });
+    S.fokus = data.user_id; muat();
+  }).catch(function (e) { btn.disabled = false; err.textContent = e.message; });
 });
 
 // ---------- password sekali tampil ----------

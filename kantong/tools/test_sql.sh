@@ -4,7 +4,12 @@
 # Tanpa PGURL: membuat cluster sementara dengan pg_ctlcluster (Ubuntu) di direktori temp.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-MIGRASI=("$ROOT"/supabase/migrations/*.sql)   # urut nama file = urut waktu
+MIGRASI=()   # urut nama file = urut waktu. Migrasi multi rumah tangga (memindah tabel ke schema rt_1) dites terpisah di akhir.
+RT_MIGRASI="$ROOT/supabase/migrations/20261203000000_rumah_tangga.sql"
+SETELAH_RT=()
+for f in "$ROOT"/supabase/migrations/*.sql; do
+  if [[ "$f" < "$RT_MIGRASI" ]]; then MIGRASI+=("$f"); elif [[ "$f" != "$RT_MIGRASI" ]]; then SETELAH_RT+=("$f"); fi
+done
 TMP=""
 if [ -z "${PGURL:-}" ]; then
   TMP="$(mktemp -d)"
@@ -25,7 +30,7 @@ fi
 
 for f in "${MIGRASI[@]}"; do psql -q -v ON_ERROR_STOP=1 "$PGURL" -f "$f"; done
 for f in "${MIGRASI[@]}"; do psql -q -v ON_ERROR_STOP=1 "$PGURL" -f "$f"; done   # idempoten: boleh dijalankan dua kali
-echo "✓ migrasi jalan dua kali tanpa error"
+echo "✓ migrasi (sebelum multi rumah tangga) jalan dua kali tanpa error"
 
 q() { psql -qtA -v ON_ERROR_STOP=1 "$PGURL" -c "$1"; }
 
@@ -229,5 +234,97 @@ q "update push_langganan set gagal = 9" >/dev/null; q "select kantong_push_hasil
 if q "select kantong_push_atur('$U1', 10, '25:00')" 2>/dev/null; then echo "jam pagi tidak valid harus ditolak"; exit 1; fi
 if psql -qtA "$PGURL" -c "set role anon; select kantong_push_muat('2026-01-01','2026-01-02')" 2>/dev/null; then echo "anon tidak boleh baca push"; exit 1; fi
 echo "✓ push: daftar ulang, klaim anti dobel, hapus milik sendiri, gagal 10x dihapus, anon ditolak"
+
+# ---------- Multi rumah tangga: data lama pindah ke rt_1, tiap rumah tangga schema sendiri ----------
+TX_SEBELUM="$(q "select count(*) from transaksi")"; KAT_SEBELUM="$(q "select count(*) from kategori")"; JR_SEBELUM="$(q "select count(*) from jurnal")"
+PGOPTIONS="-c client_min_messages=warning" psql -q -v ON_ERROR_STOP=1 "$PGURL" -f "$RT_MIGRASI"
+PGOPTIONS="-c client_min_messages=warning" psql -q -v ON_ERROR_STOP=1 "$PGURL" -f "$RT_MIGRASI"   # idempoten
+for f in "${SETELAH_RT[@]+"${SETELAH_RT[@]}"}"; do psql -q -v ON_ERROR_STOP=1 "$PGURL" -f "$f"; psql -q -v ON_ERROR_STOP=1 "$PGURL" -f "$f"; done
+[ "$(q "select to_regclass('public.transaksi') is null and to_regclass('public.users') is null and to_regclass('rt_1.transaksi') is not null")" = "t" ] || { echo "tabel harus pindah ke rt_1"; exit 1; }
+[ "$(q "select count(*) from rt_1.transaksi")|$(q "select count(*) from rt_1.kategori")|$(q "select count(*) from rt_1.jurnal")" = "$TX_SEBELUM|$KAT_SEBELUM|$JR_SEBELUM" ] || { echo "data lama harus utuh di rt_1"; exit 1; }
+[ "$(q "select string_agg(id || ':' || peran, ',' order by id) from rt_1.users where id in ('riki','istri')")" = "istri:anggota,riki:master" ] || { echo "peran riki=master, istri=anggota"; exit 1; }
+[ "$(q "select rumah_tangga || nama from login where user_id='riki'")" = "1Riki" ] || { echo "login lama harus masuk rumah tangga 1 + nama"; exit 1; }
+[ "$(q "select kantong_sesi('$AH')->>'rt'")$(q "select kantong_sesi('$AH')->>'kalender'")" = "rt_1true" ] || { echo "sesi lama tetap sah & menunjuk rt_1"; exit 1; }
+[ "$(q "select jsonb_array_length(kantong_muat('rt_1')->'transaksi')")" = "$TX_SEBELUM" ] || { echo "kantong_muat rt_1"; exit 1; }
+for bad in public rt_9 rt_template "rt_1; drop table login"; do
+  if q "select kantong_muat('$bad')" >/dev/null 2>&1; then echo "schema $bad harus ditolak"; exit 1; fi
+  if q "select kantong_simpan('$bad', '[]')" >/dev/null 2>&1; then echo "simpan ke $bad harus ditolak"; exit 1; fi
+done
+echo "✓ rumah tangga: data lama utuh di rt_1, sesi lama tetap jalan, schema tak terdaftar ditolak"
+
+# admin: akun baru wajib memilih rumah tangga baru / gabung
+[ "$(q "select kantong_admin('$AH','simpan','{\"user_id\":\"budi\",\"username\":\"budi\",\"nama\":\"Budi\"}')->>'ok'")" = "false" ] || { echo "akun baru tanpa rumah tangga harus ditolak"; exit 1; }
+[ "$(q "select kantong_admin('$AH','simpan','{\"user_id\":\"budi\",\"username\":\"budi\",\"rt\":\"baru\"}')->>'ok'")" = "false" ] || { echo "rumah tangga baru tanpa nama harus ditolak"; exit 1; }
+[ "$(q "select kantong_admin('$AH','simpan','{\"user_id\":\"budi\",\"username\":\"budi\",\"rt\":\"99\"}')->>'ok'")" = "false" ] || { echo "gabung ke rumah tangga tak ada harus ditolak"; exit 1; }
+[ "$(q "select kantong_admin('$AH','simpan','{\"user_id\":\"rt\",\"username\":\"rtx\",\"rt\":\"1\"}')->>'ok'")" = "false" ] || { echo "id sistem harus ditolak"; exit 1; }
+PWB="$(q "select kantong_admin('$AH','simpan','{\"user_id\":\"budi\",\"username\":\"budi\",\"nama\":\"Budi\",\"rt\":\"baru\",\"rt_nama\":\"Keluarga Budi\"}')->>'password'")"
+[ "${#PWB}" = "12" ] || { echo "akun master rumah tangga baru harus dapat password"; exit 1; }
+[ "$(q "select skema from rumah_tangga where nama = 'Keluarga Budi'")" = "rt_2" ] || { echo "rumah tangga baru = rt_2"; exit 1; }
+PWA="$(q "select kantong_admin('$AH','simpan','{\"user_id\":\"ani\",\"username\":\"ani\",\"nama\":\"Ani\",\"rt\":\"2\"}')->>'password'")"
+[ "${#PWA}" = "12" ] || { echo "gabung rumah tangga gagal"; exit 1; }
+[ "$(q "select string_agg(id || ':' || peran, ',' order by id) from rt_2.users")" = "ani:anggota,budi:master" ] || { echo "peran rt_2 salah"; exit 1; }
+node -e '
+const s = JSON.parse(process.argv[1]); const a = require("assert");
+a.deepStrictEqual(s.users.map((u) => u.id).sort(), ["ani", "budi"], "rt_2 hanya berisi anggotanya");
+a.deepStrictEqual(s.buku.map((b) => b.id), ["budi", "ani", "rt"], "buku pribadi + Rumah Tangga");
+a.strictEqual(s.transaksi.length + s.kategori.length + s.todo.length + s.jurnal.length + s.komitmen_pasal.length, 0, "rumah tangga baru kosong");
+a.ok(!("akses" in s));
+' "$(q "select kantong_muat('rt_2')")"
+HB="$(q "select encode(extensions.digest(kantong_login('budi','$PWB')->>'token','sha256'),'hex')")"
+[ "$(q "select kantong_sesi('$HB')->>'rt'")$(q "select kantong_sesi('$HB')->>'kalender'")" = "rt_2false" ] || { echo "sesi budi harus rt_2 tanpa kalender bersama"; exit 1; }
+echo "✓ admin: akun baru wajib pilih rumah tangga; rumah tangga baru = schema baru kosong; gabung = anggota"
+
+# isolasi: id yang sama di dua rumah tangga tidak saling menimpa
+TX2='[{"tabel":"transaksi","baris":{"id":"tx-1","tanggal":"2026-12-01","tipe":"Pengeluaran","nominal":777,"buku":"budi","kategori":"","kantong":"","kantong_tujuan":"","keterangan":"rt2","reimburse":false,"oleh":"budi","sumber":"app","dibuat":"x","diubah":"x","dihapus":"","terbayar":"","tx_balik":""}}]'
+[ "$(q "select kantong_simpan('rt_2', '$TX2'::jsonb)")" = "1" ] || { echo "simpan rt_2 gagal"; exit 1; }
+[ "$(q "select nominal from rt_1.transaksi where id='tx-1'")|$(q "select nominal from rt_2.transaksi where id='tx-1'")" = "30000|777" ] || { echo "rt_1 tidak boleh tersentuh"; exit 1; }
+q "insert into rt_2.kategori (id, nama, buku) values ('k1', 'Makan', 'budi')" >/dev/null
+if q "insert into rt_2.kategori (id, nama, buku) values ('k2', ' makan ', 'budi')" >/dev/null 2>&1; then echo "index nama unik harus ikut cetakan"; exit 1; fi
+if q "select kantong_simpan('rt_2', '[{\"tabel\":\"siklus_atur\",\"baris\":{\"id\":\"riki\",\"aktif\":false,\"bagikan_jadwal\":true,\"bagikan_catatan\":false,\"tampil\":true,\"setuju_at\":\"\",\"versi_teks\":0,\"diubah\":\"\"}}]')" >/dev/null 2>&1; then echo "siklus_atur user rumah tangga lain harus ditolak (FK)"; exit 1; fi
+for role in anon authenticated service_role; do
+  [ "$(psql -qtA "$PGURL" -c "set role $role; select count(*) from rt_2.transaksi" 2>&1 | grep -c 'permission denied')" = "1" ] || { echo "$role tidak boleh membaca rt_2 langsung"; exit 1; }
+done
+[ "$(q "select bool_and(c.relrowsecurity) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'rt_2' and c.relkind = 'r'")" = "t" ] || { echo "RLS harus aktif di semua tabel rt_2"; exit 1; }
+echo "✓ isolasi: id sama di dua rumah tangga terpisah, index & FK ikut cetakan, akses langsung ke schema ditolak, RLS aktif"
+
+# fitur & manajer per rumah tangga; admin tidak melihat isi data
+q "select kantong_admin_fitur('$AH', 2, '{\"komitmen\":false}')" >/dev/null
+[ "$(q "select kantong_fitur('rt_2')->>'komitmen'")|$(q "select kantong_fitur('rt_1')->>'komitmen'")" = "false|true" ] || { echo "fitur harus per rumah tangga"; exit 1; }
+[ "$(q "select kantong_admin_manajer('$AH', 2, 'rt', 'budi')->'buku'->0->>'manajer'")" = "budi" ] || { echo "manajer rt_2"; exit 1; }
+[ "$(q "select kantong_admin_manajer('$AH', 2, 'rt', 'riki')->>'ok'")" = "false" ] || { echo "manajer dari rumah tangga lain harus ditolak"; exit 1; }
+[ "$(q "select manajer from rt_1.buku where id='rt'")" = "riki" ] || { echo "manajer rt_1 tidak boleh berubah"; exit 1; }
+[ "$(q "select kantong_admin_fitur('$HB', 2, null)->>'code'")" = "AUTH" ] || { echo "non-admin tidak boleh atur fitur"; exit 1; }
+node -e '
+const s = JSON.parse(process.argv[1]); const a = require("assert");
+a.strictEqual(s.ok, true);
+a.deepStrictEqual(s.rumah_tangga.map((r) => [r.id, r.anggota]), [[1, 2], [2, 2]]);
+a.strictEqual(s.akun.find((x) => x.user_id === "budi").rt_nama, "Keluarga Budi");
+const teks = JSON.stringify(s);
+for (const k of ["nominal", "transaksi", "saldo", "judul", "isi", "catatan"]) a.ok(!teks.includes(k), "admin list tidak boleh memuat " + k);
+' "$(q "select kantong_admin('$AH','list','{}')")"
+[ "$(q "select kantong_admin('$AH','rt_nama','{\"rt\":\"2\",\"rt_nama\":\"Keluarga B\"}')->>'ok'")" = "true" ] || { echo "ganti nama rumah tangga"; exit 1; }
+[ "$(q "select kantong_admin('$AH','rt_nama','{\"rt\":\"x\",\"rt_nama\":\"A\"}')->>'ok'")" = "false" ] || { echo "rumah tangga tak valid harus ditolak"; exit 1; }
+echo "✓ panel admin: fitur & manajer per rumah tangga, daftar akun tanpa isi data, ganti nama rumah tangga"
+
+# push: penerima per rumah tangga; hapus akun = sesi & langganan ikut hilang, data tetap
+q "insert into rt_2.todo (id, judul, pemilik, tanggal, jam) values ('a1', 'Arisan', 'bersama', '2026-12-02', '10:00')" >/dev/null
+q "select kantong_push_daftar('psb', 'ani', 'https://push/b', 'p', 'a', 'HP')" >/dev/null
+node -e '
+const s = JSON.parse(process.argv[1]); const a = require("assert");
+a.deepStrictEqual(s.rumah_tangga.map((r) => r.rt), ["rt_1", "rt_2"]);
+const r2 = s.rumah_tangga[1];
+a.deepStrictEqual(r2.users.map((u) => u.id).sort(), ["ani", "budi"]); a.strictEqual(r2.todo[0].judul, "Arisan");
+a.strictEqual(r2.fitur.komitmen, false);
+a.ok(!s.rumah_tangga[0].users.some((u) => u.id === "ani"));
+' "$(q "select kantong_push_muat('2026-12-01','2026-12-03')")"
+q "select kantong_admin('$AH','hapus','{\"user_id\":\"ani\"}')" >/dev/null
+[ "$(q "select count(*) from login where user_id='ani'")$(q "select count(*) from push_langganan where user_id='ani'")$(q "select count(*) from rt_2.users where id='ani'")" = "001" ] || { echo "hapus akun: login & push hilang, data tetap"; exit 1; }
+q "select kantong_atur_login('istri','febie','rahasia123')" >/dev/null
+[ "$(q "select rumah_tangga from login where user_id='istri'")" = "1" ] || { echo "atur_login harus menemukan rumah tangga user"; exit 1; }
+if q "select kantong_atur_login('hantu','hantu','rahasia123')" >/dev/null 2>&1; then echo "user tak dikenal harus ditolak"; exit 1; fi
+[ "$(q "select kantong_semua_rt('select 1 from %I.buku limit 0')")" = "3" ] || { echo "kantong_semua_rt harus menjangkau rt_1, rt_2, rt_template"; exit 1; }
+if psql -qtA -v ON_ERROR_STOP=1 "$PGURL" -c "set role anon; select kantong_muat('rt_1')" >/dev/null 2>&1; then echo "anon tidak boleh memanggil kantong_muat"; exit 1; fi
+if psql -qtA -v ON_ERROR_STOP=1 "$PGURL" -c "set role service_role; select kantong_buat_rt('x')" >/dev/null 2>&1; then echo "kantong_buat_rt hanya lewat admin"; exit 1; fi
+echo "✓ push per rumah tangga, hapus akun aman, atur_login, kantong_semua_rt, hak akses fungsi"
 echo
 echo "semua tes SQL lulus"

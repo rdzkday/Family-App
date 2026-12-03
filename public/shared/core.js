@@ -9,7 +9,8 @@ var KantongCore = (function () {
   var SCHEMA = {
     // manajer = id user manajer keuangan (hanya buku Bersama). penghasilan/rasio/rencana_diubah = rencana budget 40:30:20:10
     Buku: ['id', 'nama', 'tipe', 'pemilik', 'urutan', 'manajer', 'penghasilan', 'rasio', 'rencana_diubah'],
-    Users: ['id', 'nama', 'buku'],
+    // peran: master = pembuat rumah tangga (kotak TTD pertama), anggota = yang bergabung
+    Users: ['id', 'nama', 'buku', 'peran'],
     // induk = id kategori induk ('' = induk). pos = kebutuhan | cicilan | tabungan | sosial | ''
     Kategori: ['id', 'nama', 'tipe', 'buku', 'warna', 'hitung', 'aktif', 'urutan', 'induk', 'pos'],
     Kantong: ['id', 'nama', 'jenis', 'buku', 'saldo_awal', 'per_tanggal', 'limit', 'aktif', 'urutan'],
@@ -762,8 +763,13 @@ var KantongCore = (function () {
     return [s];
   }
   function listDari(s) { return String(s || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
-  // kotak TTD milik user: 'riki' untuk pemilik buku riki, selain itu 'febie' (claude/komitmen-brief.md §17)
-  function slotTtd(user) { return user && (user.id === 'riki' || user.buku === 'riki') ? 'riki' : 'febie'; }
+  // kotak TTD milik user: kotak pertama ('riki') untuk master rumah tangga, kotak kedua ('febie') untuk pasangannya.
+  // Nama kotak tetap 'riki'/'febie' karena jadi nama kolom (ttd_riki, ttd_febie) (claude/komitmen-brief.md §17).
+  function slotTtd(user) {
+    if (!user) return 'febie';
+    if (user.peran) return user.peran === 'master' ? 'riki' : 'febie';
+    return user.id === 'riki' || user.buku === 'riki' ? 'riki' : 'febie';   // data lama / mode demo tanpa peran
+  }
   function kelompok(list, key) {
     var m = {};
     (list || []).forEach(function (r) { var k = String(r[key] || ''); (m[k] = m[k] || []).push(r); });
@@ -1160,11 +1166,20 @@ var KantongCore = (function () {
   }
 
   // ---------- Siklus (catatan haid) ----------
-  // Pemilik = user istri. Aturan baca/tulis dijalankan di sini (server), bukan hanya di tampilan:
+  // Pemilik = user 'istri' (rumah tangga 1); rumah tangga lain: anggota pertama (bukan master). Aturan baca/tulis dijalankan di sini (server), bukan hanya di tampilan:
   //  * pemilik : baca + tulis semua catatannya.
   //  * pasangan: baca JADWAL hanya kalau Siklus aktif & jadwal dibagikan; catatan hanya kalau catatan juga dibagikan.
   //  * tiap user memilih sendiri Siklus ditampilkan atau tidak di app-nya (tampil).
   var SIKLUS_PEMILIK = 'istri';
+  function siklusPemilik(db) {
+    var us = db.Users || [];
+    if (us.some(function (u) { return u.id === SIKLUS_PEMILIK; })) return SIKLUS_PEMILIK;
+    var bukuUrut = byId(db.Buku || []);
+    var anggota = us.filter(function (u) { return u.peran === 'anggota'; }).sort(function (a, b) {
+      return num((bukuUrut[a.buku] || {}).urutan) - num((bukuUrut[b.buku] || {}).urutan);
+    })[0];
+    return anggota ? anggota.id : SIKLUS_PEMILIK;
+  }
   var SIKLUS_VERSI_TEKS = 1;        // naikkan kalau teks privasi berubah -> pemilik diminta setuju ulang
   var SK = { NORMAL_MIN: 21, NORMAL_MAX: 35, BAKU_SIKLUS: 28, BAKU_DURASI: 5, JUMLAH: 6, RENTANG: 2, MAKS_DURASI: 15, CATATAN_MAKS: 300 };
   // rentang siklus dewasa yang umum 21–35 hari (ACOG; Cleveland Clinic)
@@ -1254,7 +1269,7 @@ var KantongCore = (function () {
   }
   // tampilan Siklus untuk user tertentu (hanya data yang boleh ia lihat)
   function siklusView(db, user) {
-    var pemilik = SIKLUS_PEMILIK, milikku = user.id === pemilik;
+    var pemilik = siklusPemilik(db), milikku = user.id === pemilik;
     var ap = siklusAturDari(db, pemilik), aku = siklusAturDari(db, user.id);
     var u = (db.Users || []).filter(function (x) { return x.id === pemilik; })[0];
     var aktif = ap.aktif && ap.versi_teks >= SIKLUS_VERSI_TEKS;
@@ -1278,7 +1293,7 @@ var KantongCore = (function () {
     return lama;
   }
   function siklusAksi(store, db, user, action, payload, nowIso) {
-    var pemilik = SIKLUS_PEMILIK, milikku = user.id === pemilik, today = nowIso.slice(0, 10);
+    var pemilik = siklusPemilik(db), milikku = user.id === pemilik, today = nowIso.slice(0, 10);
     var namaPemilik = siklusView(db, user).pemilik.nama;
     function hanyaPemilik() { if (!milikku) throw err('Hanya ' + namaPemilik + ' yang bisa mengubah catatan Siklus'); }
     var hidup = (db.Siklus || []).filter(function (r) { return r.pemilik === pemilik && !r.dihapus && r.mulai; });
@@ -2421,7 +2436,7 @@ var KantongCore = (function () {
     isTime: isTime, TODO_BERSAMA: TODO_BERSAMA, TODO_DURASI: TODO_DURASI, TODO_SELESAI_EVENT: TODO_SELESAI_EVENT,
     TODO_TIPE: TODO_TIPE, todoTipe: todoTipe, evaluasiPengingat: evaluasiPengingat, EVALUASI_JUDUL: EVALUASI_JUDUL,
     EVALUASI_PENGINGAT_JAM: EVALUASI_PENGINGAT_JAM,
-    Siklus: Siklus, siklusView: siklusView, SIKLUS_PEMILIK: SIKLUS_PEMILIK, SIKLUS_VERSI_TEKS: SIKLUS_VERSI_TEKS,
+    Siklus: Siklus, siklusView: siklusView, siklusPemilik: siklusPemilik, SIKLUS_PEMILIK: SIKLUS_PEMILIK, SIKLUS_VERSI_TEKS: SIKLUS_VERSI_TEKS,
     CJ: CJ
   };
 })();
