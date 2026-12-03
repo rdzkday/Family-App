@@ -232,43 +232,97 @@ function openHapusKategoriSheet(k, parentSheet) {
 }
 
 var BudgetEdit = {
-  buku: null, vals: {},
+  buku: null, vals: {}, pend: 0,
   render: function (el) {
     var d = db(), self = this;
     var writable = C.writableBuku(d, me());
     if (!this.buku || !writable.some(function (b) { return b.id === self.buku; })) this.buku = me().buku;
     this.el = el;
+    // bulan lewat terkunci (hanya lihat); bisa diatur sampai 12 bulan ke depan
+    var kini = thisMonth(), maks = C.addMonth(kini, 12);
+    if (S.bulan > maks) S.bulan = maks;
+    var awal = (S.boot && S.boot.bulan && S.boot.bulan.length) ? S.boot.bulan[S.boot.bulan.length - 1] : kini;
     el.innerHTML =
       '<div class="buku-tabs">' + writable.map(function (b) { return '<button data-bb="' + esc(b.id) + '" aria-pressed="' + (self.buku === b.id) + '" style="--c:' + bukuColor(b.id) + '"><i></i>' + esc(b.nama) + '</button>'; }).join('') + '</div>' +
-      monthBar() + '<div id="be"></div>';
+      monthBar(maks, awal < S.bulan ? awal : S.bulan) + '<div id="be"></div>';
     $$('[data-bb]', el).forEach(function (b) { b.addEventListener('click', function () { self.buku = b.getAttribute('data-bb'); self.render(el); }); });
     $$('[data-month]', el).forEach(function (b) { b.addEventListener('click', function () { S.bulan = shiftMonth(S.bulan, +b.getAttribute('data-month')); self.render(el); }); });
     var m = ensureMonth(S.bulan), box = $('#be', el);
     if (!m) { box.innerHTML = skeleton(6); this.waiting = true; return; }
     this.waiting = false;
-    var eff = (m.budget || {})[this.buku] || { sumber: null, items: {} };
+    var kunci = S.bulan < kini;
+    var eff = (m.budget || {})[this.buku] || { sumber: null, items: {}, pendapatan: 0 };
     // budget hanya di induk; pengeluaran sub otomatis masuk ke induknya
     // kategori sistem (setoran = transfer internal) tidak punya budget
     var cats = d.Kategori.filter(function (k) { return k.tipe === 'Pengeluaran' && !k.induk && !C.isSistem(k) && (C.bool(k.aktif) || eff.items[k.id]) && C.scopeOf(k).indexOf(self.buku) >= 0; })
       .sort(function (a, b) { return a.urutan - b.urutan; });
     this.vals = {}; cats.forEach(function (k) { self.vals[k.id] = eff.items[k.id] || 0; });
-    var note = !eff.sumber ? 'Belum ada budget. Isi lalu simpan, bulan berikutnya otomatis ikut.' :
-      eff.sumber !== S.bulan ? 'Bulan ini mengikuti budget ' + monthName(eff.sumber) + '. Simpan untuk mengubah mulai ' + monthName(S.bulan) + '.' : 'Budget khusus ' + monthName(S.bulan) + '. Bulan berikutnya ikut angka ini.';
-    var auto = bolehRencana(this.buku) ? '<button type="button" class="btn ghost" id="b-auto" style="margin:0 0 12px">Atur otomatis 40:30:20:10</button>' : '';
-    box.innerHTML = auto + '<p class="faint" style="font-size:13px;margin:0 0 12px">' + note + '</p><div class="list">' + cats.map(function (k) {
-      return '<div class="budget-row" style="--c:' + k.warna + '"><span class="name"><span class="dot"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(k.nama) + '</span></span><input class="input num" inputmode="numeric" data-bv="' + esc(k.id) + '" value="' + (self.vals[k.id] ? fmt(self.vals[k.id]) : '') + '" placeholder="0" aria-label="Budget ' + esc(k.nama) + '"></div>';
-    }).join('') + '</div><div class="total-row"><span>Total budget</span><span class="num" id="bt" style="color:var(--text);font-weight:700"></span></div>' +
-      '<div class="sticky-save"><button class="btn" id="b-save" style="margin:0">Simpan budget ' + BULAN[+S.bulan.slice(5) - 1] + '</button></div>';
-    var total = function () { $('#bt', box).textContent = rp(Object.keys(self.vals).reduce(function (s, k) { return s + self.vals[k]; }, 0)); };
+    this.pend = eff.pendapatan || 0;
+    var bln = BULAN[+S.bulan.slice(5) - 1];
+    var note = kunci ? 'Bulan sudah lewat, budget terkunci.' :
+      !eff.sumber ? 'Belum ada budget. Isi lalu simpan, bulan-bulan berikutnya otomatis ikut.' :
+      eff.sumber !== S.bulan ? 'Mengikuti budget ' + monthName(eff.sumber) + '. Ubah lalu simpan untuk mengatur khusus ' + monthName(S.bulan) + '.' :
+      'Budget khusus ' + monthName(S.bulan) + '. Bulan berikutnya ikut angka ini kecuali diatur sendiri.';
+    var dis = kunci ? ' disabled' : '';
+    var auto = !kunci && bolehRencana(this.buku) ? '<button type="button" class="btn ghost small" id="b-auto">Bagi 40:30:20:10</button>' : '';
+    var reset = !kunci ? '<button type="button" class="btn ghost small" id="b-reset">Reset</button>' : '';
+    box.innerHTML =
+      '<p class="faint" style="font-size:13px;margin:0 0 12px">' + note + '</p>' +
+      '<div class="field"><label for="b-pend">Perkiraan pendapatan ' + bln + '</label><input id="b-pend" class="input num" inputmode="numeric" placeholder="0" value="' + (this.pend ? fmt(this.pend) : '') + '"' + dis + '></div>' +
+      (auto || reset ? '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px">' + auto + reset + '</div>' : '') +
+      '<p class="tpl-warn" id="b-msg" style="display:none"></p>' +
+      '<div class="list">' + cats.map(function (k) {
+        return '<div class="budget-row" style="--c:' + k.warna + '"><span class="name"><span class="dot"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(k.nama) + '</span></span><input class="input num" inputmode="numeric" data-bv="' + esc(k.id) + '" value="' + (self.vals[k.id] ? fmt(self.vals[k.id]) : '') + '" placeholder="0" aria-label="Budget ' + esc(k.nama) + '"' + dis + '></div>';
+      }).join('') + '</div>' +
+      '<div class="total-row"><span>Total budget</span><span class="num" id="bt" style="color:var(--text);font-weight:700"></span></div>' +
+      '<div class="total-row"><span>Sisa belum dialokasikan</span><span class="num" id="bs" style="font-weight:700"></span></div>' +
+      (kunci ? '' : '<div class="sticky-save"><button class="btn" id="b-save" style="margin:0">Simpan budget ' + bln + '</button></div>');
+    var msg = $('#b-msg', box);
+    var info = function (t) { msg.style.display = t ? '' : 'none'; msg.textContent = t || ''; };
+    var total = function () {
+      var t = Object.keys(self.vals).reduce(function (s, k) { return s + self.vals[k]; }, 0), sisa = self.pend - t;
+      $('#bt', box).textContent = rp(t);
+      var bs = $('#bs', box);
+      bs.textContent = self.pend ? (sisa < 0 ? '−' : '') + rp(Math.abs(sisa)) : '-';
+      bs.style.color = self.pend && sisa < 0 ? 'var(--over)' : 'var(--text)';
+      // peringatan: total budget melebihi perkiraan pendapatan
+      info(self.pend > 0 && sisa < 0 ? 'Total budget melebihi perkiraan pendapatan sebesar ' + rp(-sisa) + '.' : '');
+    };
     total();
+    var pend = $('#b-pend', box);
+    pend.addEventListener('input', function () { var n = parseNum(pend.value); self.pend = n; pend.value = n ? fmt(n) : ''; total(); });
     $$('[data-bv]', box).forEach(function (i) { i.addEventListener('input', function () {
       var n = parseNum(i.value); self.vals[i.getAttribute('data-bv')] = n; i.value = n ? fmt(n) : ''; total();
     }); });
-    if ($('#b-auto', box)) $('#b-auto', box).addEventListener('click', function () { openRencanaSheet(self.buku, S.bulan); });
-    $('#b-save', box).addEventListener('click', function () {
-      var btn = this; btn.disabled = true;
-      settingCall('budget.save', { bulan: S.bulan, buku: self.buku, items: self.vals }, 'Budget disimpan').then(function () { btn.disabled = false; }, function () { btn.disabled = false; });
+    if (kunci) return;
+    var simpan = function (extra, pesan) {
+      var btn = $('#b-save', box); btn.disabled = true;
+      var p = { bulan: S.bulan, buku: self.buku, items: self.vals, pendapatan: self.pend };
+      Object.keys(extra || {}).forEach(function (k) { p[k] = extra[k]; });
+      return settingCall('budget.save', p, pesan || 'Budget disimpan').then(function () { btn.disabled = false; }, function () { btn.disabled = false; });
+    };
+    if ($('#b-auto', box)) $('#b-auto', box).addEventListener('click', function () {
+      // opsional: isi otomatis dari perkiraan pendapatan; hasilnya tetap bisa diubah sebelum disimpan
+      if (!self.pend) { info('Isi perkiraan pendapatan dulu untuk membagi 40:30:20:10.'); pend.focus(); return; }
+      var induk = C.indukRencana(db(), self.buku);
+      if (!induk.length) { info('Belum ada kategori induk dengan pos budget. Atur pos di tiap kategori dulu.'); return; }
+      var rc = (S.boot && S.boot.rencana && S.boot.rencana[self.buku]) || {};
+      var h; try { h = C.bagiRencana(induk, self.pend, rc.rasio || ''); } catch (e) { h = C.bagiRencana(induk, self.pend, ''); }
+      Object.keys(h.items).forEach(function (k) {
+        if (!(k in self.vals)) return;
+        self.vals[k] = h.items[k];
+        var inp = $('[data-bv="' + k + '"]', box); if (inp) inp.value = h.items[k] ? fmt(h.items[k]) : '';
+      });
+      total();
+      toast('Terbagi ' + String(h.rasio).replace(/,/g, ':') + '. Cek lalu simpan.');
     });
+    $('#b-reset', box).addEventListener('click', function () {
+      if (!confirm('Reset budget & pendapatan ' + monthName(S.bulan) + ' ke nol? Bulan lain tidak berubah.')) return;
+      Object.keys(self.vals).forEach(function (k) { self.vals[k] = 0; });
+      self.pend = 0;
+      simpan({ reset: true }, 'Budget ' + bln + ' direset').then(function () { self.render(el); });
+    });
+    $('#b-save', box).addEventListener('click', function () { simpan(); });
   },
   update: function (el) { if (this.waiting) this.render(el); }
 };

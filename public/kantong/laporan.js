@@ -171,6 +171,7 @@ var RiwayatView = {
     var m = ensureMonth(S.bulan);
     if (!m) { box.innerHTML = skeleton(6); return; }
     var d = db(), q = this.q.trim().toLowerCase();
+    var lewat = txLewatBudget(m.transaksi.filter(function (t) { return C.txInBuku(d, t, S.bukuView); }), m.budget, S.bukuView);
     var list = m.transaksi.filter(function (t) {
       if (!C.txInBuku(d, t, S.bukuView)) return false;
       if (RiwayatView.onlyWait && reimStatus(t) !== 'wait') return false;
@@ -178,7 +179,7 @@ var RiwayatView = {
       var k = kategoriOf(t.kategori);
       return (t.keterangan + ' ' + (k ? k.nama : '') + ' ' + kantongLabel(t.kantong)).toLowerCase().indexOf(q) >= 0;
     });
-    box.innerHTML = readonlyNote().replace('class="readonly-note"', 'class="readonly-note" style="margin:16px 0 0"') + txGroups(list, S.bukuView);
+    box.innerHTML = readonlyNote().replace('class="readonly-note"', 'class="readonly-note" style="margin:16px 0 0"') + txGroups(list, S.bukuView, lewat);
     bindTxRows(box);
   }
 };

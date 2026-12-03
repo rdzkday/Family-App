@@ -62,6 +62,8 @@ function renderView() {
 function refresh() {
   if (!S.conn) { renderConnect(); return; }
   if (fiturSig() !== navSig) { renderShell(); return; }   // admin baru mengubah fitur aktif
+  // sheet budget yang sedang menunggu data bulan (mis. bulan depan) digambar ulang setelah sync
+  if (typeof BudgetEdit !== 'undefined' && BudgetEdit.waiting && BudgetEdit.el && document.body.contains(BudgetEdit.el)) BudgetEdit.update(BudgetEdit.el);
   if (!$('#view')) return;
   if (!view || !S.boot) { renderView(); return; }
   if (view.update) view.update($('#view')); else view.render($('#view'));

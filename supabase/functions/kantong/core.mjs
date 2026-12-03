@@ -44,6 +44,9 @@ var KantongCore = (function () {
   // Kategori sistem lama untuk setoran pribadi -> dompet bersama. Sejak v1.12 setoran = transfer internal
   // (bukan pengeluaran/pemasukan, tidak memakai budget); id tetap dipakai untuk data & budget lama.
   var KAT_SETORAN = 'setoran-rt';
+  // baris budget khusus: perkiraan pendapatan bulan itu (bukan kategori). '_' = penanda snapshot kosong.
+  var BUDGET_PENDAPATAN = '__pendapatan';
+  function addMonth(b, n) { var y = +b.slice(0, 4), m = +b.slice(5, 7) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + (m < 9 ? '0' : '') + (m + 1); }
   var KAT_SETORAN_MASUK = 'setoran-rt-in';
   var TIPE_TX = ['Pengeluaran', 'Pemasukan', 'Transfer'];
   var JENIS_KANTONG = ['Cash', 'Debit', 'E-wallet', 'Kredit'];
@@ -139,18 +142,21 @@ var KantongCore = (function () {
   }
 
   function effectiveBudget(db, bulan) {
-    // { bukuId: { sumber: 'YYYY-MM' | null, items: { kategoriId: nominal } } }
+    // { bukuId: { sumber: 'YYYY-MM' | null, items: { kategoriId: nominal }, pendapatan: nominal } }
+    // bulan tanpa snapshot sendiri mengikuti snapshot terakhir sebelumnya (budget & pendapatan)
     var res = {};
     db.Buku.forEach(function (b) {
       var best = null;
       db.Budget.forEach(function (r) {
         if (r.buku === b.id && String(r.bulan) <= bulan && (!best || String(r.bulan) > best)) best = String(r.bulan);
       });
-      var items = {};
+      var items = {}, pendapatan = 0;
       if (best) db.Budget.forEach(function (r) {
-        if (r.buku === b.id && String(r.bulan) === best) items[r.kategori] = num(r.nominal);
+        if (r.buku !== b.id || String(r.bulan) !== best || r.kategori === '_') return;
+        if (r.kategori === BUDGET_PENDAPATAN) pendapatan = num(r.nominal);
+        else items[r.kategori] = num(r.nominal);
       });
-      res[b.id] = { sumber: best, items: items };
+      res[b.id] = { sumber: best, items: items, pendapatan: pendapatan };
     });
     return res;
   }
@@ -2301,7 +2307,7 @@ var KantongCore = (function () {
         Object.keys(ubah).forEach(function (k) { if (k in hasil.items) hasil.items[k] = Math.max(0, Math.round(num(ubah[k]))); });
         var bRow = clone(bR); bRow.penghasilan = gaji; bRow.rasio = hasil.rasio; bRow.rencana_diubah = nowIso;
         store.upsert('Buku', bRow);
-        handle(store, user, 'budget.save', { bulan: blR, buku: bkR, items: hasil.items }, nowIso);
+        handle(store, user, 'budget.save', { bulan: blR, buku: bkR, items: hasil.items, pendapatan: gaji }, nowIso);
         db.Budget = store.all('Budget');
         hasil.bulan = blR; hasil.buku = bkR;
         hasil.total = Object.keys(hasil.items).reduce(function (t, k) { return t + hasil.items[k]; }, 0);
@@ -2336,11 +2342,27 @@ var KantongCore = (function () {
         var bl = String(payload.bulan || ''), bk = String(payload.buku || '');
         if (!isMonth(bl)) throw err('Bulan tidak valid');
         if (!canWrite(db, user, bk)) throw err('Kamu hanya bisa melihat budget buku ini');
+        var bulanIni = today.slice(0, 7);
+        if (bl < bulanIni) throw err('Budget bulan yang sudah lewat terkunci');
+        if (bl > addMonth(bulanIni, 12)) throw err('Budget hanya bisa diatur sampai 12 bulan ke depan');
         var items = payload.items || {}, kmap = byId(db.Kategori), saved = 0;
         // simpan semua item termasuk 0 agar bulan ini punya snapshot sendiri
-        var eff = effectiveBudget(db, bl)[bk].items;
+        var effB = effectiveBudget(db, bl)[bk], eff = effB.items;
         var all = {};
-        Object.keys(eff).forEach(function (k) { all[k] = eff[k]; });
+        // reset: semua angka bulan ini jadi 0 (bulan berikutnya yang belum diatur ikut 0)
+        Object.keys(eff).forEach(function (k) { all[k] = payload.reset ? 0 : eff[k]; });
+        if (payload.reset) {
+          items = {};
+          // reset hanya bulan ini: bulan depan yang belum punya snapshot sendiri dikunci ke angka lama dulu
+          var nb = addMonth(bl, 1);
+          var adaNb = db.Budget.some(function (r) { return r.buku === bk && String(r.bulan) === nb; });
+          if (!adaNb && effB.sumber && nb <= addMonth(bulanIni, 12)) {
+            Object.keys(eff).forEach(function (k) { store.upsert('Budget', { id: nb + '|' + bk + '|' + k, bulan: nb, buku: bk, kategori: k, nominal: eff[k] }); });
+            store.upsert('Budget', { id: nb + '|' + bk + '|' + BUDGET_PENDAPATAN, bulan: nb, buku: bk, kategori: BUDGET_PENDAPATAN, nominal: effB.pendapatan });
+          }
+        }
+        var pend = payload.reset ? 0 : (payload.pendapatan == null ? effB.pendapatan : num(payload.pendapatan));
+        all[BUDGET_PENDAPATAN] = Math.min(1e12, Math.max(0, Math.round(pend)));
         // budget hanya di kategori induk
         Object.keys(items).forEach(function (k) { if (kmap[k] && !kmap[k].induk) all[k] = Math.max(0, Math.round(num(items[k]))); });
         Object.keys(all).forEach(function (k) {
@@ -2400,7 +2422,7 @@ var KantongCore = (function () {
   return {
     VERSION: VERSION, SCHEMA: SCHEMA, FITUR: FITUR, fiturDariAksi: fiturDariAksi, fiturAktif: fiturAktif, cekFitur: cekFitur, TIPE_TX: TIPE_TX, JENIS_KANTONG: JENIS_KANTONG,
     canWrite: canWrite, writableBuku: writableBuku, computeSaldo: computeSaldo,
-    effectiveBudget: effectiveBudget, summarize: summarize, txInBuku: txInBuku,
+    effectiveBudget: effectiveBudget, addMonth: addMonth, BUDGET_PENDAPATAN: BUDGET_PENDAPATAN, summarize: summarize, txInBuku: txInBuku,
     bukuOfKantong: bukuOfKantong, scopeOf: scopeOf, bool: bool, num: num, byId: byId,
     addDays: addDays, slug: slug, handle: handle, memoryStore: memoryStore, cleanTx: cleanTx,
     computeUtang: computeUtang, computeTalangan: computeTalangan, arahTransfer: arahTransfer,

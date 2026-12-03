@@ -1026,6 +1026,27 @@ function komCall(st, uid, action, payload) {
   eq('total = penghasilan - belum dialokasikan', Object.keys(b3.items).reduce(function (t, k) { return t + b3.items[k]; }, 0), 10000000 - 6000000);
   eq('dibagi 3: induk pertama dapat sisa', b3.items.a, 4000000 - 2 * 1333000);
 
+  console.log('\nBudget: pendapatan, kunci, 12 bulan, reset');
+  eq('rencana ikut simpan pendapatan', C.effectiveBudget(dbOf(st), BL).riki.pendapatan, 10000000);
+  ok('pendapatan bukan kategori', !(C.BUDGET_PENDAPATAN in C.effectiveBudget(dbOf(st), BL).riki.items));
+  eq('bulan depan ikut pendapatan terakhir', C.effectiveBudget(dbOf(st), '2027-03').riki.pendapatan, 10000000);
+  var it = {}; it[by['Hiburan'].id] = 500000;
+  h(st, 'u-riki', 'budget.save', { bulan: '2027-01', buku: 'riki', items: it, pendapatan: 12000000 });
+  eq('rencana bulan depan tersimpan', C.effectiveBudget(dbOf(st), '2027-01').riki.items[by['Hiburan'].id], 500000);
+  eq('bulan sebelum tidak berubah', C.effectiveBudget(dbOf(st), '2026-12').riki.pendapatan, 10000000);
+  eq('bulan sesudah ikut terbaru', C.effectiveBudget(dbOf(st), '2027-05').riki.pendapatan, 12000000);
+  lempar('bulan lewat terkunci', function () { h(st, 'u-riki', 'budget.save', { bulan: '2026-10', buku: 'riki', items: {} }); });
+  lempar('lebih dari 12 bulan ditolak', function () { h(st, 'u-riki', 'budget.save', { bulan: '2027-12', buku: 'riki', items: {} }); });
+  h(st, 'u-riki', 'budget.save', { bulan: '2027-11', buku: 'riki', items: {} });
+  h(st, 'u-riki', 'budget.save', { bulan: '2026-12', buku: 'riki', reset: true });
+  var r0 = C.effectiveBudget(dbOf(st), '2026-12').riki;
+  eq('reset: pendapatan 0', r0.pendapatan, 0);
+  ok('reset: semua budget 0', Object.keys(r0.items).every(function (k) { return r0.items[k] === 0; }));
+  eq('reset: bulan lalu utuh', C.effectiveBudget(dbOf(st), BL).riki.pendapatan, 10000000);
+  eq('reset: bulan depan utuh', C.effectiveBudget(dbOf(st), '2027-01').riki.pendapatan, 12000000);
+  h(st, 'u-riki', 'budget.save', { bulan: '2027-02', buku: 'riki', reset: true });
+  eq('reset tanpa snapshot bulan depan: bulan depan tetap angka lama', C.effectiveBudget(dbOf(st), '2027-03').riki.pendapatan, 12000000);
+
   console.log('\nLaporan: sub dijumlah ke induk');
   var bl = C.effectiveBudget(dbOf(st), BL);
   st.upsert('Transaksi', tx({ id: 's1', tipe: 'Pengeluaran', nominal: 50000, buku: 'riki', kategori: by['Makan/jajan > Kopi & jajan'].id, kantong: 'bca' }));
