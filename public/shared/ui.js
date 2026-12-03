@@ -109,11 +109,12 @@ function bukuTabs(withAll) {
   if (withAll) html += '<button data-buku="all" aria-pressed="' + (S.bukuView === 'all') + '">Semua</button>';
   return '<div class="buku-tabs" role="group" aria-label="Pilih buku">' + html + '</div>';
 }
-function monthBar() {
-  var first = (S.boot && S.boot.bulan && S.boot.bulan.length) ? S.boot.bulan[S.boot.bulan.length - 1] : thisMonth();
+// max: bulan terjauh yang boleh dibuka (default bulan ini). min: bulan paling awal (default bulan transaksi pertama).
+function monthBar(max, min) {
+  var first = min || ((S.boot && S.boot.bulan && S.boot.bulan.length) ? S.boot.bulan[S.boot.bulan.length - 1] : thisMonth());
   return '<div class="monthbar"><button class="iconbtn" data-month="-1" aria-label="Bulan sebelumnya"' + (S.bulan <= first ? ' disabled' : '') + '>' + ICON.left + '</button>' +
     '<strong>' + monthName(S.bulan) + '</strong>' +
-    '<button class="iconbtn" data-month="1" aria-label="Bulan berikutnya"' + (S.bulan >= thisMonth() ? ' disabled' : '') + '>' + ICON.right + '</button></div>';
+    '<button class="iconbtn" data-month="1" aria-label="Bulan berikutnya"' + (S.bulan >= (max || thisMonth()) ? ' disabled' : '') + '>' + ICON.right + '</button></div>';
 }
 function monthData(b) { return S.months[b || S.bulan]; }
 function ensureMonth(b) { if (!monthData(b)) sync([b]); return monthData(b); }
@@ -126,7 +127,23 @@ function isCounted(t) { return t.tipe === 'Pengeluaran' && !(C.bool(t.reimburse)
 function reimStatus(t) { if (t.tipe !== 'Pengeluaran' || !C.bool(t.reimburse)) return ''; return t.terbayar ? 'paid' : 'wait'; }
 function shortDate(iso) { var p = String(iso).split('-'); return p.length === 3 ? (+p[2]) + ' ' + BULAN[+p[1] - 1].slice(0, 3) : iso; }
 
-function txRow(t, ctxBuku) {
+// id transaksi pengeluaran yang membuat kategorinya (induk) melewati budget bulan itu.
+// Dihitung kumulatif urut tanggal: transaksi sebelum budget terlampaui tidak ditandai.
+function txLewatBudget(list, budgets, bukuView) {
+  var d = db(), kmap = C.byId(d.Kategori), bud = {}, cum = {}, out = {};
+  C.summarize(d, [], budgets, bukuView).perKategori.forEach(function (k) { if (k.budget > 0) bud[k.id] = k.budget; });
+  list.slice().sort(function (a, b) { return String(a.tanggal).localeCompare(String(b.tanggal)) || String(a.dibuat || a.id).localeCompare(String(b.dibuat || b.id)); })
+    .forEach(function (t) {
+      if (!isCounted(t)) return;
+      var k = kmap[t.kategori]; if (k && !C.bool(k.hitung)) return;
+      var ki = C.indukDari(kmap, t.kategori);
+      if (!bud[ki]) return;
+      cum[ki] = (cum[ki] || 0) + t.nominal;
+      if (cum[ki] > bud[ki]) out[t.id] = 1;
+    });
+  return out;
+}
+function txRow(t, ctxBuku, lewat) {
   var k = kategoriOf(t.kategori), color, letter, amtCls = '', sign = '−';
   if (t.tipe === 'Transfer') {
     color = '#C7D3FF'; letter = ICON.swap; amtCls = 'tf'; sign = '';
@@ -153,12 +170,12 @@ function txRow(t, ctxBuku) {
   if (rs === 'paid') tags += '<span class="tag paid">Sudah terbayar</span>';
   if (t.sumber === 'auto') tags += '<span class="tag">Otomatis</span>';
   if (t._pending) tags += '<span class="tag" style="color:var(--accent)">belum terkirim</span>';
-  return '<button class="tx" data-tx="' + esc(t.id) + '"><span class="ic' + (t.tipe === 'Transfer' ? ' tf' : '') + '" style="--c:' + color + '" aria-hidden="true">' + letter + '</span>' +
+  return '<button class="tx' + (lewat && lewat[t.id] ? ' over' : '') + '" data-tx="' + esc(t.id) + '"><span class="ic' + (t.tipe === 'Transfer' ? ' tf' : '') + '" style="--c:' + color + '" aria-hidden="true">' + letter + '</span>' +
     '<span class="main"><span class="t1 sr">' + esc(title) + '</span><span class="t2">' + meta.join('<span class="faint">/</span>') + tags + '</span></span>' +
     '<span class="amt num ' + amtCls + '">' + sign + fmt(t.nominal) + '</span>' +
     (rs && canWrite(t.buku) ? '<span class="paychk" data-pay="' + esc(t.id) + '" role="checkbox" aria-checked="' + (rs === 'paid') + '" aria-label="Sudah terbayar"></span>' : '') + '</button>';
 }
-function txGroups(list, ctxBuku) {
+function txGroups(list, ctxBuku, lewat) {
   if (!list.length) return '<div class="list">' + emptyIl('kosong-transaksi', 'Belum ada transaksi.') + '</div>';
   var by = {};
   list.forEach(function (t) { (by[t.tanggal] = by[t.tanggal] || []).push(t); });
@@ -166,7 +183,7 @@ function txGroups(list, ctxBuku) {
     var items = by[d].sort(function (a, b) { return String(b.dibuat || b.id).localeCompare(String(a.dibuat || a.id)); });
     var out = items.reduce(function (s, t) { return s + (isCounted(t) ? t.nominal : 0); }, 0);
     return '<div class="day"><div class="day-h"><span>' + dayLabel(d) + '</span><span class="num">' + (out ? '−' + fmt(out) : '') + '</span></div>' +
-      '<div class="list">' + items.map(function (t) { return txRow(t, ctxBuku); }).join('') + '</div></div>';
+      '<div class="list">' + items.map(function (t) { return txRow(t, ctxBuku, lewat); }).join('') + '</div></div>';
   }).join('');
 }
 function bindTxRows(root) {

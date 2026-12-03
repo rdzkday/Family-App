@@ -130,7 +130,13 @@ var S = {
 };
 function persist() {
   LS.set('k_conn', S.conn); LS.set('k_boot', S.boot); LS.set('k_outbox', S.outbox); LS.set('k_prefs', S.prefs); LS.set('k_todos', S.todos); LS.set('k_siklus', S.siklus);
-  var keys = Object.keys(S.months).sort().reverse();
+  // simpan 8 bulan: bulan yang dibuka & bulan ini dulu, lalu bulan terbaru yang sudah berjalan,
+  // baru bulan depan (rencana budget) supaya tidak menggusur bulan berjalan
+  var now = thisMonth();
+  var keys = Object.keys(S.months).sort(function (a, b) {
+    var pa = a === S.bulan || a === now ? 0 : a < now ? 1 : 2, pb = b === S.bulan || b === now ? 0 : b < now ? 1 : 2;
+    return pa - pb || (pa === 2 ? a.localeCompare(b) : b.localeCompare(a));
+  });
   var keep = {}; keys.slice(0, 8).forEach(function (k) { keep[k] = S.months[k]; });
   S.months = keep; LS.set('k_months', keep);
 }

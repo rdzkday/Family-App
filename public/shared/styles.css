@@ -279,6 +279,7 @@ input.input:disabled { opacity: .5; }
 
 .tag.wait { background: #FFE29A; color: var(--ink); }
 .tag.paid { background: #B8E6CF; color: var(--ink); }
+.tx.over .amt { color: var(--over); }
 .tx .amt.dim { opacity: .45; text-decoration: line-through; }
 .paychk { flex: none; width: 24px; height: 24px; border-radius: 8px; border: 2px solid var(--surface-3); display: grid; place-items: center; margin-left: 4px; background: var(--surface); }
 .paychk[aria-checked="true"] { background: var(--in); border-color: var(--in); }
