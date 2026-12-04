@@ -29,6 +29,13 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
+### Perbaikan (v1.13.1 · 4 Des 2026) — Daily Mood tidak pernah menghapus catatan di server
+- **Bug:** kalau data Daily Mood di HP terhapus (mis. browser membersihkan penyimpanan) tapi catatan sinkronnya masih ada, app mengirim `jurnal.delete` untuk semua entri ke server. Belum pernah terjadi di data `rt_1` (0 entri terhapus), tapi bisa kapan saja.
+- Daily Mood tidak punya fitur hapus entri, jadi HP **tidak lagi pernah mengirim `jurnal.delete`**. Antrean hapus lama di HP dibuang.
+- Entri yang hilang di HP **diambil ulang dari server**. Entri yang hilang di server **dikirim ulang dari HP** (bukan dihapus dari HP).
+- Tarik data saat Daily Mood dibuka tidak lagi bisa terlewat bila ada kiriman yang sedang berjalan.
+- Hanya frontend (`public/daily-mood/app.js`, cache SW `kantong-v35-mood-aman`). Tanpa migrasi, Edge Function tetap v44.
+
 ### Yang baru (v1.13.0 · 3 Des 2026) — multi rumah tangga, database terpisah
 - **Tiap rumah tangga punya schema Postgres sendiri** (`rt_1`, `rt_2`, …) berisi semua datanya (keuangan, agenda, komitmen, jurnal, siklus, setelan fitur). Tidak ada baris yang dipakai bersama antar rumah tangga.
 - `public` hanya menyimpan akun: `rumah_tangga`, `login`, `sesi`, `push_*`. Server menentukan schema dari **sesi login**, tidak pernah dari app.

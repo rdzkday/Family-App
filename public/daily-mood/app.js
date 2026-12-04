@@ -60,17 +60,15 @@
     if (!state.demo) Object.keys(state.entries || {}).forEach(k => { m[k] = JSON.stringify(state.entries[k]); });
     return m;
   }
+  // Daily Mood tidak punya fitur hapus entri: HP TIDAK PERNAH mengirim jurnal.delete.
+  // Entri yang ada di snapshot tapi tidak ada di HP (mis. penyimpanan browser terhapus) berarti data HP yang hilang,
+  // bukan niat menghapus: kunci itu dilepas dari snapshot supaya sinkron berikutnya mengambilnya lagi dari server.
   function antreKirim(){
     if (!REMOTE) return;
     const lokal = petaLokal(), ops = {};
-    sy.outbox.forEach(o => { ops[o.k] = o; });
+    sy.outbox.forEach(o => { if (o.action !== 'jurnal.delete') ops[o.k] = o; });   // antrean hapus lama (bug) dibuang
     Object.keys(lokal).forEach(k => { if (lokal[k] !== sy.snap[k]) { ops[k] = { k, action: 'jurnal.save', isi: lokal[k] }; sy.snap[k] = lokal[k]; } });
-    Object.keys(sy.snap).forEach(k => {
-      if (lokal[k] !== undefined) return;
-      if (k === '_pengaturan' && !state.profile && !ops[k]) return;
-      if (state.demo && k !== '_pengaturan') return;     // entri asli disembunyikan sementara oleh data contoh? jangan hapus
-      ops[k] = { k, action: 'jurnal.delete' }; delete sy.snap[k];
-    });
+    Object.keys(sy.snap).forEach(k => { if (lokal[k] === undefined && !ops[k]) delete sy.snap[k]; });
     sy.outbox = Object.keys(ops).map(k => ops[k]);
     sySave();
     kirim();
@@ -81,10 +79,10 @@
       .then(r => { if (!r.ok) throw new Error('Server ' + r.status); return r.json(); })
       .then(j => { if (!j.ok) { const e = new Error(j.error || 'Gagal'); e.server = true; throw e; } return j.data; });
   }
-  let sedangKirim = false, ulang = false;
+  let sedangKirim = false, ulang = false, ulangTarik = false;
   function kirim(tarik){
     if (!REMOTE) return Promise.resolve();
-    if (sedangKirim) { ulang = true; return Promise.resolve(); }
+    if (sedangKirim) { ulang = true; if (tarik) ulangTarik = true; return Promise.resolve(); }   // permintaan tarik tidak boleh hilang
     sedangKirim = true;
     const ops = sy.outbox.slice();
     const batch = ops.map((o, i) => ({ opId: 'o' + i, action: o.action, payload: o.action === 'jurnal.save' ? { id: RC_USER + '|' + o.k, isi: o.isi } : { id: RC_USER + '|' + o.k } }));
@@ -92,36 +90,43 @@
     if (!batch.length) { sedangKirim = false; return Promise.resolve(); }
     return rcRpc('batch', { ops: batch }).then(d => {
       const terkirim = {};
+      let list = null;
       d.results.forEach(r => {
-        if (r.opId === '_list') { if (r.ok) gabung(r.data.jurnal || []); return; }
+        if (r.opId === '_list') { if (r.ok) list = r.data.jurnal || []; return; }
         const o = ops[Number(r.opId.slice(1))];
         if (r.ok) terkirim[o.k] = o; else toast('Gagal sinkron: ' + r.error);
       });
       sy.outbox = sy.outbox.filter(o => terkirim[o.k] !== o);
+      if (list) gabung(list);       // setelah antrean dibersihkan: entri yang baru terkirim tidak dianggap masih antre
       sy.at = Date.now(); sySave(); tandaSinkron();
     }).catch(() => { tandaSinkron(true); }).then(() => {
       sedangKirim = false;
-      if (ulang) { ulang = false; kirim(); }
+      if (ulang) { const t = ulangTarik; ulang = false; ulangTarik = false; kirim(t); }
     });
   }
   // terapkan data server ke HP. Yang masih antre di HP menang (belum sempat terkirim).
+  // Entri yang tidak ada di HP selalu diambil dari server. Entri HP tidak pernah dihapus karena server tidak memilikinya:
+  // salinan HP dikirim ulang ke server (memulihkan data server).
   function gabung(rows){
     const antre = {}; sy.outbox.forEach(o => { antre[o.k] = 1; });
     const server = {};
     rows.forEach(r => { const k = String(r.id).slice(RC_USER.length + 1); server[k] = r.isi; });
-    let berubah = false;
+    let berubah = false, kirimUlang = false;
     Object.keys(server).forEach(k => {
-      if (antre[k] || server[k] === sy.snap[k]) return;
+      if (antre[k]) return;
+      const adaDiHp = k === '_pengaturan' ? !!state.profile : !!(state.entries && state.entries[k]);
+      if (server[k] === sy.snap[k] && adaDiHp) return;
       let v; try { v = JSON.parse(server[k]); } catch (e) { return; }
       if (k === '_pengaturan') { state.profile = v.profile || state.profile; state.custom = v.custom || []; state.randomToo = v.randomToo !== false; state.lastBackup = v.lastBackup || ''; }
       else { if (state.demo) { state.entries = {}; state.demo = false; } state.entries[k] = v; }
       sy.snap[k] = server[k]; berubah = true;
     });
-    Object.keys(sy.snap).forEach(k => {          // dihapus dari HP lain
-      if (server[k] !== undefined || antre[k] || k === '_pengaturan') return;
-      delete state.entries[k]; delete sy.snap[k]; berubah = true;
+    Object.keys(sy.snap).forEach(k => {          // server tidak punya: kirim ulang salinan HP
+      if (server[k] !== undefined || antre[k]) return;
+      delete sy.snap[k]; kirimUlang = true;
     });
     if (berubah) { simpanLokal(); render(); }
+    if (kirimUlang) { sySave(); antreKirim(); }
   }
   function tandaSinkron(gagal){
     const el = document.querySelector('.lock'); if (!el) return;
