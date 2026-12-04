@@ -70,14 +70,21 @@ async function kunciCronSah(k: string) {
   try { return (await rpc(cfgDb, 'kantong_push_cek_cron', { p_kunci: k })) === true; } catch (_) { return false; }
 }
 
+// Kode yang sama di-deploy dua kali: "kantong" (production) dan "kantong-staging" (staging, lihat api.mjs cocokLingkungan).
+function lingkunganStaging(req: Request) {
+  return new URL(req.url).pathname.split('/').includes('kantong-staging');
+}
+
 Deno.serve(async (req: Request) => {
   const headers = { ...corsHeaders(req.headers.get('origin') || '*'), 'Content-Type': 'application/json' };
+  const staging = lingkunganStaging(req);
   if (req.method === 'OPTIONS') return new Response('ok', { headers });
-  if (req.method === 'GET') return new Response(JSON.stringify({ ok: true, app: 'Kantong API', backend: 'supabase' }), { headers });
+  if (req.method === 'GET') return new Response(JSON.stringify({ ok: true, app: 'Kantong API', backend: 'supabase', lingkungan: staging ? 'staging' : 'production' }), { headers });
   if (req.method !== 'POST') return new Response(JSON.stringify({ ok: false, error: 'Method tidak didukung' }), { status: 405, headers });
-  const deps = { ...cfgDb, calendar, getPush: siapkanPush };
+  const deps = { ...cfgDb, calendar, getPush: siapkanPush, staging };
   const kunciCron = req.headers.get('x-push-key');
   if (kunciCron !== null) {
+    if (staging) return new Response(JSON.stringify({ ok: false, error: 'Cron hanya di production' }), { status: 403, headers });
     if (!(await kunciCronSah(kunciCron))) return new Response(JSON.stringify({ ok: false, error: 'Kunci salah' }), { status: 401, headers });
     const r = await handlePushCron(deps);
     if (!r.ok || r.dikirim) console.log('push cron', JSON.stringify(r));

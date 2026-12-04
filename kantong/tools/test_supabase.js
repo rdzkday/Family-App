@@ -50,6 +50,10 @@ function mockDb() {
     if (m[1] === 'kantong_fitur') return { ok: true, status: 200, text: async () => JSON.stringify(pilih(arg.p_rt).fitur || {}) };
     if (m[1] === 'kantong_login') {
       const a = JSON.parse(opt.body);
+      if (a.p_username === 'tes.master' && a.p_password === 'rahasia123') {   // akun tes staging (rt_2 ditandai staging)
+        tabel.sesi.push({ token_hash: sha('m'.repeat(64)), user_id: 'budi', rt: 'rt_2', staging: true });
+        return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true, token: 'm'.repeat(64), user_id: 'budi' }) };
+      }
       const ok = a.p_username === 'febie' && a.p_password === 'rahasia123';
       const r = ok ? { ok: true, token: 's'.repeat(64), user_id: 'istri' } : { ok: false, alasan: 'salah' };
       if (ok) tabel.sesi.push({ token_hash: sha('s'.repeat(64)), user_id: 'istri', rt: 'rt_1' });
@@ -57,7 +61,7 @@ function mockDb() {
     }
     if (m[1] === 'kantong_sesi') {
       const s = tabel.sesi.find((x) => x.token_hash === JSON.parse(opt.body).p_hash);
-      return { ok: true, status: 200, text: async () => JSON.stringify(s ? { user_id: s.user_id, wajib_ganti: !!s.wajib_ganti, rt: s.rt, kalender: s.rt === 'rt_1' } : null) };
+      return { ok: true, status: 200, text: async () => JSON.stringify(s ? { user_id: s.user_id, wajib_ganti: !!s.wajib_ganti, rt: s.rt, kalender: s.rt === 'rt_1', staging: !!s.staging } : null) };
     }
     if (m[1] === 'kantong_ganti_password') {
       const a = JSON.parse(opt.body); const s = tabel.sesi.find((x) => x.token_hash === a.p_hash);
@@ -428,6 +432,30 @@ function mockGoogle() {
     assert.strictEqual((await call('z'.repeat(40), 'bootstrap')).code, 'AUTH');
     const r = await call(R, 'admin', { aksi: 'fitur', data: {} });
     assert.strictEqual(r.ok, false); assert.strictEqual(r.error, 'Pilih rumah tangga');
+  });
+  await t('staging & production terpisah: kantong-staging hanya akun tes, kantong hanya akun asli', async () => {
+    const stg = { ...deps, staging: true };
+    // akun asli di web staging: sesi ditolak, login ditolak & sesinya langsung dicabut
+    const r1 = await call(R, 'bootstrap', {}, stg);
+    assert.strictEqual(r1.ok, false); assert.strictEqual(r1.code, 'AUTH'); assert.match(r1.error, /akun asli/);
+    const nSesi = db.tabel.sesi.length;
+    const l1 = await handleRequest(JSON.stringify({ action: 'login', payload: { username: 'febie', password: 'rahasia123' } }), stg);
+    assert.strictEqual(l1.ok, false); assert.strictEqual(l1.code, 'LOGIN');
+    assert.strictEqual(db.tabel.sesi.length, nSesi, 'sesi akun asli yang dibuat lewat staging harus dicabut');
+    assert.strictEqual((await call(R, 'password.ganti', { lama: 'rahasia123', baru: 'barubaru123' }, stg)).code, 'AUTH');
+    assert.match((await call(R, 'admin', { aksi: 'list', data: {} }, stg)).error, /tidak tersedia di staging/);
+    // akun tes di web staging: jalan, data dari rt_2 saja
+    const l2 = await handleRequest(JSON.stringify({ action: 'login', payload: { username: 'tes.master', password: 'rahasia123' } }), stg);
+    assert.strictEqual(l2.ok, true); assert.strictEqual(l2.data.admin, false);
+    const b = await call(l2.data.token, 'bootstrap', {}, stg);
+    assert.strictEqual(b.ok, true, JSON.stringify(b)); assert.strictEqual(b.data.user.id, 'budi');
+    // akun tes di web production: ditolak
+    const r2 = await call(l2.data.token, 'bootstrap', {});
+    assert.strictEqual(r2.ok, false); assert.strictEqual(r2.code, 'AUTH'); assert.match(r2.error, /akun tes staging/);
+    const l3 = await handleRequest(JSON.stringify({ action: 'login', payload: { username: 'tes.master', password: 'rahasia123' } }), deps);
+    assert.strictEqual(l3.ok, false); assert.strictEqual(l3.code, 'LOGIN');
+    // akun asli di production tetap jalan
+    assert.strictEqual((await call(R, 'bootstrap', {})).ok, true);
   });
   resetTokenCache();
   console.log(`\n${lulus} test lulus`);

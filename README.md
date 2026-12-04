@@ -29,6 +29,15 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
+### Infra (v1.14.0 · 4 Des 2026) — staging terpisah dari production
+- **Branch:** `main` = production, `staging` = tempat mencoba. Branch kerja diberi nama `<jenis>/<fitur>-<ringkas>` (aturan lengkap di `CLAUDE.md`).
+- **Web staging:** https://dompet-app-git-staging-membersamai.vercel.app (login Vercel), ada label **STAGING** di atas layar.
+- **Backend staging:** Edge Function `kantong-staging` (kode sama dengan `kantong`) + rumah tangga tes bertanda `staging` dengan akun `tes.master` & `tes.anggota`. Akun asli ditolak di staging, akun tes ditolak di production, Panel Admin & cron push mati di staging.
+- Web memilih backend dari domain (`public/shared/env.js`).
+- **CI:** `.github/workflows/tes.yml` menjalankan tes semua fitur (core, Couple Journaling, Siklus, push, Edge Function, SQL, Daily Mood di browser) di setiap push/PR ke `staging` & `main`.
+- `deploy_supabase.js` wajib `--staging` atau `--production`.
+- Backend: migrasi `20261204000000_staging.sql` (kolom `rumah_tangga.staging`, `kantong_sesi` membawa tanda staging, `kantong_staging_siapkan()`).
+
 ### Perbaikan (v1.13.1 · 4 Des 2026) — Daily Mood tidak pernah menghapus catatan di server
 - **Bug:** kalau data Daily Mood di HP terhapus (mis. browser membersihkan penyimpanan) tapi catatan sinkronnya masih ada, app mengirim `jurnal.delete` untuk semua entri ke server. Belum pernah terjadi di data `rt_1` (0 entri terhapus), tapi bisa kapan saja.
 - Daily Mood tidak punya fitur hapus entri, jadi HP **tidak lagi pernah mengirim `jurnal.delete`**. Antrean hapus lama di HP dibuang.

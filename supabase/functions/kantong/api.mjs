@@ -76,6 +76,15 @@ export async function handlePushCron(deps) {
   catch (e) { return { ok: false, error: String(e && e.message ? e.message : e).slice(0, 200) }; }
 }
 
+// Staging & production di project Supabase yang sama: Edge Function "kantong-staging" (deps.staging = true) hanya
+// melayani rumah tangga bertanda staging, "kantong" hanya rumah tangga asli (migrasi 20261204000000_staging.sql).
+const PESAN_LINGKUNGAN = {
+  true: 'Akun ini akun asli. Web staging hanya untuk akun tes (tes.master / tes.anggota).',
+  false: 'Akun ini akun tes staging. Masuk lewat web staging.'
+};
+function cocokLingkungan(sesi, deps) { return !!(sesi && sesi.staging) === !!deps.staging; }
+function tolakLingkungan(deps) { return { ok: false, error: PESAN_LINGKUNGAN[!!deps.staging], code: 'AUTH' }; }
+
 export async function handleRequest(rawBody, deps) {
   // deps: { url, serviceKey, fetch, calendar (adapter async | null), push | getPush (pengirim Web Push), now (ms, opsional), crypto (opsional) }
   let body;
@@ -96,7 +105,15 @@ export async function handleRequest(rawBody, deps) {
       const pesan = { terkunci: 'Terlalu banyak percobaan. Coba lagi 15 menit lagi.', nonaktif: 'Akun dinonaktifkan. Hubungi admin.' };
       return { ok: false, code: 'LOGIN', error: (r && pesan[r.alasan]) || 'Username atau password salah' };
     }
-    return { ok: true, data: { token: r.token, user_id: r.user_id, admin: !!r.admin, wajib_ganti: !!r.wajib_ganti } };
+    // akun dari lingkungan lain (asli di staging / tes di production): sesi langsung dicabut
+    const hashBaru = await sha256Hex(r.token, deps.crypto);
+    let sesiBaru = null;
+    try { sesiBaru = await rpc(cfg, 'kantong_sesi', { p_hash: hashBaru }); } catch (e) { /* dicek di bawah */ }
+    if (!cocokLingkungan(sesiBaru, deps)) {
+      try { await rpc(cfg, 'kantong_logout', { p_hash: hashBaru }); } catch (e) { /* abaikan */ }
+      return { ...tolakLingkungan(deps), code: 'LOGIN' };
+    }
+    return { ok: true, data: { token: r.token, user_id: r.user_id, admin: !!r.admin && !deps.staging, wajib_ganti: !!r.wajib_ganti } };
   }
 
   const token = typeof body.token === 'string' ? body.token : '';
@@ -113,6 +130,10 @@ export async function handleRequest(rawBody, deps) {
     const p = body.payload || {};
     const lama = typeof p.lama === 'string' ? p.lama.slice(0, 200) : '';
     const baru = typeof p.baru === 'string' ? p.baru.slice(0, 200) : '';
+    let sesiPw = null;
+    try { sesiPw = await rpc(cfg, 'kantong_sesi', { p_hash: hash }); } catch (e) { return { ok: false, error: 'Kesalahan server: ' + e.message }; }
+    if (!sesiPw) return { ok: false, error: 'Sesi berakhir, silakan masuk lagi', code: 'AUTH' };
+    if (!cocokLingkungan(sesiPw, deps)) return tolakLingkungan(deps);
     let r;
     try { r = await rpc(cfg, 'kantong_ganti_password', { p_hash: hash, p_lama: lama, p_baru: baru }); }
     catch (e) { return { ok: false, error: 'Kesalahan server: ' + e.message }; }
@@ -122,6 +143,8 @@ export async function handleRequest(rawBody, deps) {
 
   // Admin panel: semua cek hak & aksi ada di Postgres (kantong_admin).
   if (body.action === 'admin') {
+    // panel admin mengubah akun semua rumah tangga: tidak tersedia di staging
+    if (deps.staging) return { ok: false, error: 'Panel Admin tidak tersedia di staging', code: 'AUTH' };
     const p = body.payload || {};
     let r;
     try {
@@ -146,6 +169,7 @@ export async function handleRequest(rawBody, deps) {
   try { sesiUser = await rpc(cfg, 'kantong_sesi', { p_hash: hash }); }
   catch (e) { return { ok: false, error: 'Kesalahan server: ' + e.message }; }
   if (!sesiUser || !sesiUser.user_id || !sesiUser.rt) return { ok: false, error: 'Sesi berakhir, silakan masuk lagi', code: 'AUTH' };
+  if (!cocokLingkungan(sesiUser, deps)) return tolakLingkungan(deps);
   if (sesiUser.wajib_ganti) return { ok: false, error: 'Buat password baru dulu', code: 'GANTI_PW' };
   const rt = sesiUser.rt;
 

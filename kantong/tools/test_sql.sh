@@ -326,5 +326,26 @@ if q "select kantong_atur_login('hantu','hantu','rahasia123')" >/dev/null 2>&1; 
 if psql -qtA -v ON_ERROR_STOP=1 "$PGURL" -c "set role anon; select kantong_muat('rt_1')" >/dev/null 2>&1; then echo "anon tidak boleh memanggil kantong_muat"; exit 1; fi
 if psql -qtA -v ON_ERROR_STOP=1 "$PGURL" -c "set role service_role; select kantong_buat_rt('x')" >/dev/null 2>&1; then echo "kantong_buat_rt hanya lewat admin"; exit 1; fi
 echo "✓ push per rumah tangga, hapus akun aman, atur_login, kantong_semua_rt, hak akses fungsi"
+
+# staging (20261204000000_staging.sql): rumah tangga tes terpisah, akun tes wajib ganti password, sesi membawa tanda staging
+STG="$(q "select kantong_staging_siapkan()")"
+node -e '
+const s = JSON.parse(process.argv[1]); const a = require("assert");
+a.match(s.rt, /^rt_[0-9]+$/); a.notStrictEqual(s.rt, "rt_1");
+a.deepStrictEqual(s.akun_baru.map((x) => x.username), ["tes.master", "tes.anggota"]);
+s.akun_baru.forEach((x) => a.ok(x.password.length >= 8));
+' "$STG"
+SRT="$(node -e 'console.log(JSON.parse(process.argv[1]).rt)' "$STG")"
+[ "$(q "select kantong_staging_siapkan()->'akun_baru'")" = "[]" ] || { echo "siapkan staging harus idempoten (akun lama tidak dibuat ulang)"; exit 1; }
+[ "$(q "select count(*) from rumah_tangga where staging")" = "1" ] || { echo "hanya satu rumah tangga staging"; exit 1; }
+[ "$(q "select string_agg(id||':'||peran, ',' order by id) from $SRT.users")" = "stg_anggota:anggota,stg_master:master" ] || { echo "user staging salah"; exit 1; }
+[ "$(q "select bool_and(wajib_ganti) and not bool_or(admin) from login where user_id like 'stg_%'")" = "t" ] || { echo "akun tes: wajib ganti password, bukan admin"; exit 1; }
+[ "$(q "select count(*) from rt_1.users where id like 'stg_%'")" = "0" ] || { echo "akun tes tidak boleh masuk rt_1"; exit 1; }
+q "insert into sesi (token_hash, user_id) values ('h-stg', 'stg_master')" >/dev/null
+[ "$(q "select kantong_sesi('h-stg')->>'staging'")$(q "select kantong_sesi('h-stg')->>'rt'")" = "true$SRT" ] || { echo "sesi staging harus membawa staging=true"; exit 1; }
+q "insert into sesi (token_hash, user_id) values ('h-asli', 'riki')" >/dev/null
+[ "$(q "select kantong_sesi('h-asli')->>'staging'")" = "false" ] || { echo "sesi asli harus staging=false"; exit 1; }
+if psql -qtA -v ON_ERROR_STOP=1 "$PGURL" -c "set role anon; select kantong_staging_siapkan()" >/dev/null 2>&1; then echo "anon tidak boleh menyiapkan staging"; exit 1; fi
+echo "✓ staging: rumah tangga & akun tes terpisah, idempoten, sesi membawa tanda staging"
 echo
 echo "semua tes SQL lulus"

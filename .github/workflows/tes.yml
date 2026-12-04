@@ -1,0 +1,37 @@
+# Tes SEMUA fitur di setiap PR & push ke staging / main.
+# Tujuannya: update satu fitur tidak boleh diam-diam merusak fitur lain. PR hanya di-merge kalau semua hijau.
+name: Tes semua fitur
+
+on:
+  pull_request:
+    branches: [staging, main]
+  push:
+    branches: [staging, main]
+
+jobs:
+  tes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Core (Kantong, Agenda, Komitmen, Daily Mood) + core.mjs sinkron
+        run: node kantong/tools/test_core.js
+      - name: Couple Journaling
+        run: node kantong/tools/test_cj.js
+      - name: Siklus
+        run: node kantong/tools/test_siklus.js
+      - name: Push notifikasi
+        run: node kantong/tools/test_push.js
+      - name: Edge Function (termasuk pemisahan staging/production)
+        run: node kantong/tools/test_supabase.js
+      - name: Database (semua migrasi, Postgres lokal)
+        run: bash kantong/tools/test_sql.sh
+      - name: Siapkan browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+      - name: Daily Mood sinkron (browser)
+        run: node kantong/tools/test_daily_mood.js
