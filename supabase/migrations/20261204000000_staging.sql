@@ -1,7 +1,7 @@
 -- Staging di project Supabase yang sama (paket gratis: tidak bisa project kedua).
 --   * rumah_tangga.staging = true  -> hanya dilayani Edge Function "kantong-staging" (web staging).
 --   * rumah_tangga.staging = false -> hanya dilayani Edge Function "kantong" (web production).
--- Edge Function menolak sesi / login yang tidak cocok (api.mjs: cekLingkungan), jadi tes di staging tidak pernah
+-- Edge Function menolak sesi / login yang tidak cocok (api.mjs: cocokLingkungan), jadi tes di staging tidak pernah
 -- menyentuh data asli dan akun tes tidak bisa masuk ke production.
 alter table rumah_tangga add column if not exists staging boolean not null default false;
 
