@@ -3,3 +3,6 @@ node_modules/
 .DS_Store
 supabase/.temp/
 supabase/.branches/
+
+# bundel Edge Function sementara (deploy via Composio)
+.deploy/
