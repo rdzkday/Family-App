@@ -29,6 +29,16 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
+### Yang baru (v1.14.0 · 4 Des 2026) — mode lihat, checklist, deskripsi to-do
+- **Catatan dibuka dalam mode lihat dulu, layar penuh** (judul tebal, isi rapi, tombol Ubah menempel di bawah). Tombol **Ubah catatan** → form; **Batal** kembali ke mode lihat.
+- **Checklist di catatan**: tombol **Checklist** di atas kolom tulis menjadikan baris item ☐. Enter di item = item baru; Enter di item kosong = keluar dari checklist. Ketik `[ ]`/`- [ ]`/`[x]` juga otomatis jadi ☐/☑.
+- Di mode lihat: **ketuk item untuk centang**, **Tambah item checklist…** langsung di bawah daftar. Catatan **Bersama** yang sedang dibuka menarik data tiap 15 detik, jadi centang pasangan ikut muncul (cocok untuk belanja berdua).
+- **To-do bisa punya deskripsi** (opsional, kotak centang **Tambah deskripsi**, default mati seperti sebelumnya). Deskripsi juga bisa berisi checklist.
+- To-do berdeskripsi/judul panjang dibuka di **Detail to-do** dulu (bisa centang selesai & item dari situ); to-do pendek tetap langsung ke form ubah.
+- Daftar Agenda & Beranda menampilkan ringkasan isi + progres checklist (mis. 2/5).
+- Disimpan sebagai teks biasa di kolom `isi` (☐/☑ di awal baris): **tanpa migrasi, Edge Function tetap v44**. Cache SW `kantong-v37-catatan-full`.
+- Batasan: centang bersamaan dari dua HP = simpanan terakhir yang menang untuk seluruh teks catatan (jarang terjadi; sinkron tiap 15 detik saat dibuka).
+
 ### Infra (v1.14.0 · 4 Des 2026) — staging terpisah dari production
 - **Branch:** `main` = production, `staging` = tempat mencoba. Branch kerja diberi nama `<jenis>/<fitur>-<ringkas>` (aturan lengkap di `CLAUDE.md`).
 - **Web staging:** https://dompet-app-git-staging-membersamai.vercel.app (login Vercel), ada label **STAGING** di atas layar.

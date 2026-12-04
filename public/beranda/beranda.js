@@ -251,6 +251,10 @@ function brTodoRow(t) {
   } else meta = '<span class="br-owner">' + esc(p.id === me().id ? me().nama : p.nama) + '</span>' +
     (todoJamLabel(t) ? '<span class="br-when">' + ICON.clock + esc(todoJamLabel(t)) + '</span>' : '') +
     (todoDibuatLabel(t) ? '<span class="br-when">' + esc(todoDibuatLabel(t)) + '</span>' : '');
+  if (String(t.isi || '').trim()) {
+    var hc = clHitung(t.isi);
+    meta += '<span class="br-when">' + (hc.total ? ICON.check + hc.done + '/' + hc.total : ICON.note + 'Deskripsi') + '</span>';
+  }
   if (ev) meta = '<span class="br-owner amber">' + ICON.heart + 'Evaluasi</span>' + meta;
   return '<div class="br-todo' + (selesai ? ' done' : '') + '">' +
     '<button type="button" class="br-chk" role="checkbox" aria-checked="' + selesai + '" data-tdone="' + esc(t.id) + '" aria-label="' + (selesai ? 'Batalkan selesai' : 'Tandai selesai') + ': ' + esc(t.judul) + '"' + (bisa ? '' : ' disabled') + '><i>' + ICON_CHECK + '</i></button>' +
@@ -259,6 +263,7 @@ function brTodoRow(t) {
 function brNoteRow(t) {
   var p = todoPemilikInfo(t.pemilik);
   return '<div class="br-todo note"><span class="br-note-ic">' + ICON.note + '</span>' +
-    '<button type="button" class="br-todo-main" data-todo="' + esc(t.id) + '"><span class="t1">' + esc(t.judul) + '</span><span class="t2"><span class="br-owner">' + esc(p.id === me().id ? 'Pribadi' : p.nama) + '</span></span></button></div>';
+    '<button type="button" class="br-todo-main" data-todo="' + esc(t.id) + '"><span class="t1">' + esc(catatanJudul(t)) + '</span><span class="t2"><span class="br-owner">' + esc(p.id === me().id ? 'Pribadi' : p.nama) + '</span>' +
+    (clHitung(t.isi).total ? '<span class="br-when">' + ICON.check + clHitung(t.isi).done + '/' + clHitung(t.isi).total + '</span>' : '') + '</span></button></div>';
 }
 var ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
