@@ -13,11 +13,15 @@ export const TABEL = {
   Buku: 'buku', Users: 'users', Kategori: 'kategori', Kantong: 'kantong', Budget: 'budget', Transaksi: 'transaksi', Todo: 'todo',
   KomitmenBab: 'komitmen_bab', KomitmenPasal: 'komitmen_pasal', KomitmenVersi: 'komitmen_versi',
   KomitmenKeterangan: 'komitmen_keterangan', Pengesahan: 'pengesahan', Evaluasi: 'evaluasi', Jurnal: 'jurnal',
-  Siklus: 'siklus', SiklusAtur: 'siklus_atur', JurnalPasangan: 'jurnal_pasangan'
+  Siklus: 'siklus', SiklusAtur: 'siklus_atur', JurnalPasangan: 'jurnal_pasangan',
+  KantongMini: 'kantong_mini', KmMember: 'km_member', KmTahap: 'km_tahap', KmTransaksi: 'km_transaksi',
+  BrangkasAset: 'brangkas_aset', BrangkasRiwayat: 'brangkas_riwayat'
 };
-const KOLOM_TANGGAL = { tanggal: 1, per_tanggal: 1, mulai: 1, akhir: 1 };
-const KOLOM_BOOL = { hitung: 1, aktif: 1, reimburse: 1, selesai: 1, terkunci: 1, abaikan_jarak: 1, bagikan_jadwal: 1, bagikan_catatan: 1, tampil: 1 };
-const KOLOM_ANGKA = { nominal: 1, penghasilan: 1, saldo_awal: 1, limit: 1, urutan: 1, durasi: 1, versi: 1, versi_teks: 1 };
+const KOLOM_TANGGAL = { tanggal: 1, per_tanggal: 1, mulai: 1, akhir: 1, sampai: 1, jatuh_tempo: 1 };
+const KOLOM_BOOL = { hitung: 1, aktif: 1, reimburse: 1, selesai: 1, terkunci: 1, abaikan_jarak: 1, bagikan_jadwal: 1, bagikan_catatan: 1, tampil: 1, tutup: 1 };
+const KOLOM_ANGKA = { nominal: 1, penghasilan: 1, saldo_awal: 1, limit: 1, urutan: 1, durasi: 1, versi: 1, versi_teks: 1, budget: 1, modal_keluar: 1 };
+// angka pecahan (tidak dibulatkan): gram emas, unit reksa dana, koin
+const KOLOM_DESIMAL = { unit: 1 };
 // kolom yang tipenya beda per tabel: nomor pasal = angka, nomor bab = teks (I, II, ...)
 const KOLOM_ANGKA_TABEL = { KomitmenPasal: { nomor: 1 } };
 const angka = (tabel, h) => KOLOM_ANGKA[h] || (KOLOM_ANGKA_TABEL[tabel] && KOLOM_ANGKA_TABEL[tabel][h]);
@@ -28,7 +32,7 @@ export function dariDb(tabel, row) {
   for (const h of KantongCore.SCHEMA[tabel]) {
     const v = row[h];
     if (KOLOM_BOOL[h]) o[h] = v === true;
-    else if (angka(tabel, h)) o[h] = Number(v) || 0;
+    else if (angka(tabel, h) || KOLOM_DESIMAL[h]) o[h] = Number(v) || 0;
     else o[h] = v === null || v === undefined ? '' : String(v);
   }
   return o;
@@ -42,6 +46,7 @@ export function keDb(tabel, obj) {
     if (KOLOM_TANGGAL[h]) v = v ? String(v) : null;
     else if (KOLOM_BOOL[h]) v = v === true || v === 'TRUE' || v === 'true' || v === 1;
     else if (angka(tabel, h)) v = Math.round(Number(v) || 0);
+    else if (KOLOM_DESIMAL[h]) v = Number(v) || 0;
     else v = String(v);
     o[h] = v;
   }

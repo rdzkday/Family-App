@@ -21,7 +21,7 @@ const SLUG = keStaging ? 'kantong-staging' : 'kantong';
 const token = process.env.SUPABASE_ACCESS_TOKEN || ''; // kosong = kredensial disuntik proxy
 const API = 'https://api.supabase.com/v1/projects/' + ref + '/functions';
 const DIR = path.join(__dirname, '..', '..', 'supabase', 'functions', 'kantong');
-const FILES = ['index.ts', 'api.mjs', 'store.mjs', 'calendar.mjs', 'core.mjs', 'push.mjs'];
+const FILES = ['index.ts', 'api.mjs', 'store.mjs', 'calendar.mjs', 'core.mjs', 'push.mjs', 'emas.mjs'];
 
 async function req(url, opt) {
   const res = await fetch(url, { ...opt, headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(opt && opt.headers) } });

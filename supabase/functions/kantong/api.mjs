@@ -6,6 +6,7 @@
 import KantongCore from './core.mjs';
 import { createStore, rpc } from './store.mjs';
 import { aksiPush, jalankanCron } from './push.mjs';
+import { cekHargaEmas, hargaEmasTerakhir } from './emas.mjs';
 
 const TZ_OFFSET_MIN = 7 * 60;   // Asia/Jakarta, tanpa DST
 
@@ -195,6 +196,13 @@ export async function handleRequest(rawBody, deps) {
     try { KantongCore.cekFitur(store.fitur, body.action); } catch (e) { return { ok: false, error: e.message }; }
     return aksiPush(cfg, await ambilPush(deps), user, body.action, body.payload || {}, deps.crypto);
   }
+
+  // Brangkas: harga emas. "Cek harga terbaru" mengambil dari sumber luar (bukan otomatis); aksi lain cukup harga tersimpan.
+  if (body.action === 'brangkas.harga_emas') {
+    try { KantongCore.cekFitur(store.fitur, body.action); } catch (e) { return { ok: false, error: e.message }; }
+    return cekHargaEmas(cfg, deps.fetchLuar || globalThis.fetch, nowIsoJakarta(deps.now));
+  }
+  if (typeof body.action === 'string' && body.action.indexOf('brangkas.') === 0) store.hargaEmas = await hargaEmasTerakhir(cfg);
 
   const planner = calendarPlanner();
   if (calendar) store.calendar = planner.sync;

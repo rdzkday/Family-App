@@ -33,6 +33,7 @@ function mockDb() {
       ttd_febie_at: 'y', isi_hash: '', status: 'sah', dibuat_at: '' }, { id: 's-2', judul: 'Usulan', jenis: 'tunggal', evaluasi_id: '', ttd_riki: 'M0 0',
       ttd_riki_at: 'x', ttd_febie: '', ttd_febie_at: '', isi_hash: '', status: 'menunggu', dibuat_at: '' }],
     evaluasi: [], jurnal: [], siklus: [], siklus_atur: [], jurnal_pasangan: [],
+    kantong_mini: [], km_member: [], km_tahap: [], km_transaksi: [], brangkas_aset: [], brangkas_riwayat: [],
     // sesi login (rt = schema rumah tangga dari kantong_sesi). R/I = token sesi Riki & Febie di rt_1.
     sesi: [{ token_hash: sha('r'.repeat(40)), user_id: 'riki', rt: 'rt_1' }, { token_hash: sha('i'.repeat(40)), user_id: 'istri', rt: 'rt_1' }]
   };
@@ -47,6 +48,11 @@ function mockDb() {
     const arg = JSON.parse(opt.body || '{}');
     const pilih = (rt) => { assert.ok(rt === 'rt_1' || rt === 'rt_2', 'schema rumah tangga wajib: ' + rt); return rt === 'rt_1' ? tabel : rtLain; };
     if (m[1] === 'kantong_muat') { const { sesi, ...isi } = pilih(arg.p_rt); return { ok: true, status: 200, text: async () => JSON.stringify(isi) }; }
+    if (m[1] === 'kantong_harga_emas_terakhir') return { ok: true, status: 200, text: async () => JSON.stringify(tabel.emas ? tabel.emas[tabel.emas.length - 1] : null) };
+    if (m[1] === 'kantong_harga_emas_simpan') {
+      tabel.emas = (tabel.emas || []).concat([{ harga: arg.p_harga, tanggal: arg.p_tanggal, sumber: arg.p_sumber }]);
+      return { ok: true, status: 200, text: async () => JSON.stringify(tabel.emas[tabel.emas.length - 1]) };
+    }
     if (m[1] === 'kantong_fitur') return { ok: true, status: 200, text: async () => JSON.stringify(pilih(arg.p_rt).fitur || {}) };
     if (m[1] === 'kantong_login') {
       const a = JSON.parse(opt.body);
@@ -456,6 +462,42 @@ function mockGoogle() {
     assert.strictEqual(l3.ok, false); assert.strictEqual(l3.code, 'LOGIN');
     // akun asli di production tetap jalan
     assert.strictEqual((await call(R, 'bootstrap', {})).ok, true);
+  });
+  await t('Kantong Mini & Brangkas: mati bawaan, kolom pecahan, baris dompet, harga emas dari sumber luar', async () => {
+    const { parseHtmlBuyback, parseJsonKomunitas } = await import(path.join(FN, 'emas.mjs'));
+    assert.deepStrictEqual(parseHtmlBuyback('<h2>Harga Buyback</h2><p>Rp 1.785.000</p><small>Perubahan terakhir: 05 Dec 2026 08:30</small>').harga, 1785000);
+    assert.strictEqual(parseHtmlBuyback('<p>Harga emas Rp 1.900.000</p>'), null, 'tanpa kata buyback = tidak ditebak');
+    assert.strictEqual(parseHtmlBuyback('<p>Buyback Rp 12.000</p>'), null, 'harga tak wajar ditolak');
+    assert.strictEqual(parseJsonKomunitas([[1741853651000, 1563000], [1741939773000, 1591000]]).harga, 1591000);
+    assert.strictEqual(parseJsonKomunitas({ x: 1 }), null);
+    // fitur mati (bawaan): ditolak server
+    const mati = await call(R, 'brangkas.list', {});
+    assert.strictEqual(mati.ok, false); assert.match(mati.error, /tidak aktif/);
+    db.tabel.fitur = { kantong: true, brangkas: true, kantong_mini: true };
+    // simpan aset emas 2,5 gram dari dompet: unit pecahan tersimpan, baris dompet "Ke Brangkas"
+    ok(await call(R, 'brangkas.save', { id: 'emas-1', jenis: 'emas_fisik', pemilik: 'saya', modal: 4500000, unit: 2.5, dompet_kantong: 'bca' }));
+    assert.strictEqual(db.tabel.brangkas_riwayat[0].unit, 2.5);
+    const tx = db.tabel.transaksi.find((x) => x.sumber === 'brangkas');
+    assert.deepStrictEqual([tx.tipe, tx.kantong_tujuan, tx.keterangan], ['Transfer', 'brangkas', 'Ke Brangkas']);
+    // cek harga: sumber resmi gagal -> komunitas -> disimpan & dipakai menilai aset
+    const luar = async (url) => url.includes('logammulia.com') ? { ok: false, status: 503, text: async () => '' }
+      : { ok: true, status: 200, text: async () => JSON.stringify([[1764900000000, 1800000]]) };
+    const h = ok(await call(R, 'brangkas.harga_emas', {}, { ...deps, fetchLuar: luar }));
+    assert.strictEqual(h.baru, true); assert.strictEqual(h.emas.harga, 1800000); assert.strictEqual(h.catatan.length, 1);
+    const v = ok(await call(R, 'brangkas.list', {}));
+    assert.strictEqual(v.aset[0].hitung.nilai, 4500000);   // 2,5 g x 1,8 jt
+    // semua sumber gagal: harga terakhir tetap dikirim, baru = false
+    const gagal = ok(await call(R, 'brangkas.harga_emas', {}, { ...deps, fetchLuar: async () => { throw new Error('offline'); } }));
+    assert.strictEqual(gagal.baru, false); assert.strictEqual(gagal.emas.harga, 1800000); assert.strictEqual(gagal.catatan.length, 2);
+    // Brangkas Sendiri Riki tidak terlihat Febie
+    assert.strictEqual(ok(await call(I, 'brangkas.list', {})).aset.length, 0);
+    // baris dompet tidak bisa dihapus dari Kantong
+    const del = await call(R, 'tx.delete', { id: tx.id });
+    assert.strictEqual(del.ok, false); assert.match(del.error, /Brangkas/);
+    // Kantong Mini lewat server
+    ok(await call(R, 'km.save', { id: 'km-tes1', nama: 'Bali', jenis: 'sekali', member: [{ nama: 'Andi' }] }));
+    assert.strictEqual(db.tabel.km_member.length, 2);
+    delete db.tabel.fitur;
   });
   resetTokenCache();
   console.log(`\n${lulus} test lulus`);
