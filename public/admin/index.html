@@ -259,13 +259,16 @@ function muatSetelan() {
   });
 }
 function rtIni() { return S.rt.filter(function (r) { return r.id === S.pilih; })[0]; }
+// Fitur utama (bawaan nyala) + fitur tambahan (bawaan mati, mis. Kantong Mini & Brangkas).
+function fiturSemua() { return Fitur.DAFTAR.concat(Fitur.TAMBAHAN || []); }
+function fiturNyala(f) { return f.bawaan === false ? S.fitur[f.id] === true : S.fitur[f.id] !== false; }
 // Fitur aktif untuk rumah tangga yang dibuka. Daftar & keterangan dari registry yang sama dengan app (shared/fitur.js).
 function fiturHtml() {
   if (!S.fitur) return '<div class="card"><p class="muted" style="margin:0">Setelan fitur belum tersedia di server.</p></div>';
   return '<div class="card"><p class="muted" style="margin:0 0 8px;font-size:14px">Fitur yang dimatikan hilang dari menu anggota rumah tangga ini. Datanya tetap tersimpan dan muncul lagi saat dinyalakan.</p>' +
-    '<div class="fitur">' + Fitur.DAFTAR.map(function (f) {
+    '<div class="fitur">' + fiturSemua().map(function (f) {
       return '<label><span><b>' + esc(f.nama) + '</b><small class="muted">' + esc(f.ket) + '</small></span>' +
-        '<input type="checkbox" class="sw" data-fitur="' + f.id + '"' + (S.fitur[f.id] !== false ? ' checked' : '') + ' aria-label="' + esc(f.nama) + ' aktif"></label>';
+        '<input type="checkbox" class="sw" data-fitur="' + f.id + '"' + (fiturNyala(f) ? ' checked' : '') + ' aria-label="' + esc(f.nama) + ' aktif"></label>';
     }).join('') + '</div></div>';
 }
 // Manajer keuangan buku Bersama: hanya dia yang memilih template kategori & budget 40:30:20:10 buku itu.
@@ -286,8 +289,8 @@ function ubahManajer(ev) {
 }
 function ubahFitur(ev) {
   var c = ev.target.closest('[data-fitur]'); if (!c) return;
-  var baru = {}; Fitur.DAFTAR.forEach(function (f) { baru[f.id] = S.fitur[f.id] !== false; });
-  var id = c.dataset.fitur, nama = Fitur.info(id).nama;
+  var baru = {}; fiturSemua().forEach(function (f) { baru[f.id] = fiturNyala(f); });
+  var id = c.dataset.fitur, nama = fiturSemua().filter(function (f) { return f.id === id; })[0].nama;
   baru[id] = c.checked; c.disabled = true;
   admin('fitur', { rt: S.pilih, fitur: baru }).then(function (d) {
     S.fitur = d.fitur; c.disabled = false;

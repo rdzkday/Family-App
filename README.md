@@ -29,6 +29,13 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
+### Staging (v1.15.0 · belum rilis) — Kantong Mini & Brangkas (fitur tambahan Kantong, bawaan MATI)
+- **Kantong Mini** (`/kantong/mini/`): dompet acara/proyek, sekali pakai atau jangka panjang. Member = user app atau orang luar (nama saja). Topup / pengeluaran (dari saldo atau "dibayar oleh" = talangan) / pengembalian / settle. Bagi rata, nominal, porsi, 1 orang. Budget total + kategori atau per tahap. Settle-up transfer paling sedikit, tandai lunas. Bagikan ringkasan WA & unduh CSV. Status Berjalan → Dihitung → Selesai (arsip).
+- **Brangkas** (`/kantong/brangkas/`): investasi Sendiri (tidak terlihat pasangan, dijaga server) / Bersama. Total aset = cash dompet + Brangkas (Kantong Mini tidak dihitung). Modal vs nilai sekarang, donut per jenis, bisa dicairkan vs terkunci, show/hide per aset, simulasi proyeksi (tidak disimpan). Harga buyback emas hanya lewat tombol **Cek harga terbaru**; gagal = harga terakhir "per tanggal X" + isi manual.
+- **Ke dompet hanya 2 jalur:** topup/setor = Transfer "Ke Kantong Mini: <nama>" / "Ke Brangkas", kembali/cair = Transfer "Dari …". Bukan pengeluaran, tidak memotong budget. Untung cair & kupon = Pemasukan kategori sistem **Hasil investasi**. Transaksi dompet ini terkunci di Riwayat (ubah lewat fiturnya).
+- **Nyalakan:** Panel Admin › Fitur (Kantong Mini, Brangkas). Mati kalau Kantong mati. Saat menyala, muncul 2 tombol di tab Catat di bawah jatah bulan ini.
+- Backend: migrasi `20261205000000_kantong_mini_brangkas.sql` (6 tabel baru per rumah tangga + `public.harga_emas`, hanya menambah), Edge Function + `emas.mjs`. Tes baru `test_km_brangkas.js`. Cache SW `kantong-v39-km-brangkas`.
+
 ### Yang baru (v1.14.0 · 4 Des 2026) — mode lihat, checklist, deskripsi to-do
 - **Catatan dibuka dalam mode lihat dulu, layar penuh** (judul tebal, isi rapi, tombol Ubah menempel di bawah). Tombol **Ubah catatan** → form; **Batal** kembali ke mode lihat.
 - **Checklist di catatan**: tombol **Checklist** di atas kolom tulis menjadikan baris item ☐. Enter di item = item baru; Enter di item kosong = keluar dari checklist. Ketik `[ ]`/`- [ ]`/`[x]` juga otomatis jadi ☐/☑.

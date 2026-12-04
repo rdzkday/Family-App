@@ -14,7 +14,7 @@ var HomeView = {
       return;
     }
     el.innerHTML = fiturHead(longToday()) + menungguTemplateHtml() +
-      '<div id="home-budget"></div>' +
+      '<div id="home-budget"></div>' + tambahanHtml() +
       '<section class="section"><div class="entry" id="entry"></div></section>' +
       '<div id="home-utang"></div><div id="home-reim"></div>' +
       '<section class="section"><div class="section-h"><h2>Catatan hari ini</h2><span class="aside" id="today-total"></span></div><div id="today"></div></section>';
@@ -56,6 +56,15 @@ var HomeView = {
     bindTxRows(re);
   }
 };
+
+// Pintu masuk fitur tambahan (Kantong Mini, Brangkas). Kosong kalau keduanya mati (bawaan), tampilan Catat tidak berubah.
+function tambahanHtml() {
+  var f = S.boot && S.boot.fitur, on = (Fitur.TAMBAHAN || []).filter(function (x) { return C.fiturAktif(f || null, x.id); });
+  if (!on.length) return '';
+  return '<section class="section"><div style="display:grid;grid-template-columns:repeat(' + on.length + ',1fr);gap:10px">' + on.map(function (x) {
+    return '<a class="btn ghost" style="margin:0" href="' + esc(x.path.replace(/^kantong\//, '')) + '">' + esc(x.nama) + '</a>';
+  }).join('') + '</div></section>';
+}
 
 // ---------- daftar halaman Kantong (shared/shell.js) ----------
 daftarHalaman('kantong', [['home', 'Catat', HomeView], ['ringkasan', 'Ringkasan', RingkasanView], ['riwayat', 'Riwayat', RiwayatView]]);

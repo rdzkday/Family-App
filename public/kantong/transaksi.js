@@ -458,7 +458,8 @@ function txForm(root, init, opts) {
 
 function openTxSheet(t) {
   if (!t) return;
-  var editable = canWrite(t.buku) && !t._pending && t.sumber !== 'auto';
+  var fiturLain = C.SUMBER_FITUR && C.SUMBER_FITUR[t.sumber];   // dicatat Kantong Mini / Brangkas: ubah lewat fiturnya
+  var editable = canWrite(t.buku) && !t._pending && t.sumber !== 'auto' && !fiturLain;
   openSheet(editable ? 'Ubah transaksi' : 'Detail transaksi', function (sh) {
     if (editable) { txForm(sh.el, t, { onDone: function () { sh.close(); } }); return; }
     var k = kategoriOf(t.kategori), b = bukuById(t.buku);
@@ -468,7 +469,7 @@ function openTxSheet(t) {
     else rows.push(['Kategori', k ? k.nama : '-'], ['Kantong', kantongLabel(t.kantong)]);
     rows.push(['Keterangan', t.keterangan || '-'], ['Dicatat oleh', userName(t.oleh)]);
     if (t.sumber === 'import') rows.push(['Catatan', 'Data lama, tanggal perkiraan']);
-    sh.el.innerHTML = (t._pending ? '' : '<div class="readonly-note">' + ICON.lock + '<span>' + (t.sumber === 'auto' ? 'Dibuat otomatis saat reimburse ditandai terbayar. Batalkan lewat transaksi reimburse aslinya.' : 'Hanya bisa dilihat. Transaksi ini ada di buku ' + esc(b ? b.nama : '') + '.') + '</span></div>') +
+    sh.el.innerHTML = (t._pending ? '' : '<div class="readonly-note">' + ICON.lock + '<span>' + (fiturLain ? 'Dicatat oleh ' + esc(fiturLain) + '. Ubah atau hapus lewat ' + esc(fiturLain) + '.' : t.sumber === 'auto' ? 'Dibuat otomatis saat reimburse ditandai terbayar. Batalkan lewat transaksi reimburse aslinya.' : 'Hanya bisa dilihat. Transaksi ini ada di buku ' + esc(b ? b.nama : '') + '.') + '</span></div>') +
       '<div class="list">' + rows.map(function (r) {
         return '<div class="wallet"><div class="main"><div class="t2">' + esc(r[0]) + '</div><div class="t1">' + esc(r[1]) + '</div></div></div>';
       }).join('') + '</div>';

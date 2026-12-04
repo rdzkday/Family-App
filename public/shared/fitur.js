@@ -19,6 +19,11 @@
     { id: 'komitmen', nama: 'Komitmen', label: 'Komitmen', path: 'komitmen/', warna: '--br-komit', bg: '--br-komit-bg', ket: 'Kesepakatan berdua' },
     { id: 'mood', nama: 'Daily Mood', label: 'Mood', path: 'daily-mood/', warna: '--br-catat', bg: '--br-catat-bg', ket: 'Jurnal mood + Couple Journaling' }
   ];
+  // Fitur tambahan di dalam fitur induk: tidak masuk menu bawah, bawaan MATI (harus dinyalakan admin).
+  var TAMBAHAN = [
+    { id: 'kantong_mini', nama: 'Kantong Mini', induk: 'kantong', bawaan: false, path: 'kantong/mini/', ket: 'Dana patungan / trip / acara (bagian Kantong)' },
+    { id: 'brangkas', nama: 'Brangkas', induk: 'kantong', bawaan: false, path: 'kantong/brangkas/', ket: 'Investasi & total aset (bagian Kantong)' }
+  ];
 
   function root() { return window.KANTONG_ROOT != null ? window.KANTONG_ROOT : ''; }
   function setelan() {
@@ -51,5 +56,10 @@
     return false;
   }
 
-  window.Fitur = { DAFTAR: DAFTAR, IKON: IKON, aktif: aktif, info: info, url: url, daftar: daftar, navHtml: navHtml, ikonHtml: ikonHtml, jaga: jaga };
+  // fitur tambahan: aktif hanya kalau dinyalakan (true) dan induknya aktif
+  function tambahanAktif(id) {
+    var s = setelan(), f = TAMBAHAN.filter(function (x) { return x.id === id; })[0];
+    return !!f && !!s && s[id] === true && aktif(f.induk);
+  }
+  window.Fitur = { TAMBAHAN: TAMBAHAN, tambahanAktif: tambahanAktif, DAFTAR: DAFTAR, IKON: IKON, aktif: aktif, info: info, url: url, daftar: daftar, navHtml: navHtml, ikonHtml: ikonHtml, jaga: jaga };
 })();

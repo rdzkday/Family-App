@@ -120,7 +120,7 @@ function monthData(b) { return S.months[b || S.bulan]; }
 function ensureMonth(b) { if (!monthData(b)) sync([b]); return monthData(b); }
 function skeleton(n) { var s = ''; for (var i = 0; i < (n || 4); i++) s += '<div class="skeleton"></div>'; return s; }
 
-function kantongLabel(id) { var k = C.byId(db().Kantong)[id]; return k ? k.nama : id; }
+function kantongLabel(id) { var k = C.byId(db().Kantong)[id]; return k ? k.nama : C.isVirtual && C.isVirtual(id) ? (String(id).indexOf(C.VK_KM) === 0 ? 'Kantong Mini' : 'Brangkas') : id; }
 function kategoriOf(id) { return C.byId(db().Kategori)[id]; }
 // pengeluaran dihitung kecuali reimburse yang sudah terbayar
 function isCounted(t) { return t.tipe === 'Pengeluaran' && !(C.bool(t.reimburse) && t.terbayar); }
