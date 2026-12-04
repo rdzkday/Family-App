@@ -447,7 +447,8 @@ textarea.input { resize: vertical; min-height: 96px; line-height: 1.5; font-fami
 /* mode lihat (sebelum ubah) */
 .nv-todo { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 2px -10px; }
 .nv-todo .todo-chk { margin-top: -6px; }
-.nv-judul { margin: 0; flex: 1; min-width: 0; font-size: 19px; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; }
+.nv-todo .nv-judul { flex: 1; }
+.nv-judul { margin: 0; min-width: 0; font-size: 19px; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; }
 .nv-todo.done .nv-judul { color: var(--text-2); text-decoration: line-through; text-decoration-thickness: 1.5px; }
 .nv-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; font-weight: 700; color: var(--text-2); margin: 4px 0 14px; }
 .nv-lbl { font-size: 12px; font-weight: 800; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; margin: 4px 0 6px; }
@@ -467,3 +468,16 @@ textarea.input { resize: vertical; min-height: 96px; line-height: 1.5; font-fami
 .nv-add-in::placeholder { color: var(--text-3); }
 .nv-add .nv-add-in:focus, .nv-add .nv-add-in:focus-visible { outline: none; box-shadow: none; border: 0; }   /* fokus ditandai garis bawah .nv-add */
 .nv-add:focus-within { border-bottom: 1px solid var(--accent); }
+
+/* catatan mode lihat: layar penuh (tombol Ubah menempel di bawah) */
+.sheet.sheet-full { top: 0; max-height: none; max-width: 720px; border-radius: 0; padding-top: calc(var(--safe-t) + 8px);
+  display: flex; flex-direction: column; }
+.sheet.sheet-full .grab { display: none; }
+.sheet.sheet-full .sheet-h { margin-bottom: 12px; }
+.sheet.sheet-full .sheet-b { flex: 1; display: flex; flex-direction: column; }
+.sheet.sheet-full .nv { font-size: 16px; }
+.sheet.sheet-full .nv-foot { margin-top: auto; position: sticky; bottom: calc(-1 * (var(--safe-b) + 20px)); padding: 4px 0 calc(var(--safe-b) + 20px);
+  margin-bottom: calc(-1 * (var(--safe-b) + 20px)); background: inherit; }
+.sheet.sheet-full { --nv-bg: var(--bg); }
+body.br-page .sheet.sheet-full { --nv-bg: var(--br-surface); border-top: 0; }
+.sheet.sheet-full .nv-foot { background: var(--nv-bg); box-shadow: 0 -14px 14px -4px var(--nv-bg); }

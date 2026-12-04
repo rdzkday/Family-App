@@ -295,7 +295,11 @@ function openTodoSheet(t, init) {
     return editable ? 'Ubah ' + NAMA : 'Detail ' + NAMA;
   }
   openSheet(judulSheetDari(), function (sh) {
-    function setJudulSheet() { var h = sh.el.parentNode.querySelector('.sheet-h h3'); if (h) h.textContent = judulSheetDari(); }
+    function setJudulSheet() {
+      var h = sh.el.parentNode.querySelector('.sheet-h h3'); if (h) h.textContent = judulSheetDari();
+      // catatan dalam mode lihat tampil layar penuh; form ubah tetap sheet biasa
+      sh.el.parentNode.classList.toggle('sheet-full', f.tipe === 'catatan' && !!f.lihat);
+    }
     // ---------- mode lihat: baca dulu, centang item checklist langsung, tombol Ubah untuk masuk form ----------
     var lihatSig = '', pantau = null, tarik = null;
     function hentikanPantau() { clearInterval(pantau); clearInterval(tarik); pantau = tarik = null; }
@@ -315,7 +319,7 @@ function openTodoSheet(t, init) {
         '<div class="nv-meta">' + meta + '</div>' +
         (teks.trim() ? (catatan ? '' : '<div class="nv-lbl">Deskripsi</div>') + clLihatHtml(teks, { bisa: editable, judulPertama: catatan && !judulCt, lewatiPertama: !!judulCt }) : '') +
         (editable && h.total ? '<div class="nv-add"><span class="cl-box" aria-hidden="true"></span><input id="nv-add-in" class="nv-add-in" type="text" maxlength="200" placeholder="Tambah item checklist…" autocomplete="off" enterkeyhint="done" aria-label="Tambah item checklist"></div>' : '') +
-        (editable ? '<button type="button" class="btn" id="nv-ubah">Ubah ' + NAMA + '</button>' : '');
+        (editable ? '<div class="nv-foot"><button type="button" class="btn" id="nv-ubah">Ubah ' + NAMA + '</button></div>' : '');
       $$('[data-nvi]', sh.el).forEach(function (b) { b.addEventListener('click', function () {
         if (clToggleItem(t, +b.getAttribute('data-nvi'))) drawLihat();
       }); });
@@ -356,6 +360,7 @@ function openTodoSheet(t, init) {
       return 'Masuk ke Google Calendar "Rumah Kita" sebagai ' + spec.judul + ' · ' + kapan + '.';
     }
     function draw() {
+      setJudulSheet();
       if (f.lihat) return drawLihat();
       var dis = editable ? '' : ' disabled';
       var pil = TODO_DURASI_PILIHAN.slice();
