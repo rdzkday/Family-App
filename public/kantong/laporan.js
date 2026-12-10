@@ -65,6 +65,7 @@ var RingkasanView = {
     if (s.transferMasuk) extra.push(['Transfer masuk (tidak dihitung)', '+' + fmt(s.transferMasuk)]);
     if (s.transferKeluar) extra.push(['Transfer keluar (tidak dihitung)', '−' + fmt(s.transferKeluar)]);
     if (s.danaKeluar) extra.push(['Dana ke dompet pribadi (masuk kategori)', '−' + fmt(s.danaKeluar)]);
+    if (s.danaKembali) extra.push(['Sisa dana dikembalikan (mengurangi kategori)', '+' + fmt(s.danaKembali)]);
     if (s.reimburseMenunggu) extra.push(['Menunggu reimburse (sudah dihitung)', fmt(s.reimburseMenunggu)]);
     if (s.reimburse) extra.push(['Sudah terbayar (tidak dihitung)', fmt(s.reimburse)]);
     box.innerHTML = readonlyNote() + '<div id="rk-tal"></div>' +
@@ -119,7 +120,7 @@ var CatDetail = {
     var d = db();
     // induk: ikut transaksi semua sub-nya
     var kmapD = C.byId(d.Kategori);
-    var semua = m.transaksi.filter(function (t) { return (t.kategori === id || C.indukDari(kmapD, t.kategori) === id) && (S.bukuView === 'all' || t.buku === S.bukuView); });
+    var semua = m.transaksi.filter(function (t) { return (t.kategori === id || C.indukDari(kmapD, t.kategori) === id) && C.txInBuku(d, t, S.bukuView); });   // termasuk pengembalian sisa dana (transfer ke buku ini)
     var dihitung = function (t) { return t.tipe === 'Pengeluaran' ? isCounted(t) : t.tipe === 'Pemasukan'; };
     // filter per dompet: hanya dompet yang punya transaksi di kategori ini bulan ini
     var perDompet = {}, urutDompet = [];

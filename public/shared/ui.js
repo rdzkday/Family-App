@@ -156,7 +156,8 @@ function txRow(t, ctxBuku, lewat) {
   var title = t.keterangan || (t.tipe === 'Transfer' ? 'Transfer' : (k ? k.nama : 'Transaksi'));
   var meta = [];
   if (t.tipe === 'Transfer') {
-    if (k) meta.push(esc('Dana ' + k.nama));   // transfer dompet bersama -> pribadi berkategori
+    // transfer berkategori: dana (bersama -> pribadi) atau pengembalian sisa dana (pribadi -> bersama)
+    if (k) { var bt = bukuById(t.buku); meta.push(esc((bt && bt.tipe === 'Pribadi' ? 'Kembali dana ' : 'Dana ') + k.nama)); }
     meta.push(esc(kantongLabel(t.kantong) + ' ke ' + kantongLabel(t.kantong_tujuan)));
   }
   else {

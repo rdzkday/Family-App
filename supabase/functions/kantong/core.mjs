@@ -193,6 +193,8 @@ var KantongCore = (function () {
   //    (Pengeluaran buku Bersama, bayar pakai kantong pribadi penerima = "pakai").
   //  - Per (buku bersama, buku pribadi, kategori induk) yang dihitung = max(total dana, total pakai), jadi tidak dobel.
   //    Pakai melebihi dana = kekurangan yang perlu ditransfer lagi dari dompet bersama.
+  //  - Sisa dana bisa dikembalikan: transfer kantong pribadi -> dompet bersama dengan kategori yang sama ("kembali").
+  //    Dana bersih = dana - kembali. Pengurangan pengeluaran masuk ke bulan pengembalian (bisa minus di bulan itu).
   // Kategori sub ikut induknya. Talangan yang sudah dilunasi lewat transfer biasa (terbayar) bukan "pakai".
   function danaInfo(db, t, maps) {
     if (t.dihapus) return null;
@@ -202,8 +204,9 @@ var KantongCore = (function () {
     var ks = kan[t.kantong], kb = ks ? bmap[ks.buku] : null;
     if (t.tipe === 'Transfer') {
       var kt = kan[t.kantong_tujuan], tb = kt ? bmap[kt.buku] : null;
-      if (!kb || !tb || kb.tipe !== 'Bersama' || tb.tipe !== 'Pribadi') return null;
-      return { jenis: 'dana', bersama: kb.id, pribadi: tb.id, kategori: indukDari(kat, t.kategori) };
+      if (kb && tb && kb.tipe === 'Bersama' && tb.tipe === 'Pribadi') return { jenis: 'dana', bersama: kb.id, pribadi: tb.id, kategori: indukDari(kat, t.kategori) };
+      if (kb && tb && kb.tipe === 'Pribadi' && tb.tipe === 'Bersama') return { jenis: 'kembali', bersama: tb.id, pribadi: kb.id, kategori: indukDari(kat, t.kategori) };
+      return null;
     }
     if (t.tipe === 'Pengeluaran') {
       var bb = bmap[t.buku];
@@ -215,7 +218,7 @@ var KantongCore = (function () {
   function danaMaps(db) { return { kantong: byId(db.Kantong), buku: byId(db.Buku), kategori: byId(db.Kategori) }; }
   function danaKunci(di) { return di.bersama + '|' + di.pribadi + '|' + di.kategori; }
 
-  // { kunci: { bersama, pemilik, kategori, masuk, pakai } } hanya untuk kunci yang pernah menerima dana.
+  // { kunci: { bersama, pemilik, kategori, masuk, kembali, pakai } } hanya untuk kunci yang pernah menerima dana.
   // sebelum (opsional, 'YYYY-MM-DD') = hanya transaksi bertanggal sebelum itu (saldo awal bulan).
   function computeDana(db, sebelum) {
     var maps = danaMaps(db), semua = {}, ada = {};
@@ -223,15 +226,15 @@ var KantongCore = (function () {
       var di = danaInfo(db, t, maps);
       if (!di) return;
       var key = danaKunci(di);
-      if (di.jenis === 'dana') ada[key] = 1;
+      if (di.jenis !== 'pakai') ada[key] = 1;
       if (sebelum && !(String(t.tanggal) < sebelum)) return;
-      var r = semua[key] || (semua[key] = { bersama: di.bersama, pemilik: di.pribadi, kategori: di.kategori, masuk: 0, pakai: 0 });
-      if (di.jenis === 'dana') r.masuk += num(t.nominal); else r.pakai += num(t.nominal);
+      var r = semua[key] || (semua[key] = { bersama: di.bersama, pemilik: di.pribadi, kategori: di.kategori, masuk: 0, kembali: 0, pakai: 0 });
+      r[di.jenis === 'dana' ? 'masuk' : di.jenis] += num(t.nominal);
     });
     var out = {};
     Object.keys(ada).forEach(function (key) {
       var p = key.split('|');
-      out[key] = semua[key] || { bersama: p[0], pemilik: p[1], kategori: p[2], masuk: 0, pakai: 0 };
+      out[key] = semua[key] || { bersama: p[0], pemilik: p[1], kategori: p[2], masuk: 0, kembali: 0, pakai: 0 };
     });
     return out;
   }
@@ -239,7 +242,8 @@ var KantongCore = (function () {
     var m = computeDana(db);
     return Object.keys(m).map(function (key) {
       var r = m[key];
-      return { bersama: r.bersama, pemilik: r.pemilik, kategori: r.kategori, masuk: r.masuk, pakai: r.pakai, sisa: r.masuk - r.pakai };
+      return { bersama: r.bersama, pemilik: r.pemilik, kategori: r.kategori, masuk: r.masuk, kembali: r.kembali, pakai: r.pakai,
+        sisa: r.masuk - r.kembali - r.pakai };
     });
   }
 
@@ -255,7 +259,7 @@ var KantongCore = (function () {
     var inSet = function (b) { return bukuSel === 'all' || b === bukuSel; };
     var kmap = byId(db.Kategori), maps = danaMaps(db);
     var s = { pemasukan: 0, pengeluaran: 0, reimburse: 0, reimburseMenunggu: 0, transferMasuk: 0, transferKeluar: 0,
-      setoran: 0, setoranMasuk: 0, danaKeluar: 0, budgetTotal: 0, perKategori: [], perMasuk: [] };
+      setoran: 0, setoranMasuk: 0, danaKeluar: 0, danaKembali: 0, budgetTotal: 0, perKategori: [], perMasuk: [] };
     var spend = {}, inc = {}, rinci = {}, dana = {};
     monthTx.forEach(function (t) {
       if (t.dihapus) return;
@@ -264,8 +268,9 @@ var KantongCore = (function () {
       if (di && inSet(di.bersama)) {
         // dana & pakai dihitung belakangan per kunci (max dana/pakai) supaya tidak dobel
         var key = danaKunci(di);
-        var g = dana[key] || (dana[key] = { ki: di.kategori, d: 0, p: 0, rd: {}, rp: {} });
+        var g = dana[key] || (dana[key] = { ki: di.kategori, d: 0, k: 0, p: 0, rd: {}, rp: {} });
         if (di.jenis === 'dana') { g.d += n; g.rd[t.kategori] = (g.rd[t.kategori] || 0) + n; if (!inSet(di.pribadi)) s.danaKeluar += n; }
+        else if (di.jenis === 'kembali') { g.k += n; if (!inSet(di.pribadi)) s.danaKembali += n; }
         else { g.p += n; g.rp[t.kategori] = (g.rp[t.kategori] || 0) + n; }
         return;
       }
@@ -287,20 +292,21 @@ var KantongCore = (function () {
         // Transfer internal (pindah antar kantong, setoran pribadi -> dompet bersama, penggantian talangan)
         // BUKAN pengeluaran/pemasukan dan tidak memakai budget. Yang dihitung pengeluaran = belanja nyata.
         // src && dst berarti kedua sisi ada di tampilan ini (mis. buku 'all' atau pindah dalam buku): tidak dicatat.
-        var topup = arahTransfer(db, t) === 'topup';
+        var topup = arahTransfer(db, t) === 'topup' && !di;   // pengembalian dana bukan setoran
         if (src && !dst) { s.transferKeluar += n; if (topup) s.setoran += n; }
         if (dst && !src) { s.transferMasuk += n; if (topup) s.setoranMasuk += n; }
       }
     });
     Object.keys(dana).forEach(function (key) {
       var g = dana[key], a = (danaAwal && danaAwal[key]) || { masuk: 0, pakai: 0 };
-      var m0 = num(a.masuk), p0 = num(a.pakai);
-      var c = Math.max(m0 + g.d, p0 + g.p) - Math.max(m0, p0);
-      if (!(c > 0)) return;
+      var m0 = num(a.masuk) - num(a.kembali), p0 = num(a.pakai);
+      // c < 0 = sisa dana dikembalikan: pengeluaran kategori bulan ini berkurang (bisa minus)
+      var c = Math.max(m0 + g.d - g.k, p0 + g.p) - Math.max(m0, p0);
+      if (!c) return;
       s.pengeluaran += c; spend[g.ki] = (spend[g.ki] || 0) + c;
       var r = rinci[g.ki] = rinci[g.ki] || {};
       var src = g.p >= g.d ? g.rp : g.rd, tot = g.p >= g.d ? g.p : g.d;
-      if (tot === c) Object.keys(src).forEach(function (sid) { r[sid] = (r[sid] || 0) + src[sid]; });
+      if (tot === c && !g.k) Object.keys(src).forEach(function (sid) { r[sid] = (r[sid] || 0) + src[sid]; });
       else r[g.ki] = (r[g.ki] || 0) + c;
     });
     var bud = {};
@@ -551,13 +557,15 @@ var KantongCore = (function () {
       t.buku = src.buku; t.reimburse = false; t.terbayar = ''; t.tx_balik = '';
       // kategori hanya untuk dana Bersama -> Pribadi (lihat danaInfo); transfer lain tanpa kategori
       var bmapT = byId(db.Buku), bs = bmapT[src.buku], bt = bmapT[dst.buku];
-      if (t.kategori && bs && bt && bs.tipe === 'Bersama' && bt.tipe === 'Pribadi') {
+      var kembali = bs && bt && bs.tipe === 'Pribadi' && bt.tipe === 'Bersama';   // pengembalian sisa dana
+      if (t.kategori && bs && bt && (kembali || (bs.tipe === 'Bersama' && bt.tipe === 'Pribadi'))) {
+        var bb = kembali ? bt : bs;
         var kd = kat[t.kategori];
         if (!kd || isSistem(kd)) throw err('Kategori tidak ditemukan');
         if (kd.tipe !== 'Pengeluaran') throw err('Kategori dana harus kategori pengeluaran');
         if (!bool(kd.hitung)) throw err('Kategori "' + kd.nama + '" tidak dihitung, tidak bisa dipakai untuk dana');
         if (!bool(kd.aktif) && !keep('kategori')) throw err('Kategori "' + kd.nama + '" nonaktif');
-        if (scopeOf(kd).indexOf(src.buku) < 0 && !keep('kategori')) throw err('Kategori "' + kd.nama + '" tidak tersedia di buku ' + bs.nama);
+        if (scopeOf(kd).indexOf(bb.id) < 0 && !keep('kategori')) throw err('Kategori "' + kd.nama + '" tidak tersedia di buku ' + bb.nama);
       } else t.kategori = '';
     } else {
       t.kantong_tujuan = '';
@@ -2120,6 +2128,17 @@ var KantongCore = (function () {
         if (ex && !canWrite(db, user, ex.buku)) throw err('Kamu hanya bisa melihat transaksi ini');
         if (ex && ex.sumber === 'auto') throw err('Catatan otomatis. Ubah lewat transaksi reimburse aslinya.');
         var t = cleanTx(payload, db, user, ex);
+        // pengembalian sisa dana tidak boleh melebihi sisa dana kategori itu (dihitung tanpa transaksi ini sendiri)
+        var diK = danaInfo(db, t, danaMaps(db));
+        if (diK && diK.jenis === 'kembali') {
+          var dbTanpa = {}; Object.keys(db).forEach(function (kk) { dbTanpa[kk] = db[kk]; });
+          dbTanpa.Transaksi = db.Transaksi.filter(function (x) { return x.id !== t.id; });
+          var posK = computeDana(dbTanpa)[danaKunci(diK)];
+          var sisaK = posK ? posK.masuk - posK.kembali - posK.pakai : 0;
+          var namaK = (byId(db.Kategori)[diK.kategori] || {}).nama || 'kategori ini';
+          if (sisaK <= 0) throw err('Tidak ada sisa dana ' + namaK + ' yang bisa dikembalikan');
+          if (t.nominal > sisaK) throw err('Sisa dana ' + namaK + ' tinggal Rp' + String(sisaK).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '. Nominal pengembalian maksimal segitu.');
+        }
         // jika transaksi reimburse yang sudah terbayar diubah, catatan pemasukan otomatisnya ikut
         var linked = ex && ex.tx_balik ? byId(db.Transaksi)[ex.tx_balik] : null;
         if (linked && !linked.dihapus) {

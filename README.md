@@ -35,6 +35,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 - Belanjanya dicatat di buku Rumah Tangga, bayar pakai kantong pribadi penerima. Di Catat muncul pintasan **Pakai dana Rumah Tangga** (kategori + sisa) yang mengisi buku & kategori otomatis.
 - **Tidak dobel**: per kategori yang dihitung = dana dikirim atau belanja dari dana, mana yang lebih besar. Sisa dana terbawa ke bulan berikutnya tanpa dihitung ulang.
 - **Belanja lebih besar dari dana** → kelebihannya jadi **kekurangan** yang perlu ditransfer lagi dari dompet RT. Kartu **Dana Rumah Tangga di …** (Catat & Ringkasan) menampilkan per kategori: dikirim, terpakai, sisa/kurang + tombol **Transfer** (nominal & kategori terisi).
+- **Kembalikan sisa dana**: baris kategori yang masih bersisa punya tombol **Kembalikan** (untuk pemilik kantong penerima). Atau lewat form Transfer kantong pribadi → dompet RT, pilih **Kembalikan sisa dana**. Nominal maksimal = sisa (dicek di server). Dana bersih = dikirim − dikembalikan; pengeluaran RT kategori itu **berkurang di bulan pengembalian** (bisa minus di bulan itu, bulan lalu tidak berubah). Pengembalian bukan setoran & bukan pemasukan RT.
 - Belanja di kategori yang punya dana tidak masuk daftar talangan/utang biasa (dilacak per kategori di kartu dana). Kategori tanpa dana tetap jadi talangan seperti dulu.
 - Server: `core.js` 1.15.0 (`danaInfo`, `computeDana`, `danaList`; `bootstrap.dana`, `month.dana_awal`). **Tanpa migrasi** (kolom `kategori` transaksi sudah ada). Perlu deploy Edge Function `kantong`. Cache SW `kantong-v38-dana-kategori`.
 
@@ -222,7 +223,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 ## Update & tes
 
 ```bash
-node kantong/tools/test_core.js        # 485 cek logika bersama
+node kantong/tools/test_core.js        # 512 cek logika bersama
 node kantong/tools/test_siklus.js      # 79 cek Siklus: perkiraan + aturan privasi
 node kantong/tools/test_cj.js          # 74 cek Couple Journaling: periode, kesimpulan, privasi, persetujuan
 node kantong/tools/test_supabase.js    # 28 tes Edge Function (DB & Google tiruan, isolasi rumah tangga)

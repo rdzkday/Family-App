@@ -47,6 +47,7 @@ var HomeView = {
       .map(function (x) { return txRow(x, null); }).join('') + '</div>' : '<div class="list">' + emptyIl('kosong-transaksi', 'Hari ini masih bersih. Catat jajan pertamamu di atas.', { size: 'sm' }) + '</div>';
     bindTxRows(todayEl);
     renderTalangan($('#home-utang', el), null);
+    var entry = $('#entry', el); if (entry && entry._refreshDana) entry._refreshDana();
     var waits = [];
     Object.keys(S.months).forEach(function (b) { (S.months[b].transaksi || []).forEach(function (x) { if (reimStatus(x) === 'wait' && canWrite(x.buku)) waits.push(x); }); });
     waits.sort(function (a, b) { return String(a.tanggal).localeCompare(String(b.tanggal)); });
