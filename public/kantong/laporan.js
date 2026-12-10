@@ -57,13 +57,14 @@ var RingkasanView = {
     var box = $('#rk', el); if (!box) return this.render(el);
     var m = ensureMonth(S.bulan);
     if (!m) { box.innerHTML = skeleton(5); return; }
-    var d = db(), s = C.summarize(d, m.transaksi, m.budget, S.bukuView);
+    var d = db(), s = C.summarize(d, m.transaksi, m.budget, S.bukuView, m.dana_awal);
     var used = s.budgetTotal ? Math.min(1, s.pengeluaran / s.budgetTotal) : 0;
     // transfer internal (termasuk setoran ke dompet bersama) tidak masuk pengeluaran, grafik, maupun budget
     var donutItems = s.perKategori, donutTotal = s.pengeluaran, donutLabel = 'Pengeluaran';
     var extra = [];
     if (s.transferMasuk) extra.push(['Transfer masuk (tidak dihitung)', '+' + fmt(s.transferMasuk)]);
     if (s.transferKeluar) extra.push(['Transfer keluar (tidak dihitung)', '−' + fmt(s.transferKeluar)]);
+    if (s.danaKeluar) extra.push(['Dana ke dompet pribadi (masuk kategori)', '−' + fmt(s.danaKeluar)]);
     if (s.reimburseMenunggu) extra.push(['Menunggu reimburse (sudah dihitung)', fmt(s.reimburseMenunggu)]);
     if (s.reimburse) extra.push(['Sudah terbayar (tidak dihitung)', fmt(s.reimburse)]);
     box.innerHTML = readonlyNote() + '<div id="rk-tal"></div>' +
@@ -131,6 +132,17 @@ var CatDetail = {
     var list = fk ? semua.filter(function (t) { return t.kantong === fk; }) : semua;
     var total = list.filter(dihitung).reduce(function (s, t) { return s + t.nominal; }, 0);
     var totalSemua = semua.filter(dihitung).reduce(function (s, t) { return s + t.nominal; }, 0);
+    // ada dana berkategori (transfer dompet bersama -> pribadi): total ikut Ringkasan (max dana/belanja, tanpa dobel)
+    var adaDana = semua.some(function (t) { return t.tipe === 'Transfer'; });
+    if (adaDana && k.tipe === 'Pengeluaran') {
+      var sm = C.summarize(d, m.transaksi, m.budget, S.bukuView, m.dana_awal), tSum = 0;
+      sm.perKategori.forEach(function (x) {
+        if (x.id === id) tSum = x.total;
+        else (x.sub || []).forEach(function (y) { if (y.id === id && x.id !== id) tSum = y.total; });
+      });
+      totalSemua = tSum;
+      if (!fk) total = tSum;
+    }
     var bud = 0;
     // budget berlaku per kategori, bukan per dompet: meter hanya tampil tanpa filter
     if (!fk) Object.keys(m.budget || {}).forEach(function (b) { if (S.bukuView === 'all' || b === S.bukuView) bud += (m.budget[b].items || {})[id] || 0; });
@@ -144,7 +156,8 @@ var CatDetail = {
       (bud ? '<div class="meter' + (over ? ' over' : '') + '" style="--c:' + k.warna + '"><i style="width:' + (Math.min(1, total / bud) * 100).toFixed(1) + '%"></i></div>' +
         '<div class="budget-foot"><span>Budget ' + rp(bud) + '</span><span style="' + (over ? 'color:var(--over)' : '') + '">' + (over ? 'Lewat ' + rp(total - bud) : 'Sisa ' + rp(bud - total)) + '</span></div>' : '') +
       '<div class="budget-foot"><span>' + list.length + ' transaksi' + (fk ? ' di ' + esc(kantongLabel(fk)) : '') + '</span><span>' +
-        (fk && totalSemua ? Math.round(total / totalSemua * 100) + '% dari ' + rp(totalSemua) : '') + '</span></div></div>' + rincianSubHtml(id, list.filter(dihitung), total) + txGroups(list, S.bukuView);
+        (fk && totalSemua ? Math.round(total / totalSemua * 100) + '% dari ' + rp(totalSemua) : '') + '</span></div>' +
+      (adaDana ? '<p class="hint" style="margin:10px 0 0">Ada dana yang dikirim ke dompet pribadi. Yang dihitung: dana dikirim atau belanja dari dana, mana yang lebih besar, jadi tidak dobel.</p>' : '') + '</div>' + rincianSubHtml(id, list.filter(dihitung), total) + txGroups(list, S.bukuView);
     $$('[data-fk]', box).forEach(function (b) {
       b.addEventListener('click', function () { S.sub.kantong = b.getAttribute('data-fk'); CatDetail.render(el); });
     });

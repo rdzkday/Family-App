@@ -155,7 +155,10 @@ function txRow(t, ctxBuku, lewat) {
   }
   var title = t.keterangan || (t.tipe === 'Transfer' ? 'Transfer' : (k ? k.nama : 'Transaksi'));
   var meta = [];
-  if (t.tipe === 'Transfer') meta.push(esc(kantongLabel(t.kantong) + ' ke ' + kantongLabel(t.kantong_tujuan)));
+  if (t.tipe === 'Transfer') {
+    if (k) meta.push(esc('Dana ' + k.nama));   // transfer dompet bersama -> pribadi berkategori
+    meta.push(esc(kantongLabel(t.kantong) + ' ke ' + kantongLabel(t.kantong_tujuan)));
+  }
   else {
     if (t.keterangan && k) meta.push(esc(k.nama));
     meta.push(esc(kantongLabel(t.kantong)));

@@ -32,7 +32,7 @@ var HomeView = {
     var mine = C.writableBuku(d, user);
     budgetEl.innerHTML = '<div class="hero"><div class="section-h" style="margin:0 0 14px"><h2>Jatah ' + BULAN[new Date().getMonth()] + ' tinggal segini</h2></div>' +
       mine.map(function (b, i) {
-        var s = C.summarize(d, m.transaksi, m.budget, b.id);
+        var s = C.summarize(d, m.transaksi, m.budget, b.id, m.dana_awal);
         var used = s.budgetTotal ? Math.min(1, s.pengeluaran / s.budgetTotal) : 0;
         return '<div style="' + (i ? 'margin-top:16px' : '') + '"><div class="budget-head"><span class="muted" style="display:flex;align-items:center;gap:8px"><span class="dot" style="width:8px;height:8px;border-radius:50%;background:' + bukuColor(b.id) + '"></span>' + (b.tipe === 'Bersama' ? esc(b.nama) : 'Pribadi') + '</span>' +
           '<span class="big num' + (s.sisaBudget < 0 ? ' over' : '') + '" style="font-size:18px">' + (s.budgetTotal ? rp(s.sisaBudget) : '<span class="faint" style="font-size:13px;font-weight:500">Budget belum diatur</span>') + '</span></div>' +

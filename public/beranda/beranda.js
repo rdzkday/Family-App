@@ -94,7 +94,7 @@ var BerandaView = {
     var user = me(), rt = bukuRT(), m = ensureMonth(thisMonth());
     var head = '<div class="br-card-h"><h2 id="br-kantong-h">' + Fitur.ikonHtml('kantong') + 'Kantong</h2><a class="br-lnk" href="' + Fitur.url('kantong') + '">Buka</a></div>';
     if (!m) { box.innerHTML = head + '<div class="br-skel-line"></div><div class="br-skel-line"></div>'; return; }
-    var d = db(), s = rt ? C.summarize(d, m.transaksi, m.budget, rt.id) : null;
+    var d = db(), s = rt ? C.summarize(d, m.transaksi, m.budget, rt.id, m.dana_awal) : null;
     var used = s && s.budgetTotal ? s.pengeluaran / s.budgetTotal : 0;
     var pct = Math.round(used * 100);
     var rtHtml = rt ? '<div class="br-rt"><div class="br-lbl">Saldo dompet ' + esc(rt.nama) + '</div>' +

@@ -29,6 +29,15 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
+### Yang baru (v1.15.0 · 10 Des 2026) — transfer internal berkategori (dana Rumah Tangga)
+- **Transfer dompet Rumah Tangga → kantong pribadi (istri/suami) bisa diberi kategori** (opsional, kolom **Untuk kategori**). Transfer tanpa kategori tetap seperti dulu (penggantian talangan).
+- Transfer berkategori = **pengeluaran Rumah Tangga di kategori itu** (masuk Ringkasan & memakai budget). Di dompet penerima **bukan pemasukan**, tapi saldo untuk belanja kategori itu.
+- Belanjanya dicatat di buku Rumah Tangga, bayar pakai kantong pribadi penerima. Di Catat muncul pintasan **Pakai dana Rumah Tangga** (kategori + sisa) yang mengisi buku & kategori otomatis.
+- **Tidak dobel**: per kategori yang dihitung = dana dikirim atau belanja dari dana, mana yang lebih besar. Sisa dana terbawa ke bulan berikutnya tanpa dihitung ulang.
+- **Belanja lebih besar dari dana** → kelebihannya jadi **kekurangan** yang perlu ditransfer lagi dari dompet RT. Kartu **Dana Rumah Tangga di …** (Catat & Ringkasan) menampilkan per kategori: dikirim, terpakai, sisa/kurang + tombol **Transfer** (nominal & kategori terisi).
+- Belanja di kategori yang punya dana tidak masuk daftar talangan/utang biasa (dilacak per kategori di kartu dana). Kategori tanpa dana tetap jadi talangan seperti dulu.
+- Server: `core.js` 1.15.0 (`danaInfo`, `computeDana`, `danaList`; `bootstrap.dana`, `month.dana_awal`). **Tanpa migrasi** (kolom `kategori` transaksi sudah ada). Perlu deploy Edge Function `kantong`. Cache SW `kantong-v38-dana-kategori`.
+
 ### Yang baru (v1.14.0 · 4 Des 2026) — mode lihat, checklist, deskripsi to-do
 - **Catatan dibuka dalam mode lihat dulu, layar penuh** (judul tebal, isi rapi, tombol Ubah menempel di bawah). Tombol **Ubah catatan** → form; **Batal** kembali ke mode lihat.
 - **Checklist di catatan**: tombol **Checklist** di atas kolom tulis menjadikan baris item ☐. Enter di item = item baru; Enter di item kosong = keluar dari checklist. Ketik `[ ]`/`- [ ]`/`[x]` juga otomatis jadi ☐/☑.
@@ -213,7 +222,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 ## Update & tes
 
 ```bash
-node kantong/tools/test_core.js        # 435 cek logika bersama
+node kantong/tools/test_core.js        # 485 cek logika bersama
 node kantong/tools/test_siklus.js      # 79 cek Siklus: perkiraan + aturan privasi
 node kantong/tools/test_cj.js          # 74 cek Couple Journaling: periode, kesimpulan, privasi, persetujuan
 node kantong/tools/test_supabase.js    # 28 tes Edge Function (DB & Google tiruan, isolasi rumah tangga)

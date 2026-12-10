@@ -84,7 +84,7 @@ function utangAntara(store, bersama, pribadi) {
 }
 
 // ---------------------------------------------------------------- versi & salinan core
-eq('versi core naik ke 1.12.0', C.VERSION, '1.12.0');
+eq('versi core naik ke 1.15.0', C.VERSION, '1.15.0');
 (function () {
   // core.mjs (Edge Function Supabase) harus persis hasil build_core.js
   var fs = require('fs'), build = require(path.join(__dirname, 'build_core.js'));
@@ -1144,6 +1144,91 @@ function komCall(st, uid, action, payload) {
   h('u-riki', 'budget.save', { bulan: BL, buku: 'riki', items: (function () { var o = {}; o[X.id] = 70000; return o; })() });
   h('u-riki', 'kategori.delete', { id: X.id, sub_ke: Cc.id === X.id ? '' : '_baru', nama_baru: 'Jajan lagi' });
   ok('budget ikut kategori baru', C.effectiveBudget(dbOf(st), BL).riki.items[kat()[X1.id].induk] === 70000);
+})();
+
+// ---------------------------------------------------------------- dana Rumah Tangga berkategori (v1.15)
+(function () {
+  var BL2 = '2026-12';
+  function ringkasBulan(store, bukuSel, bulan) {
+    var db = dbOf(store);
+    var m = C.handle(store, usr(store, 'u-riki'), 'month', { bulan: bulan }, NOW);
+    return C.summarize(db, m.transaksi, m.budget, bukuSel, m.dana_awal);
+  }
+  function kat(s, id) { return s.perKategori.filter(function (k) { return k.id === id; })[0] || { total: 0, budget: 0 }; }
+  function dana(store) { return C.danaList(dbOf(store)).filter(function (d) { return d.bersama === 'rt' && d.pemilik === 'istri' && d.kategori === 'dapur'; })[0]; }
+  var store = setup([]);
+  var febie = usr(store, 'u-febie');
+  function simpan(o) { return C.handle(store, febie, 'tx.save', o, NOW).tx; }
+
+  // 1) transfer RT -> Febie dengan kategori tersimpan
+  var d1 = simpan({ id: 'd1', tanggal: BL + '-02', tipe: 'Transfer', nominal: 500000, kategori: 'dapur', kantong: 'kas-rt', kantong_tujuan: 'rek-febie', keterangan: 'Dana belanja' });
+  eq('kategori dana tersimpan', d1.kategori, 'dapur');
+  eq('dana: buku = buku bersama', d1.buku, 'rt');
+  var rt = ringkasBulan(store, 'rt', BL);
+  eq('dana dihitung pengeluaran RT', rt.pengeluaran, 500000);
+  eq('dana masuk kategori dapur', kat(rt, 'dapur').total, 500000);
+  eq('dana memakai budget dapur', kat(rt, 'dapur').sisa, 2500000);
+  eq('dana bukan transfer keluar RT', rt.transferKeluar, 0);
+  eq('dana keluar tercatat', rt.danaKeluar, 500000);
+  var fb = ringkasBulan(store, 'istri', BL);
+  eq('dana bukan pemasukan Febie', fb.pemasukan, 0);
+  eq('dana bukan pengeluaran Febie', fb.pengeluaran, 0);
+  eq('dana = transfer masuk Febie', fb.transferMasuk, 500000);
+  eq('saldo Febie naik', C.computeSaldo(dbOf(store)).saldo['rek-febie'], 3500000);
+  eq('dana: sisa 500rb', dana(store).sisa, 500000);
+  eq('dana tidak masuk utang biasa', utangAntara(store, 'rt', 'istri'), 0);
+
+  // 2) Febie belanja dapur pakai rekening sendiri (buku RT): tidak dobel, memakai dana
+  simpan({ id: 'b1', tanggal: BL + '-03', tipe: 'Pengeluaran', nominal: 300000, buku: 'rt', kategori: 'dapur', kantong: 'rek-febie', keterangan: 'Pasar' });
+  rt = ringkasBulan(store, 'rt', BL);
+  eq('belanja dari dana tidak dobel', rt.pengeluaran, 500000);
+  eq('dana: sisa 200rb', dana(store).sisa, 200000);
+  eq('ditutup dana = bukan talangan', C.computeTalangan(dbOf(store)).length, 0);
+  eq('semua buku: tetap 500rb', ringkasBulan(store, 'all', BL).pengeluaran, 500000);
+  eq('pribadi Febie tetap 0 pengeluaran', ringkasBulan(store, 'istri', BL).pengeluaran, 0);
+
+  // 3) belanja melebihi dana: kelebihan = kekurangan yang perlu ditransfer lagi
+  simpan({ id: 'b2', tanggal: BL + '-04', tipe: 'Pengeluaran', nominal: 350000, buku: 'rt', kategori: 'dapur', kantong: 'rek-febie', keterangan: 'Belanja bulanan' });
+  rt = ringkasBulan(store, 'rt', BL);
+  eq('lebih dari dana: dihitung belanja nyata', rt.pengeluaran, 650000);
+  eq('dana: kurang 150rb', dana(store).sisa, -150000);
+  eq('kekurangan tidak masuk daftar talangan', C.computeTalangan(dbOf(store)).length, 0);
+
+  // 4) RT transfer kekurangan dengan kategori yang sama: seimbang, pengeluaran tidak bertambah
+  simpan({ id: 'd2', tanggal: BL + '-05', tipe: 'Transfer', nominal: 150000, kategori: 'dapur', kantong: 'kas-rt', kantong_tujuan: 'rek-febie' });
+  rt = ringkasBulan(store, 'rt', BL);
+  eq('transfer kekurangan tidak menambah pengeluaran', rt.pengeluaran, 650000);
+  eq('dana seimbang', dana(store).sisa, 0);
+  eq('saldo Febie kembali utuh', C.computeSaldo(dbOf(store)).saldo['rek-febie'], 3000000);
+
+  // 5) sisa dana dibawa ke bulan berikutnya, tidak dihitung dua kali
+  simpan({ id: 'd3', tanggal: BL + '-20', tipe: 'Transfer', nominal: 400000, kategori: 'dapur', kantong: 'kas-rt', kantong_tujuan: 'rek-febie' });
+  simpan({ id: 'b3', tanggal: BL2 + '-02', tipe: 'Pengeluaran', nominal: 250000, buku: 'rt', kategori: 'dapur', kantong: 'rek-febie' });
+  eq('bulan dana dikirim: dihitung 1.05 jt', ringkasBulan(store, 'rt', BL).pengeluaran, 1050000);
+  eq('bulan berikutnya: belanja dari sisa tidak dihitung lagi', ringkasBulan(store, 'rt', BL2).pengeluaran, 0);
+  simpan({ id: 'b4', tanggal: BL2 + '-03', tipe: 'Pengeluaran', nominal: 200000, buku: 'rt', kategori: 'dapur', kantong: 'rek-febie' });
+  eq('bulan berikutnya: hanya kelebihan dari sisa', ringkasBulan(store, 'rt', BL2).pengeluaran, 50000);
+  eq('dana: kurang 50rb', dana(store).sisa, -50000);
+  eq('month: dana_awal hanya transaksi sebelum bulan', C.handle(store, febie, 'month', { bulan: BL2 }, NOW).dana_awal['rt|istri|dapur'].masuk, 1050000);
+  eq('bootstrap kirim dana', C.handle(store, febie, 'bootstrap', {}, NOW).dana.length, 1);
+
+  // 6) validasi & transfer lain tetap tanpa kategori
+  var t2 = simpan({ id: 'tp', tanggal: BL + '-06', tipe: 'Transfer', nominal: 100000, kategori: 'dapur', kantong: 'rek-febie', kantong_tujuan: 'kas-rt' });
+  eq('setoran pribadi -> RT: kategori dibuang', t2.kategori, '');
+  lempar('dana kategori pemasukan ditolak', function () { simpan({ id: 'x', tanggal: BL + '-06', tipe: 'Transfer', nominal: 1, kategori: 'gaji', kantong: 'kas-rt', kantong_tujuan: 'rek-febie' }); });
+  lempar('dana kategori tidak dihitung ditolak', function () { simpan({ id: 'x', tanggal: BL + '-06', tipe: 'Transfer', nominal: 1, kategori: 'titipan', kantong: 'kas-rt', kantong_tujuan: 'rek-febie' }); });
+  var t3 = simpan({ id: 'tn', tanggal: BL + '-06', tipe: 'Transfer', nominal: 100000, kantong: 'kas-rt', kantong_tujuan: 'rek-febie' });
+  eq('transfer RT -> pribadi tanpa kategori tetap boleh', t3.kategori, '');
+
+  // 7) kategori lain tanpa dana tetap jadi talangan biasa
+  var s2 = setup([
+    tx({ id: 'q1', tipe: 'Transfer', nominal: 500000, buku: 'rt', kategori: 'dapur', kantong: 'kas-rt', tujuan: 'rek-febie' }),
+    tx({ id: 'q2', tipe: 'Pengeluaran', nominal: 80000, buku: 'rt', kategori: 'makan', kantong: 'rek-febie', oleh: 'u-febie' })
+  ]);
+  var tl = C.computeTalangan(dbOf(s2));
+  eq('kategori tanpa dana tetap talangan', tl.length === 1 && tl[0].id, 'q2');
+  eq('utang biasa hanya dari talangan non-dana', utangAntara(s2, 'rt', 'istri'), 80000);
+  eq('summarize tanpa dana_awal tetap jalan', ringkas(s2, 'rt').pengeluaran, 580000);
 })();
 
 console.log('\n' + lulus + ' cek lulus, ' + gagal + ' gagal.');
