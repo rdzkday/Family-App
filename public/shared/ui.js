@@ -30,7 +30,7 @@ function openSheet(title, build) {
   var scrim = document.createElement('div'); scrim.className = 'scrim';
   var sh = document.createElement('div'); sh.className = 'sheet'; sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true');
   sh.innerHTML = '<div class="grab"></div><div class="sheet-h"><h3>' + esc(title) + '</h3>' +
-    '<button class="iconbtn" data-close aria-label="Tutup">✕</button></div><div class="sheet-b"></div>';
+    '<button class="iconbtn" data-close aria-label="Tutup">' + ICON.x + '</button></div><div class="sheet-b"></div>';
   document.body.appendChild(scrim); document.body.appendChild(sh);
   var api = {
     el: $('.sheet-b', sh),
