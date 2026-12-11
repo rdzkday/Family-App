@@ -165,13 +165,18 @@ function demoTables() {
   var versi = typeof DEMO_VERSI === 'number' ? DEMO_VERSI : 1;
   if (saved && LS.get('k_demo_v', 1) === versi) return saved;
   LS.set('k_demo_v', versi);   // data demo versi lama dibuang sekali
-  var seed = window.KANTONG_DEMO_SEED || makeDemoSeed();
-  return { Buku: seed.buku, Users: seed.users, Kategori: seed.kategori, Kantong: seed.kantong, Budget: seed.budget, Transaksi: seed.transaksi, Todo: seed.todo || [],
-    Siklus: seed.siklus || [], SiklusAtur: seed.siklus_atur || [] };
+  if (window.KANTONG_DEMO_SEED) {   // file preview: seed tetap dari halaman
+    var seed = window.KANTONG_DEMO_SEED;
+    return { Buku: seed.buku, Users: seed.users, Kategori: seed.kategori, Kantong: seed.kantong, Budget: seed.budget, Transaksi: seed.transaksi, Todo: seed.todo || [],
+      Siklus: seed.siklus || [], SiklusAtur: seed.siklus_atur || [] };
+  }
+  var data = DemoIsi.utama(C);   // shared/demo.js: langsung berisi data contoh di semua fitur
+  LS.set('k_demo', data);
+  return data;
 }
 var demoStore = null;
 function demoRpc(action, payload) {
-  if (!demoStore) demoStore = C.memoryStore(demoTables());
+  if (!demoStore) { demoStore = C.memoryStore(demoTables()); demoStore.fitur = typeof DEMO_FITUR === 'object' ? DEMO_FITUR : null; }
   var users = demoStore.all('Users');
   var u = users.find(function (x) { return x.id === S.prefs.demoUser; }) || users[0];
   return new Promise(function (res, rej) {

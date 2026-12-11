@@ -1,7 +1,7 @@
 /*
  * Komitmen — Fase 4a baca & cari + Fase 4b usul (baru/ubah/cabut/keterangan), Lembar Pengesahan & TTD (claude/komitmen-brief.md §6, §8, §9).
  * Data dari aksi `komitmen.list`, disimpan di cache HP (localStorage) supaya baca & cari jalan offline.
- * Mode demo / belum terhubung: mulai kosong, tersimpan di HP ini saja (k_km_demo2).
+ * Mode demo / belum terhubung: berisi pasal contoh (shared/demo.js), tersimpan di HP ini saja (k_km_demo3).
  */
 (function () {
   'use strict';
@@ -40,9 +40,10 @@
     pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg>'
   };
 
-  // ================= mode demo: mulai kosong =================
-  // Hanya user (untuk tanda tangan); bab, pasal, dan lembar dibuat sendiri lewat "+ Pasal baru".
+  // ================= mode demo: berisi pasal contoh =================
+  // Isi dari shared/demo.js (bab, pasal berlaku, 1 usulan menunggu TTD). Cadangan: hanya user.
   function demoSeed() {
+    if (window.DemoIsi) { try { return window.DemoIsi.komitmen(C); } catch (e) { /* pakai cadangan */ } }
     return {
       Buku: [{ id: 'riki', nama: 'Riki', tipe: 'Pribadi', pemilik: 'riki', urutan: 1 }, { id: 'istri', nama: 'Febie', tipe: 'Pribadi', pemilik: 'istri', urutan: 2 }],
       Users: [{ id: 'riki', nama: 'Riki', buku: 'riki' }, { id: 'istri', nama: 'Febie', buku: 'istri' }],
@@ -59,8 +60,12 @@
   var ME = (boot && boot.user) || { id: 'riki', nama: 'Riki', buku: 'riki' };
 
   // mode demo: data disimpan di HP supaya isian tetap ada setelah reload
-  var DEMO_KEY = 'k_km_demo2';
-  function demoStore() { return C.memoryStore(LS.get(DEMO_KEY, null) || demoSeed()); }
+  var DEMO_KEY = 'k_km_demo3';
+  function demoStore() {
+    var d = LS.get(DEMO_KEY, null);
+    if (!d) { d = demoSeed(); LS.set(DEMO_KEY, d); }   // dibuat sekali (id pasal acak)
+    return C.memoryStore(d);
+  }
   function demoData() { return C.handle(demoStore(), ME, 'komitmen.list', {}, new Date().toISOString()); }
   function aksi(action, payload, sebagai) { // Promise. Mode contoh: di HP; mode terhubung: kirim ke server lalu muat ulang daftar
     if (demo) {
@@ -79,7 +84,7 @@
     if (demo) { try { return Promise.resolve(C.handle(demoStore(), ME, action, payload, new Date().toISOString())); } catch (e) { return Promise.reject(e); } }
     return post(action, payload);
   }
-  function resetDemo() { try { localStorage.removeItem(DEMO_KEY); } catch (e) { /* abaikan */ } S.data = demoData(); location.hash = ''; render(); toast('Data demo dikosongkan'); }
+  function resetDemo() { try { localStorage.removeItem(DEMO_KEY); } catch (e) { /* abaikan */ } S.data = demoData(); location.hash = ''; render(); toast('Data demo kembali ke contoh awal'); }
   function adaSimulasi() { return !!LS.get(DEMO_KEY, null); }
   function fetchList() { return post('komitmen.list', {}); }
   function post(action, payload) {
@@ -626,7 +631,7 @@
     if (demo && !bar) { bar = document.createElement('div'); bar.id = 'km-demo'; bar.className = 'demo-bar'; root.parentNode.insertBefore(bar, root); }
     if (bar && !demo) { bar.remove(); bar = null; }
     if (bar) bar.innerHTML = 'Mode demo, data hanya di HP ini.' + (conn ? ' <button type="button" id="demo-keluar">Keluar</button>' : ' <a href="../">Masuk</a>') +
-      (adaSimulasi() ? ' <button type="button" id="demo-reset">Kosongkan</button>' : '');
+      (adaSimulasi() ? ' <button type="button" id="demo-reset">Reset contoh</button>' : '');
     root.innerHTML = '<div class="km-list">' + listHtml() + '</div><div class="km-detail">' +
       (n ? pasalHtml(n) : sid ? lembarHtml(sid) : '<div class="km-empty"><p>Pilih bahasan untuk membaca isinya.</p></div>') + '</div>';
     bind();

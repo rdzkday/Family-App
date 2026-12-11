@@ -39,7 +39,18 @@
   let state;
   try { state = JSON.parse(localStorage.getItem(KEY)) || null; } catch(e){ state = null; }
   if (!state) state = fresh();
-  if (state.demo) { state.entries = {}; state.demo = false; }   // data contoh versi lama di HP dibuang
+  // Mode demo: langsung berisi profil & jurnal contoh (shared/demo.js), ditandai demo supaya tidak pernah dikirim ke server.
+  // Di luar mode demo, data contoh dibuang (profil ikut dibuang hanya kalau profil itu juga contoh).
+  const MODE_DEMO = (() => { try { const c = JSON.parse(localStorage.getItem('k_conn')); return !!c && c.mode === 'demo'; } catch (e) { return false; } })();
+  if (MODE_DEMO && window.DemoIsi && !state.profile && !Object.keys(state.entries || {}).length) {
+    const contoh = window.DemoIsi.mood();
+    state.profile = contoh.profile; state.entries = contoh.entries; state.demo = true; state.demoProfil = true;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  if (state.demo && !MODE_DEMO) {   // data contoh versi lama / keluar dari demo: dibuang
+    state.entries = {}; state.demo = false;
+    if (state.demoProfil) { state.profile = null; delete state.demoProfil; }
+  }
   function simpanLokal(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){ toast('Gagal menyimpan, memori perangkat penuh?'); } }
   function save(){ simpanLokal(); antreKirim(); }
 

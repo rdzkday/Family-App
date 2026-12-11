@@ -25,6 +25,8 @@ jobs:
         run: node kantong/tools/test_siklus.js
       - name: Kantong Mini & Brangkas
         run: node kantong/tools/test_km_brangkas.js
+      - name: Isi mode demo (semua fitur)
+        run: node kantong/tools/test_demo.js
       - name: Push notifikasi
         run: node kantong/tools/test_push.js
       - name: Edge Function (termasuk pemisahan staging/production)
