@@ -3,7 +3,8 @@
 'use strict';
 
 // judul + tab di atas setiap view Agenda (tab didaftarkan di bawah)
-function agendaHead() { return fiturHead(longToday(), syncPill()); }
+// status sinkron hanya tampil di tab Kalender (agendaHead(true)); tab lain & Beranda tanpa status
+function agendaHead(denganSync) { return fiturHead(longToday(), denganSync ? syncPill() : ''); }
 function agendaFilterSeg(attr) {
   return '<div class="seg" role="group" aria-label="Filter">' + [['untukku', 'Untukku'], ['bersama', 'Bersama'], ['semua', 'Semua']].map(function (x) {
     return '<button type="button" ' + attr + '="' + x[0] + '" aria-pressed="' + (todoFilter() === x[0]) + '">' + x[1] + '</button>';
@@ -67,12 +68,12 @@ var KalenderView = {
     var self = this, today = todayISO();
     if (!S.kalBulan) S.kalBulan = thisMonth();
     if (!S.kalPilih) S.kalPilih = today;
-    el.innerHTML = agendaHead() + agendaFilterSeg('data-kf') +
+    el.innerHTML = agendaHead(true) + agendaFilterSeg('data-kf') +
       '<div id="kal-sk"></div>' +
       '<section class="kal" aria-label="Kalender"><div id="kal-grid"></div></section>' +
       '<section class="kal-hari" id="kal-hari" aria-live="polite"></section>' +
       '<section class="section"><div class="section-h"><h2>Agenda terdekat</h2><button type="button" class="aside lnk" id="ag-new2">' + ICON.plus + 'Tambah</button></div>' +
-      '<div id="kal-dekat"></div><p class="br-help" style="margin-top:8px">Agenda masuk Google Calendar "Rumah Kita". Siklus tidak pernah masuk Google Calendar.</p></section>';
+      '<div id="kal-dekat"></div><p class="br-help" style="margin-top:8px">Agenda masuk Google Calendar "Rumah Kita" kalau opsinya dinyalakan di form agenda. Siklus tidak pernah masuk Google Calendar.</p></section>';
     $$('[data-kf]', el).forEach(function (b) { b.addEventListener('click', function () { S.prefs.todoFilter = b.getAttribute('data-kf'); persist(); self.render(el); }); });
     $('#ag-new2', el).addEventListener('click', function () { openTodoSheet(null, { agenda: true, tanggal: S.kalPilih >= today ? S.kalPilih : today }); });
     this.update(el);

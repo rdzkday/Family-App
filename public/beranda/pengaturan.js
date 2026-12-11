@@ -219,7 +219,7 @@ var AturKomitmen = {
     var kc = LS.get('k_komitmen', null), d = kc && kc.data;
     el.innerHTML = (d ? '<div class="atur-stats"><div><b class="num">' + (d.berlaku || 0) + '</b><span>kesepakatan aktif</span></div><div><b class="num">' + (d.menunggu_ttd || 0) + '</b><span>menunggu tanda tanganmu</span></div></div>'
         : '<p class="br-help">Data komitmen belum dimuat. Tunggu sinkron atau buka Komitmen.</p>') +
-      aturBaris('Buka Komitmen', 'Baca, cari, dan usulkan pasal', '', ' data-km="buka"');
+      aturBaris('Buka Komitmen', 'Baca, cari, dan usulkan kesepakatan', '', ' data-km="buka"');
     $('[data-km="buka"]', el).addEventListener('click', function () { location.href = Fitur.url('komitmen'); });
   }
 };
