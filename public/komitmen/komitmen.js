@@ -253,19 +253,6 @@
     if (!items.length) return '<div class="km-empty"><p>Belum ada isi perjanjian pranikah di sini.</p></div>';
     return '<p class="info-doc">Dokumen terpisah: teks asli perjanjian pranikah. Tidak bisa diubah, bisa diberi keterangan.</p>' + listBab(items);
   }
-  function hurufAwal(s) { var c = C.normCari(String(s).replace(/^\[[^\]]*\]\s*/, '')).charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : '#'; }
-  function listAz(items) {
-    var defs = items.filter(function (p) { return p.tipe === 'definisi'; })
-      .sort(function (a, b) { return C.normCari(a.judul).localeCompare(C.normCari(b.judul), 'id'); });
-    if (!defs.length) return '<div class="km-empty"><p>Belum ada definisi di daftar ini.</p></div>';
-    var by = {}; defs.forEach(function (p) { var h = hurufAwal(p.judul); (by[h] = by[h] || []).push(p); });
-    var huruf = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('');
-    return '<p class="info-doc">Di dalam bahasan, kata yang punya definisi bertanda angka kecil. Ketuk untuk melihat artinya sebagai catatan kaki.</p><div class="az"><div class="az-list">' + huruf.filter(function (h) { return by[h]; }).map(function (h) {
-      return '<section class="bab"><h2 class="az-h" id="az-' + (h === '#' ? 'lain' : h) + '">' + h + '</h2><div class="rows">' + by[h].map(function (p) { return rowHtml(p); }).join('') + '</div></section>';
-    }).join('') + '</div><nav class="az-index" aria-label="Indeks huruf">' + huruf.map(function (h) {
-      return '<button type="button" data-az="' + (h === '#' ? 'lain' : h) + '"' + (by[h] ? '' : ' disabled') + ' aria-label="Huruf ' + h + '">' + h + '</button>';
-    }).join('') + '</nav></div>';
-  }
   function hasilCari() {
     var semua = S.data.pasal, hits = C.cariKomitmen(semua, S.q).filter(function (h) { return lolosFilter(h.pasal); });
     var note = '';
@@ -284,20 +271,21 @@
       return emptyIl('kosong-komitmen', 'Belum ada kesepakatan. Tulis yang pertama lewat <b>+ Bahasan baru</b>.', { cls: 'km-empty' });
     }
     if (S.q.trim()) return hasilCari();
-    var def = S.tab === 'definisi', pra = S.tab === 'pranikah';
+    var pra = S.tab === 'pranikah';
     var items = S.data.pasal.filter(function (p) {
       if (!lolosFilter(p)) return false;
       if (pra) return p.sumber_asal === 'pranikah';
-      return p.sumber_asal !== 'pranikah' && (p.tipe === 'definisi') === def;
+      // definisi tampil sebagai catatan kaki; di daftar hanya muncul saat masih usulan / sudah dicabut
+      return p.sumber_asal !== 'pranikah' && (p.tipe !== 'definisi' || S.filter !== 'semua');
     });
     if (!items.length) return '<div class="km-empty"><p>' + ({ usulan: 'Tidak ada usulan yang menunggu.', dicabut: 'Belum ada yang dicabut.' }[S.filter] ||
-      (pra ? 'Belum ada perjanjian pranikah di sini.' : def ? 'Belum ada definisi.' : 'Belum ada kesepakatan di sini.')) + '</p></div>';
-    return pra ? listPranikah(items) : def ? listAz(items) : listBab(items);
+      (pra ? 'Belum ada perjanjian pranikah di sini.' : 'Belum ada kesepakatan di sini.')) + '</p></div>';
+    return pra ? listPranikah(items) : listBab(items);
   }
   function jumlahLabel(d) {
     var k = 0, f = 0, pr = 0;
     d.pasal.forEach(function (p) { if (p.status === 'berlaku') { if (p.sumber_asal === 'pranikah') pr++; else if (p.tipe === 'definisi') f++; else k++; } });
-    return k + ' kesepakatan · ' + f + ' definisi' + (pr ? ' · ' + pr + ' pranikah' : '') + ' berlaku';
+    return k + ' kesepakatan · ' + f + ' catatan kaki' + (pr ? ' · ' + pr + ' pranikah' : '') + ' berlaku';
   }
   function listHtml() {
     var d = S.data, FIL = [['semua', 'Semua'], ['usulan', 'Usulan'], ['dicabut', 'Dicabut']];
@@ -311,8 +299,7 @@
       '<div class="chips" role="group" aria-label="Filter">' + FIL.map(function (f) {
         return '<button type="button" class="chip" data-filter="' + f[0] + '" aria-pressed="' + (S.filter === f[0]) + '">' + f[1] + '</button>';
       }).join('') + '</div>' +
-      (S.q.trim() ? '' : '<div class="seg" role="group" aria-label="Modul"><button type="button" data-tab="kesepakatan" aria-pressed="' + (S.tab !== 'definisi') + '">Kesepakatan</button>' +
-        '<button type="button" data-tab="definisi" aria-pressed="' + (S.tab === 'definisi') + '">Definisi A–Z</button>' +
+      (S.q.trim() ? '' : '<div class="seg" role="group" aria-label="Modul"><button type="button" data-tab="kesepakatan" aria-pressed="' + (S.tab !== 'pranikah') + '">Kesepakatan</button>' +
         '<button type="button" data-tab="pranikah" aria-pressed="' + (S.tab === 'pranikah') + '">Pranikah</button></div>') +
       '<button type="button" class="btn baru" id="pasal-baru"' + (S.data ? '' : ' disabled') + '>+ Bahasan baru</button>' +
       '<div id="items">' + itemsHtml() + '</div>';
@@ -385,7 +372,7 @@
       '<p class="fb-sub">Disimpan sebagai <b>Usulan</b>. Berlaku setelah ditandatangani berdua.</p>' +
       '<form id="fb" novalidate>' +
       '<div class="field"><span class="lbl">Jenis</span><div class="seg" role="group" aria-label="Jenis bahasan">' +
-        '<button type="button" data-tipe="kesepakatan">Kesepakatan</button><button type="button" data-tipe="definisi">Definisi</button></div></div>' +
+        '<button type="button" data-tipe="kesepakatan">Kesepakatan</button><button type="button" data-tipe="definisi">Definisi (catatan kaki)</button></div></div>' +
       '<div class="field"><label for="fb-judul" id="fb-judul-l"></label><input class="input" id="fb-judul" maxlength="120" autocomplete="off" value="' + esc(awal.judul || '') + '"></div>' +
       '<div class="field" id="fb-bab-w"><label for="fb-bab">Bab (topik)</label><select class="input" id="fb-bab">' +
         babs.map(function (b) { return '<option value="' + esc(b.id) + '">' + esc(b.judul) + '</option>'; }).join('') +
@@ -659,9 +646,6 @@
       a.addEventListener('click', function () { try { S.fokus = JSON.parse(a.getAttribute('data-fokus')); } catch (e) { S.fokus = null; } });
     });
     $$('.row:not([data-fokus])', root).forEach(function (a) { a.addEventListener('click', function () { S.fokus = null; }); });
-    $$('[data-az]', root).forEach(function (b) { b.addEventListener('click', function () {
-      var el = document.getElementById('az-' + b.getAttribute('data-az')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }); });
   }
   function bind() {
     var inp = $('#cari');
@@ -675,7 +659,7 @@
     $('#cari-x').addEventListener('click', function () { S.q = ''; S.fokus = null; render(); $('#cari').focus(); });
     $$('[data-filter]', root).forEach(function (b) { b.addEventListener('click', function () { S.filter = b.getAttribute('data-filter'); LS.set('k_km_ui', { filter: S.filter, tab: S.tab }); render(); }); });
     $$('[data-tab]', root).forEach(function (b) { b.addEventListener('click', function () { S.tab = b.getAttribute('data-tab'); LS.set('k_km_ui', { filter: S.filter, tab: S.tab }); render(); }); });
-    var bb = $('#pasal-baru'); if (bb) bb.addEventListener('click', function () { bukaFormBaru({ tipe: S.tab === 'definisi' ? 'definisi' : 'kesepakatan' }); });
+    var bb = $('#pasal-baru'); if (bb) bb.addEventListener('click', function () { bukaFormBaru({ tipe: 'kesepakatan' }); });
     var dk = $('#demo-keluar'); if (dk) dk.addEventListener('click', function () {   // sama dengan Keluar di bar demo halaman lain
       if (!confirm('Keluar dari mode demo?')) return;
       ['k_conn', 'k_boot', 'k_months', 'k_outbox', 'k_demo', 'k_todos', 'k_komitmen', 'k_siklus', 'k_sk_tawar'].forEach(LS.del);
@@ -742,7 +726,7 @@
   if (!Fitur.jaga('komitmen')) return;
   document.body.insertAdjacentHTML('beforeend', Fitur.navHtml('komitmen'));
   var ui = LS.get('k_km_ui', null);
-  if (ui) { S.filter = ['semua', 'usulan', 'dicabut'].indexOf(ui.filter) >= 0 ? ui.filter : 'semua'; S.tab = ui.tab === 'definisi' || ui.tab === 'az' ? 'definisi' : ui.tab === 'pranikah' ? 'pranikah' : 'kesepakatan'; }
+  if (ui) { S.filter = ['semua', 'usulan', 'dicabut'].indexOf(ui.filter) >= 0 ? ui.filter : 'semua'; S.tab = ui.tab === 'pranikah' ? 'pranikah' : 'kesepakatan'; }
   load();
   if (currentNomor() || currentLembar()) scrollFokus();
   // offline: halaman ikut cache service worker yang sama dengan app
