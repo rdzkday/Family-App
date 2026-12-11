@@ -379,7 +379,6 @@ function openTodoSheet(t, init) {
         (!catatan && !evaluasi && !f.aturWaktu ? '<div class="field"><label for="td-jamtodo">Jam <span class="opsional">(opsional)</span></label><div class="td-jam-row">' +
           '<input id="td-jamtodo" class="input" type="time" step="300" value="' + esc(f.jamTodo) + '"' + dis + '>' +
           (f.jamTodo && editable ? '<button type="button" class="btn small ghost" id="td-jamhapus">Hapus jam</button>' : '') + '</div></div>' : '') +
-        (catatan || !f.aturWaktu ? '' : toggleHtml('td-eval', 'Agenda evaluasi bulanan', evaluasi ? 'Pengingat muncul di Beranda ' + C.EVALUASI_PENGINGAT_JAM + ' jam sebelumnya' : 'Jadikan jadwal evaluasi berdua', evaluasi).replace('<button ', '<button' + dis + ' ')) +
         (f.aturWaktu && !catatan ?
           '<div class="field row2"><div><label for="td-tgl">Tanggal</label><input id="td-tgl" class="input" type="date" value="' + esc(f.tanggal) + '"' + dis + '></div>' +
           '<div><label for="td-jam">Jam</label><input id="td-jam" class="input" type="time" step="300" value="' + esc(f.jam) + '"' + (f.seharian || !editable ? ' disabled' : '') + '></div></div>' +
@@ -420,11 +419,6 @@ function openTodoSheet(t, init) {
         $('#td-hint', sh.el).textContent = hintText();
       }); });
       var tw = $('#td-jenis', sh.el); if (tw) tw.addEventListener('click', function () { f.aturWaktu = !f.aturWaktu; if (f.aturWaktu && f.jamTodo) { f.jam = f.jamTodo; f.seharian = false; } NAMA = namaDari(); var h = sh.el.parentNode.querySelector('.sheet-h h3'); if (h && !t) h.textContent = f.aturWaktu ? 'Agenda baru' : 'To-do baru'; draw(); });
-      var te = $('#td-eval', sh.el); if (te) te.addEventListener('click', function () {
-        if (f.tipe === 'evaluasi') { f.tipe = 'todo'; f.aturWaktu = true; if (f.judul === C.EVALUASI_JUDUL) f.judul = ''; }
-        else { f.tipe = 'evaluasi'; f.aturWaktu = true; f.pemilik = C.TODO_BERSAMA; if (!f.judul) f.judul = C.EVALUASI_JUDUL; }
-        draw();
-      });
       var jt = $('#td-jamtodo', sh.el);
       if (jt) jt.addEventListener('change', function () { var ada = !!f.jamTodo; f.jamTodo = (jt.value || '').slice(0, 5); if (ada !== !!f.jamTodo) draw(); });
       var jh = $('#td-jamhapus', sh.el); if (jh) jh.addEventListener('click', function () { f.jamTodo = ''; draw(); });

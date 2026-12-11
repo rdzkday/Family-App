@@ -30,7 +30,8 @@ function siklusApplyLocal(op) {
   } else if (op.action === 'siklus.save') {
     var lama = v.siklus.filter(function (r) { return r.id === p.id; })[0];
     v.siklus = v.siklus.filter(function (r) { return r.id !== p.id; }).concat([{ id: p.id, mulai: p.mulai, akhir: p.akhir || '', abaikan_jarak: !!p.abaikan_jarak,
-      catatan: p.catatan == null ? (lama ? lama.catatan : '') : String(p.catatan).trim(), _pending: true }]);
+      catatan: p.catatan == null ? (lama ? lama.catatan : '') : String(p.catatan).trim(),
+      harian: p.harian !== undefined ? SKC.bacaHarian(p.harian) : (lama ? lama.harian || {} : {}), _pending: true }]);
     v.siklus = SKC.urut(v.siklus);
   } else if (op.action === 'siklus.delete') {
     v.siklus = v.siklus.filter(function (r) { return r.id !== p.id; });
@@ -121,6 +122,7 @@ function siklusPanelHari(d) {
     var row = SKC.catatanDi(rows, d, r.durasi), hari = SKC.selisih(row.mulai, d) + 1, n = SKC.selisih(row.mulai, SKC.akhir(row, r.durasi)) + 1;
     isi = '<b>Siklus' + siapa + ' · hari ke-' + hari + '</b><span class="sk-sub">' +
       (row.akhir ? skRentang(row.mulai, row.akhir) + ' (' + n + ' hari)' : 'Mulai ' + skTgl(row.mulai) + ', selesai belum dicatat') + '</span>' +
+      skHarianRingkas(row, d) +
       (row.catatan ? '<span class="sk-cat">' + esc(row.catatan) + '</span>' : '') +
       (row.akhir && n > 7 ? '<span class="sk-note">Haid lebih dari 7 hari sebaiknya dikonsultasikan ke dokter.</span>' : '');
   } else if (t === 'kira') {
@@ -132,6 +134,7 @@ function siklusPanelHari(d) {
   if (pemilik && d <= todayISO()) {
     var jalan = SKC.berjalan(rows, d), di = SKC.catatanDi(rows, d, r.durasi);
     if (jalan && d > jalan.mulai) tombol = '<button type="button" class="br-pill sk-pill" data-skh="selesai">' + ICON.drop + 'Haid selesai di tanggal ini</button>';
+    if (di && d >= di.mulai && d <= SKC.akhir(di, r.durasi)) tombol += '<button type="button" class="br-pill sk-pill" data-skh="harian" data-skid="' + esc(di.id) + '">' + ICON.drop + 'Catat aliran & gejala</button>';
     if (di) tombol += '<button type="button" class="br-pill sk-pill" data-skh="ubah" data-skid="' + esc(di.id) + '">' + ICON.drop + 'Ubah catatan haid</button>';
     else if (!jalan) tombol = '<button type="button" class="br-pill sk-pill" data-skh="mulai">' + ICON.drop + 'Mulai haid di tanggal ini</button>';
   }
@@ -144,9 +147,49 @@ function bindSiklusHari(box, d, onUbah) {
     var a = b.getAttribute('data-skh');
     if (a === 'mulai') skMulaiDi(d);
     else if (a === 'selesai') { var j = SKC.berjalan(skRows(), d); if (j) skKirim('siklus.save', { id: j.id, mulai: j.mulai, akhir: d, abaikan_jarak: j.abaikan_jarak }, 'Dicatat selesai ' + skTgl(d)); }
+    else if (a === 'harian') { bukaHarianSiklus(skRows().filter(function (r) { return r.id === b.getAttribute('data-skid'); })[0], d, onUbah); return; }
     else if (a === 'ubah') { bukaCatatanSiklus(skRows().filter(function (r) { return r.id === b.getAttribute('data-skid'); })[0]); return; }
     if (onUbah) onUbah();
   }); });
+}
+
+// ---------- catatan harian: aliran, gejala, mood ----------
+function skNamaPilihan(daftar, id) { var x = daftar.filter(function (y) { return y[0] === id; })[0]; return x ? x[1] : id; }
+function skHarianRingkas(row, d) {
+  var e = row && row.harian && row.harian[d]; if (!e) return '';
+  var bagian = [];
+  if (e.a) bagian.push('Aliran ' + skNamaPilihan(SKK.ALIRAN, e.a).toLowerCase());
+  (e.g || []).forEach(function (g) { bagian.push(skNamaPilihan(SKK.GEJALA, g)); });
+  if (e.m) bagian.push('Mood ' + skNamaPilihan(SKK.MOOD, e.m).toLowerCase());
+  return bagian.length ? '<span class="sk-cat">' + esc(bagian.join(' · ')) + '</span>' : '';
+}
+function bukaHarianSiklus(row, d, onUbah) {
+  if (!row) return;
+  var lama = (row.harian && row.harian[d]) || {}, f = { a: lama.a || '', g: (lama.g || []).slice(), m: lama.m || '' };
+  openSheet('Catat ' + skTgl(d), function (sh) {
+    function chips(daftar, attr, pilih) {
+      return '<div class="chips wrap" role="group">' + daftar.map(function (x) {
+        return '<button type="button" class="chip" ' + attr + '="' + x[0] + '" aria-pressed="' + pilih(x[0]) + '">' + esc(x[1]) + '</button>';
+      }).join('') + '</div>';
+    }
+    sh.el.innerHTML = '<div class="field" style="margin-top:4px"><span class="lbl">Aliran darah <span class="faint">(pilih satu)</span></span>' + chips(SKK.ALIRAN, 'data-ska', function (id) { return f.a === id; }) + '</div>' +
+      '<div class="field"><span class="lbl">Gejala <span class="faint">(boleh lebih dari satu)</span></span>' + chips(SKK.GEJALA, 'data-skg', function (id) { return f.g.indexOf(id) >= 0; }) + '</div>' +
+      '<div class="field"><span class="lbl">Mood <span class="faint">(pilih satu)</span></span>' + chips(SKK.MOOD, 'data-skm', function (id) { return f.m === id; }) + '</div>' +
+      '<p class="hint">Hanya kamu yang melihat, kecuali catatan dibagikan ke ' + esc(skNamaPasangan()) + ' di Pengaturan › Siklus. Ketuk lagi pilihan untuk membatalkan.</p>' +
+      '<div class="err" id="skh-err" role="alert"></div><button type="button" class="btn" id="skh-save">Simpan</button>';
+    $$('[data-ska]', sh.el).forEach(function (b) { b.addEventListener('click', function () { var id = b.getAttribute('data-ska'); f.a = f.a === id ? '' : id;
+      $$('[data-ska]', sh.el).forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-ska') === f.a)); }); }); });
+    $$('[data-skm]', sh.el).forEach(function (b) { b.addEventListener('click', function () { var id = b.getAttribute('data-skm'); f.m = f.m === id ? '' : id;
+      $$('[data-skm]', sh.el).forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-skm') === f.m)); }); }); });
+    $$('[data-skg]', sh.el).forEach(function (b) { b.addEventListener('click', function () { var id = b.getAttribute('data-skg'), i = f.g.indexOf(id);
+      if (i >= 0) f.g.splice(i, 1); else f.g.push(id); b.setAttribute('aria-pressed', String(i < 0)); }); });
+    $('#skh-save', sh.el).addEventListener('click', function () {
+      var h = JSON.parse(JSON.stringify(row.harian || {}));
+      if (f.a || f.m || f.g.length) h[d] = { a: f.a, g: f.g, m: f.m }; else delete h[d];
+      skKirim('siklus.save', { id: row.id, mulai: row.mulai, akhir: row.akhir || '', abaikan_jarak: !!row.abaikan_jarak, harian: h }, 'Catatan ' + skTgl(d) + ' disimpan');
+      sh.close(); refresh(); if (onUbah) onUbah();
+    });
+  });
 }
 
 // ---------- catat / ubah ----------
@@ -231,7 +274,7 @@ function bukaAktivasiSiklus(onUbah) {
         '<li>Disimpan di database Family App (Supabase), di tabel terpisah dari keuangan. Aturan siapa boleh melihat dijalankan di server.</li>' +
         '<li>' + esc(pas) + ' adalah pemilik project Supabase, jadi secara teknis bisa membuka tabelnya lewat dashboard.</li>' +
         '<li><b>Jadwal</b> (tanggal & perkiraan) hanya terlihat oleh ' + esc(pas) + ' kalau kamu bagikan.</li>' +
-        '<li><b>Catatan</b> (mis. "kram hari pertama") hanya terlihat olehmu, kecuali kamu bagikan juga.</li>' +
+        '<li><b>Catatan</b> (teks, aliran, gejala, dan mood harian) hanya terlihat olehmu, kecuali kamu bagikan juga.</li>' +
         '<li>Tidak pernah masuk Google Calendar.</li>' +
         '<li>Kamu bisa mematikan atau menghapus semuanya kapan saja di Pengaturan › Siklus.</li></ul>' +
         '<div class="sk-warn">' + SK_DISCLAIMER + '</div>' +

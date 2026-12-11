@@ -33,7 +33,7 @@ var KantongCore = (function () {
     // Ruang Catat (pribadi): satu baris per hari + satu baris pengaturan per orang. isi = JSON dari app.
     Jurnal: ['id', 'pemilik', 'jenis', 'tanggal', 'isi', 'diubah', 'dihapus'],
     // Siklus (catatan haid istri). Baris dihapus = tombstone: tanggal & catatan dikosongkan.
-    Siklus: ['id', 'pemilik', 'mulai', 'akhir', 'abaikan_jarak', 'catatan', 'dibuat', 'diubah', 'dihapus'],
+    Siklus: ['id', 'pemilik', 'mulai', 'akhir', 'abaikan_jarak', 'catatan', 'dibuat', 'diubah', 'dihapus', 'harian'],
     // pengaturan Siklus per user (id = id user). tampil = pilihan masing-masing; sisanya hanya berarti untuk pemilik.
     SiklusAtur: ['id', 'aktif', 'bagikan_jadwal', 'bagikan_catatan', 'tampil', 'setuju_at', 'versi_teks', 'diubah'],
     // Couple Journaling (sub menu Berdua di Daily Mood). isi = JSON; aturan baca/tulis di cjAksi.
@@ -1214,7 +1214,33 @@ var KantongCore = (function () {
     return anggota ? anggota.id : SIKLUS_PEMILIK;
   }
   var SIKLUS_VERSI_TEKS = 1;        // naikkan kalau teks privasi berubah -> pemilik diminta setuju ulang
-  var SK = { NORMAL_MIN: 21, NORMAL_MAX: 35, BAKU_SIKLUS: 28, BAKU_DURASI: 5, JUMLAH: 6, RENTANG: 2, MAKS_DURASI: 15, CATATAN_MAKS: 300 };
+  var SK = { NORMAL_MIN: 21, NORMAL_MAX: 35, BAKU_SIKLUS: 28, BAKU_DURASI: 5, JUMLAH: 6, RENTANG: 2, MAKS_DURASI: 15, CATATAN_MAKS: 300,
+    // jenis catatan harian (acuan: Flo & Clue): aliran 1 pilihan/hari; gejala & mood boleh lebih dari satu
+    ALIRAN: [['bercak', 'Bercak'], ['ringan', 'Ringan'], ['sedang', 'Sedang'], ['deras', 'Deras'], ['gumpalan', 'Gumpalan']],
+    GEJALA: [['kram', 'Kram perut'], ['sakit_kepala', 'Sakit kepala'], ['nyeri_punggung', 'Nyeri punggung'], ['kembung', 'Kembung'], ['mual', 'Mual'],
+      ['payudara', 'Payudara nyeri'], ['jerawat', 'Jerawat'], ['lelah', 'Lelah'], ['pusing', 'Pusing'], ['nafsu_makan', 'Nafsu makan naik']],
+    MOOD: [['senang', 'Senang'], ['tenang', 'Tenang'], ['sensitif', 'Sensitif'], ['cemas', 'Cemas'], ['sedih', 'Sedih'], ['mudah_marah', 'Mudah marah']] };
+  function skIds(arr) { return arr.map(function (x) { return x[0]; }); }
+  function skBacaHarian(v) {
+    if (v && typeof v === 'object') return v;
+    try { var o = JSON.parse(String(v || '')); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+  }
+  // rapikan catatan harian; strict = lempar error kalau ada isi tak dikenal / di luar rentang, tidak strict = buang diam-diam
+  function skCleanHarian(input, mulai, akhir, today, strict) {
+    var src = skBacaHarian(input), out = {}, maks = akhir || addDays(mulai, SK.MAKS_DURASI - 1);
+    Object.keys(src).sort().forEach(function (d) {
+      var e = src[d] || {};
+      if (!isDate(d) || d < mulai || d > maks || d > today) { if (strict) throw err('Tanggal catatan harian di luar masa haid'); return; }
+      var a = String(e.a || ''), m = String(e.m || ''), g = Array.isArray(e.g) ? e.g.map(String) : [];
+      if (strict && ((a && skIds(SK.ALIRAN).indexOf(a) < 0) || (m && skIds(SK.MOOD).indexOf(m) < 0) ||
+        g.some(function (x) { return skIds(SK.GEJALA).indexOf(x) < 0; }))) throw err('Pilihan catatan harian tidak dikenal');
+      if (skIds(SK.ALIRAN).indexOf(a) < 0) a = '';
+      if (skIds(SK.MOOD).indexOf(m) < 0) m = '';
+      g = g.filter(function (x, i) { return skIds(SK.GEJALA).indexOf(x) >= 0 && g.indexOf(x) === i; });
+      if (a || m || g.length) out[d] = { a: a, g: g, m: m };
+    });
+    return out;
+  }
   // rentang siklus dewasa yang umum 21–35 hari (ACOG; Cleveland Clinic)
   function skSelisih(a, b) {   // jumlah hari dari a ke b
     var pa = a.split('-'), pb = b.split('-');
@@ -1292,7 +1318,7 @@ var KantongCore = (function () {
     return h < SK.NORMAL_MIN || h > SK.NORMAL_MAX ? h : 0;
   }
   var Siklus = { K: SK, selisih: skSelisih, urut: skUrut, jarak: skJarak, ringkas: skRingkas, akhir: skAkhir, perkiraan: skPerkiraan,
-    tanda: skTanda, catatanDi: skCatatanDi, berjalan: skBerjalan, jarakAneh: skJarakAneh };
+    tanda: skTanda, catatanDi: skCatatanDi, berjalan: skBerjalan, jarakAneh: skJarakAneh, bacaHarian: skBacaHarian };
 
   function siklusAturDari(db, uid) {
     var a = byId(db.SiklusAtur || [])[uid];
@@ -1308,7 +1334,7 @@ var KantongCore = (function () {
     var aktif = ap.aktif && ap.versi_teks >= SIKLUS_VERSI_TEKS;
     var jadwal = milikku || (aktif && ap.bagikan_jadwal), catatan = milikku || (jadwal && ap.bagikan_catatan);
     var rows = !jadwal ? [] : skUrut((db.Siklus || []).filter(function (r) { return r.pemilik === pemilik; })).map(function (r) {
-      return { id: r.id, mulai: r.mulai, akhir: r.akhir || '', abaikan_jarak: bool(r.abaikan_jarak), catatan: catatan ? (r.catatan || '') : '' };
+      return { id: r.id, mulai: r.mulai, akhir: r.akhir || '', abaikan_jarak: bool(r.abaikan_jarak), catatan: catatan ? (r.catatan || '') : '', harian: catatan ? skBacaHarian(r.harian) : {} };
     });
     var v = { peran: milikku ? 'pemilik' : 'pembaca', pemilik: { id: pemilik, nama: u ? u.nama : 'Istri', ada: !!u }, tampil: aku.tampil, versi_wajib: SIKLUS_VERSI_TEKS, siklus: rows };
     if (milikku) {
@@ -1373,8 +1399,9 @@ var KantongCore = (function () {
         if (o.mulai === mulai) throw err('Sudah ada catatan yang mulai di tanggal itu');
         if (mulai <= (o.akhir || o.mulai) && ujung >= o.mulai) throw err('Tanggalnya bertabrakan dengan catatan lain');
       });
+      var harian = payload.harian === undefined ? skCleanHarian(ex ? ex.harian : '', mulai, akhir, today, false) : skCleanHarian(payload.harian, mulai, akhir, today, true);
       store.upsert('Siklus', { id: id, pemilik: pemilik, mulai: mulai, akhir: akhir, abaikan_jarak: bool(payload.abaikan_jarak), catatan: cat,
-        dibuat: ex ? ex.dibuat : nowIso, diubah: nowIso, dihapus: '' });
+        dibuat: ex ? ex.dibuat : nowIso, diubah: nowIso, dihapus: '', harian: JSON.stringify(harian) });
       db.Siklus = store.all('Siklus');
       return siklusView(db, user);
     }
@@ -1382,7 +1409,7 @@ var KantongCore = (function () {
       hanyaPemilik();
       var h = byId(db.Siklus || [])[String(payload.id || '')];
       if (h && h.pemilik === pemilik && !h.dihapus) {
-        store.upsert('Siklus', { id: h.id, pemilik: pemilik, mulai: '', akhir: '', abaikan_jarak: false, catatan: '', dibuat: h.dibuat, diubah: nowIso, dihapus: nowIso });
+        store.upsert('Siklus', { id: h.id, pemilik: pemilik, mulai: '', akhir: '', abaikan_jarak: false, catatan: '', dibuat: h.dibuat, diubah: nowIso, dihapus: nowIso, harian: '' });
         db.Siklus = store.all('Siklus');
       }
       return siklusView(db, user);
@@ -1390,7 +1417,7 @@ var KantongCore = (function () {
     if (action === 'siklus.hapus_semua') {
       hanyaPemilik();
       hidup.forEach(function (r) {
-        store.upsert('Siklus', { id: r.id, pemilik: pemilik, mulai: '', akhir: '', abaikan_jarak: false, catatan: '', dibuat: r.dibuat, diubah: nowIso, dihapus: nowIso });
+        store.upsert('Siklus', { id: r.id, pemilik: pemilik, mulai: '', akhir: '', abaikan_jarak: false, catatan: '', dibuat: r.dibuat, diubah: nowIso, dihapus: nowIso, harian: '' });
       });
       db.Siklus = store.all('Siklus');
       siklusSimpanAtur(store, db, pemilik, { aktif: false, bagikan_jadwal: true, bagikan_catatan: false, setuju_at: '', versi_teks: 0 }, nowIso);
