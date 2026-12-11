@@ -39,10 +39,13 @@
   // ================= koneksi =================
   var CONN = ls('k_conn', null), BOOT = ls('k_boot', null);
   var REMOTE = !!(CONN && CONN.mode === 'remote' && BOOT && BOOT.user && BOOT.user.id);
-  var DEMO_KEY = 'k_cj_demo', DEMO_AS = 'k_cj_demo_as';
+  var DEMO_KEY = 'k_cj_demo2', DEMO_AS = 'k_cj_demo_as';   // demo2 = langsung berisi contoh (shared/demo.js)
   function demoUser() {
     var as = ls(DEMO_AS, 'riki');
     return as === 'istri' ? { id: 'istri', nama: 'Febie', buku: 'istri' } : { id: 'riki', nama: 'Riki', buku: 'riki' };
+  }
+  function demoContoh() {   // sudah aktif, fondasi & target terisi, isian 6 hari: persiapan dilewati untuk kedua user demo
+    try { var d = window.DemoIsi.cj(C); lsSet('cj-onb-riki', true); lsSet('cj-onb-istri', true); return d; } catch (e) { return {}; }
   }
   function rpc(action, payload) {
     if (REMOTE) {
@@ -51,7 +54,7 @@
         .then(function (j) { if (!j.ok) { var e = new Error(j.error || 'Gagal'); e.server = true; throw e; } return j.data; });
     }
     return Promise.resolve().then(function () {
-      var seed = ls(DEMO_KEY, null) || {};
+      var seed = ls(DEMO_KEY, null) || (window.DemoIsi ? demoContoh() : {});
       seed.Users = [{ id: 'riki', nama: 'Riki', buku: 'riki' }, { id: 'istri', nama: 'Febie', buku: 'istri' }];
       var st = C.memoryStore(seed);
       var hasil = C.handle(st, demoUser(), action, payload || {}, nowIso());

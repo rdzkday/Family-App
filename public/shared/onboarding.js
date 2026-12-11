@@ -1,4 +1,4 @@
-/* Onboarding: pengenalan fitur, tampil sekali per HP setelah masuk (akun atau demo).
+/* Onboarding: pengenalan fitur, tampil sekali per HP setelah masuk akun (tidak otomatis di mode demo).
    Slide mengikuti fitur aktif dari admin (shared/fitur.js). Buka lagi: Pengaturan › Umum › Panduan aplikasi.
    Butuh: base.js (LS, $), ilustrasi.js (ilus), fitur.js (Fitur). */
 'use strict';
@@ -149,6 +149,7 @@ var Onboarding = (function () {
   // Dipanggil renderShell: tampil sekali setelah masuk.
   function otomatis() {
     if (el || !S.conn || LS.get(KEY, 0) >= VERSI) return;
+    if (S.conn.mode === 'demo') return;   // demo langsung ke data contoh; panduan tetap bisa dibuka dari Pengaturan
     buka();
   }
 
