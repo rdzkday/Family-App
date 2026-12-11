@@ -176,3 +176,13 @@ mark { background: var(--km); color: var(--ink); border-radius: 4px; padding: 0 
 
 /* garis tipis seragam dengan kartu fitur lain */
 .back, .rows, .km-note, .km-empty, .pasal { border: 1px solid var(--line); }
+.info-doc { font-size: 13px; font-weight: 700; color: var(--text-2); background: var(--surface-2); border-radius: 14px; padding: 10px 12px; margin: 0 0 14px; }
+/* catatan kaki: istilah definisi di dalam teks */
+.fn { all: unset; cursor: pointer; border-bottom: 2px dotted var(--km); font-weight: 800; min-height: 24px; }
+.fn:focus-visible { outline: 2px solid var(--km); outline-offset: 2px; border-radius: 4px; }
+.fn sup { font-size: 0.7em; font-weight: 900; color: var(--tf); margin-left: 1px; }
+.fn-list { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; color: var(--text-2); }
+.fn-list .lbl { font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 8px; }
+.fn-list ol { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+.fn-list li b { color: var(--text); }
+.fn-list a { color: var(--tf); font-weight: 800; text-decoration: none; }

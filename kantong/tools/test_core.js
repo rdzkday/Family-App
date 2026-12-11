@@ -405,6 +405,29 @@ function todoById(store, id) { return C.byId(store.all('Todo'))[id]; }
   eq('todo.jam kosong tidak menghasilkan mulai', evb.mulai, undefined);
 })();
 
+// ---------------------------------------------------------------- agenda: opsi masuk Google Calendar (ke_gcal)
+(function () {
+  var st = todoStore();
+  var r = todoCall(st, 'u-riki', 'todo.save', { id: 'kg1', judul: 'Arisan', tanggal: '2026-11-22', jam: '10:00', ke_gcal: false });
+  eq('ke_gcal mati: tidak ada event', Object.keys(st.calendar.events).length, 0);
+  eq('ke_gcal mati: status kosong', r.todo.gcal_status, '');
+  eq('ke_gcal mati: tersimpan false', r.todo.ke_gcal, false);
+  eq('ke_gcal mati: todoPerluEvent false', C.todoPerluEvent(r.todo), false);
+  r = todoCall(st, 'u-riki', 'todo.save', { id: 'kg1', judul: 'Arisan', tanggal: '2026-11-22', jam: '10:00', ke_gcal: true });
+  eq('ke_gcal nyala lagi: event dibuat', r.todo.gcal_status, 'ok');
+  eq('ke_gcal nyala: 1 event', Object.keys(st.calendar.events).length, 1);
+  r = todoCall(st, 'u-riki', 'todo.save', { id: 'kg1', judul: 'Arisan', tanggal: '2026-11-22', jam: '10:00', ke_gcal: false });
+  eq('ke_gcal dimatikan: event dihapus', Object.keys(st.calendar.events).length, 0);
+  eq('ke_gcal dimatikan: id event kosong', r.todo.gcal_event_id, '');
+  r = todoCall(st, 'u-riki', 'todo.save', { id: 'kg2', judul: 'Tanpa opsi', tanggal: '2026-11-23' });
+  eq('ke_gcal bawaan: ya', r.todo.ke_gcal, true);
+  eq('ke_gcal bawaan: event dibuat', r.todo.gcal_status, 'ok');
+  eq('baris lama tanpa kolom = ya', C.todoKeGcal({ tanggal: '2026-11-23' }), true);
+  r = todoCall(st, 'u-riki', 'todo.save', { id: 'kg3', judul: 'Dokter', tanggal: '2026-11-24', ke_gcal: false });
+  r = todoCall(st, 'u-riki', 'todo.save', { id: 'kg3', judul: 'Dokter 2', tanggal: '2026-11-24' });
+  eq('ke_gcal tanpa input saat ubah: ikut data lama', r.todo.ke_gcal, false);
+})();
+
 // ---------------------------------------------------------------- todo: ubah waktu, hapus waktu, hapus to-do
 (function () {
   var st = todoStore();
@@ -687,6 +710,10 @@ function komCall(st, uid, action, payload) {
   eq('komitmen.lihat juga definisi Selingkuh', by[16].lihat_juga.join(','), '4');
   eq('komitmen.lihat juga definisi Lawan jenis (ayat + keterangan)', by[17].lihat_juga.join(','), '3,4');
   eq('komitmen.lihat juga hanya untuk definisi', by[4].lihat_juga.length, 0);
+  // bahasan terkait: dua arah (definisi <-> bahasan yang memakainya)
+  eq('komitmen.terkait: bahasan 4 menunjuk definisi yang dipakai', by[4].terkait.indexOf(16) >= 0 && by[4].terkait.indexOf(17) >= 0, true);
+  eq('komitmen.terkait: definisi Selingkuh menunjuk bahasan 4', by[16].terkait.indexOf(4), by[16].terkait.indexOf(4) >= 0 ? by[16].terkait.indexOf(4) : -2);
+  eq('komitmen.terkait: tidak menunjuk diri sendiri', by[4].terkait.indexOf(4), -1);
   // tidak menyentuh kalender
   eq('komitmen.tidak membuat event kalender', Object.keys(st.calendar.events).length, 0);
   // riwayat

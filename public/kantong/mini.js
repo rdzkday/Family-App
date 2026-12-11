@@ -15,7 +15,7 @@ function kmMuatDetail(id) {
   return rpc('km.get', { id: id }).then(function (v) { KM.detail[id] = v; KM.err = ''; }, function (e) { KM.err = tbErr(e); })
     .then(function () { if (view === KmView) KmView.render($('#view')); });
 }
-function kmSetView(v) { KM.detail[v.km.id] = v; KM.list = null; if (view === KmView) KmView.render($('#view')); }
+function kmSetView(v) { KM.detail[v.km.id] = v; KM.list = null; if (view === KmView) KmView.render($('#view')); if (KM.onUbah) KM.onUbah(v); }   // onUbah: kartu Beranda
 function kmNama(v, id) {
   if (id === C.KM.KAS) return 'Kas ' + v.km.nama;
   var m = v.member.filter(function (x) { return x.id === id; })[0]; return m ? m.nama : '?';
@@ -27,6 +27,9 @@ var KmView = {
     if (!el) return;
     this.aktif = tbAktif('kantong_mini');
     if (!this.aktif) return tbMati(el, 'Kantong Mini');
+    // dari kartu Beranda: /kantong/mini/?km=<id> langsung membuka detailnya (sekali)
+    var dariBeranda = /[?&]km=([^&]+)/.exec(location.search);
+    if (dariBeranda && !KM.bukaAwal) { KM.bukaAwal = true; history.replaceState(null, '', location.pathname); KM.tab = 'transaksi'; S.sub = { km: decodeURIComponent(dariBeranda[1]) }; }   // tanpa pushState: tombol back HP kembali ke Beranda
     if (S.sub && S.sub.km) return this.detail(el, S.sub.km);
     if (!KM.list && !KM.muat && !KM.err) kmMuatList();
     var head = tbHead('Kantong Mini', 'Dompet acara & proyek, bisa rame-rame');
@@ -263,7 +266,7 @@ function kmTxSheet(v, init) {
             var ikut = f.ke_bagi.hasOwnProperty(m.id);
             var input = f.cara === 'nominal' ? '<input class="input num" style="width:130px" inputmode="numeric" data-bagin="' + esc(m.id) + '" value="' + (ikut && f.ke_bagi[m.id] ? fmt(f.ke_bagi[m.id]) : '') + '" data-rp placeholder="0">'
               : f.cara === 'porsi' ? '<input class="input num" style="width:80px" inputmode="decimal" data-bagin="' + esc(m.id) + '" value="' + (ikut ? f.ke_bagi[m.id] : '') + '" placeholder="0">'
-              : '<span class="num faint">' + (pratinjau[m.id] ? rp(pratinjau[m.id]) : '-') + '</span>';
+              : '<span class="num faint" data-kmprev="' + esc(m.id) + '">' + (pratinjau[m.id] ? rp(pratinjau[m.id]) : '-') + '</span>';
             return '<div class="wallet" style="min-height:48px"><button type="button" class="chip" data-ktikut="' + esc(m.id) + '" aria-pressed="' + ikut + '">' + esc(m.nama) + '</button><span class="main"></span>' + (ikut ? input : '') + '</div>';
           }).join('') + '</div>';
       }
@@ -296,7 +299,11 @@ function kmTxSheet(v, init) {
         if (f.cara === 'satu') { f.ke_bagi = {}; f.ke_bagi[x] = 1; return; }
         if (f.ke_bagi.hasOwnProperty(x)) delete f.ke_bagi[x]; else f.ke_bagi[x] = f.cara === 'nominal' ? 0 : 1;
       });
-      var nom = $('#kt-nom', sh.el); if (f.tipe === 'keluar' && f.cara === 'rata') nom.addEventListener('change', function () { baca(); draw(); });
+      // pratinjau bagi rata diperbarui di tempat (bukan gambar ulang): gambar ulang saat blur membuat tap pertama di Simpan hilang
+      var nom = $('#kt-nom', sh.el); if (f.tipe === 'keluar' && f.cara === 'rata') nom.addEventListener('input', function () {
+        var pv = C.KM.bagi(nilaiRp(sh.el, 'kt-nom'), { cara: f.cara, ke: f.ke_bagi }, ids);
+        $$('[data-kmprev]', sh.el).forEach(function (x) { var n = pv[x.getAttribute('data-kmprev')]; x.textContent = n ? rp(n) : '-'; });
+      });
       $('#kt-simpan', sh.el).onclick = function () {
         baca();
         var err = $('#kt-err', sh.el);
@@ -325,4 +332,5 @@ function kmTxDetail(v, t) {
   });
 }
 
-daftarHalaman('kantong', [['mini', 'Kantong Mini', KmView]]);
+// juga dimuat di Beranda (kartu Kantong Mini memakai kmTxSheet): jangan menimpa tab Kantong di sana
+if (PAGE === 'kantong') daftarHalaman('kantong', [['mini', 'Kantong Mini', KmView]]);

@@ -114,7 +114,6 @@
   function babOf(id) { return (S.data.bab || []).filter(function (b) { return b.id === id; })[0]; }
   function lolosFilter(p) {
     switch (S.filter) {
-      case 'pranikah': return p.status !== 'dicabut' && p.sumber_asal === 'pranikah';
       case 'usulan': return p.status === 'usulan' || p.ada_usulan;
       case 'dicabut': return p.status === 'dicabut';
       default: return p.status !== 'dicabut';
@@ -133,7 +132,7 @@
     return s && s.jenis === 'evaluasi' ? s.judul : 'Evaluasi';
   }
   function lokasiLabel(l) {
-    return { nomor: 'nomor pasal', judul: 'di judul', kata_kunci: 'di kata kunci', rujukan: 'di rujukan asli', keterangan: 'di keterangan', pembuka: 'di teks pasal' }[l.di] ||
+    return { judul: 'di judul', kata_kunci: 'di kata kunci', rujukan: 'di rujukan asli', keterangan: 'di keterangan', pembuka: 'di teks' }[l.di] ||
       (l.di === 'ayat' ? 'di ayat (' + (l.idx + 1) + ')' : '');
   }
   // highlight: cocokkan versi ternormalisasi (tanpa huruf besar/aksen) lalu petakan balik ke teks asli
@@ -166,6 +165,56 @@
     if (pos > 48) { var s = t.lastIndexOf(' ', pos - 30); return '…' + t.slice(s > 0 ? s + 1 : pos - 30); }
     return t;
   }
+  // ---- catatan kaki: istilah definisi di dalam teks jadi pemicu, isinya tampil sebagai catatan kaki ----
+  function istilahDef(exclId) {
+    var out = [];
+    S.data.pasal.forEach(function (d) {
+      if (d.tipe !== 'definisi' || d.status !== 'berlaku' || d.id === exclId) return;
+      var kata = [d.judul.replace(/\([^)]*\)/g, ' ').replace(/^\[[^\]]*\]\s*/, '').trim()], k = /\(([^)]+)\)/.exec(d.judul);
+      if (k) kata.push(k[1].trim());
+      kata.forEach(function (t) { if (t.length >= 3) out.push({ kata: t, def: d }); });
+    });
+    return out.sort(function (a, b) { return b.kata.length - a.kata.length; });
+  }
+  function fnTeks(text, q, ctx) {
+    text = String(text == null ? '' : text);
+    if (!ctx || !ctx.terms.length) return hl(text, q);
+    var hits = [];
+    ctx.terms.forEach(function (t) {
+      var re = new RegExp('(^|[^A-Za-z0-9])(' + t.kata.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![A-Za-z0-9])', 'gi'), m;
+      while ((m = re.exec(text))) {
+        var a = m.index + m[1].length, b = a + m[2].length;
+        if (!hits.some(function (h) { return a < h.b && b > h.a; })) hits.push({ a: a, b: b, def: t.def });
+        if (re.lastIndex === m.index) re.lastIndex++;
+      }
+    });
+    hits.sort(function (x, y) { return x.a - y.a; });
+    var out = '', pos = 0;
+    hits.forEach(function (h) {
+      var n = ctx.order.indexOf(h.def.id); if (n < 0) { ctx.order.push(h.def.id); n = ctx.order.length - 1; }
+      out += hl(text.slice(pos, h.a), q) + '<button type="button" class="fn" data-fn="' + esc(h.def.id) + '" aria-label="Arti ' + esc(h.def.judul) + ', catatan kaki ' + (n + 1) + '">' + hl(text.slice(h.a, h.b), q) + '<sup>' + (n + 1) + '</sup></button>';
+      pos = h.b;
+    });
+    return out + hl(text.slice(pos), q);
+  }
+  function fnDaftar(ctx) {
+    if (!ctx || !ctx.order.length) return '';
+    return '<aside class="fn-list" aria-label="Catatan kaki"><div class="lbl">Catatan kaki · arti istilah</div><ol>' + ctx.order.map(function (id, i) {
+      var d = S.data.pasal.filter(function (x) { return x.id === id; })[0];
+      return '<li id="fn-' + (i + 1) + '"><b>' + esc(d.judul) + '</b> ' + esc(d.ayat.join(' ')) + ' <a href="#p/' + d.nomor + '">Buka</a></li>';
+    }).join('') + '</ol></aside>';
+  }
+  function bukaFootnote(d) {
+    var sh = bukaSheet(d.judul, '<ol class="ayat">' + d.ayat.map(function (a, i) { return '<li><span class="n">' + (d.ayat.length > 1 ? '(' + (i + 1) + ')' : '') + '</span><p>' + esc(a) + '</p></li>'; }).join('') + '</ol>' +
+      '<p><a class="link" href="#p/' + d.nomor + '" data-buka>Buka definisi lengkap</a></p>');
+    $('[data-buka]', sh.el).addEventListener('click', function () { sh.tutup(true); });
+  }
+  function bahasan(n) { return S.data.pasal.filter(function (x) { return x.nomor === n; })[0]; }
+  function labelBab(p) { // pengganti "Pasal N": nama bab / jenis dokumen
+    if (p.sumber_asal === 'pranikah') return p.rujukan_asli || 'Perjanjian Pranikah';
+    if (p.tipe === 'definisi') return 'Definisi';
+    var b = babOf(p.bab_id); return b ? b.judul : '';
+  }
   function tags(p, besar) {
     var h = '';
     if (p.sumber_asal === 'pranikah') h += '<span class="tag">' + ICON.lock + 'Pranikah</span>';
@@ -187,14 +236,13 @@
       var l = hit.lokasi.filter(function (x) { return x.di === 'ayat' || x.di === 'keterangan' || x.di === 'pembuka'; })[0];
       if (l) snip = potong(l.di === 'ayat' ? p.ayat[l.idx] : l.di === 'pembuka' ? p.pembuka : p.keterangan[l.idx].isi, q);
       lok = lokasiLabel(hit.lokasi[0]);
-      if (hit.lokasi[0].di === 'nomor' && hit.lokasi[1]) lok = '';
     }
     var cur = String(currentNomor()) === String(p.nomor);
     return '<a class="row' + (p.status === 'usulan' ? ' usulan' : '') + (p.status === 'dicabut' ? ' dicabut' : '') + '" href="#p/' + p.nomor + '"' +
       (cur ? ' aria-current="true"' : '') + (hit ? ' data-fokus="' + esc(JSON.stringify(hit.lokasi[0])) + '"' : '') + '>' +
-      '<div class="r1"><span class="no">' + hl('Pasal ' + p.nomor, hit && hit.tingkat === 0 ? String(p.nomor) : '') + '</span><span class="jd">' + hl(p.judul, q) + '</span>' + tags(p) + '</div>' +
+      '<div class="r1"><span class="jd">' + hl(p.judul, q) + '</span>' + tags(p) + '</div>' +
       (snip ? '<p class="snip">' + hl(snip, q) + '</p>' : '') +
-      '<div class="meta">' + (lok ? '<span class="lok">' + esc(lok) + '</span>' : '') + '<span>' + esc(waktuLabel(p)) + '</span></div></a>';
+      '<div class="meta">' + (hit && labelBab(p) ? '<span>' + esc(labelBab(p)) + '</span>' : '') + (lok ? '<span class="lok">' + esc(lok) + '</span>' : '') + '<span>' + esc(waktuLabel(p)) + '</span></div></a>';
   }
   function listBab(items) {
     var by = {}; items.forEach(function (p) { (by[p.bab_id] = by[p.bab_id] || []).push(p); });
@@ -202,73 +250,63 @@
     Object.keys(by).forEach(function (id) { if (urut.indexOf(id) < 0) urut.push(id); });
     return urut.filter(function (id) { return by[id]; }).map(function (id) {
       var b = babOf(id);
-      return '<section class="bab" aria-label="' + esc(b ? 'Bab ' + b.nomor + ' ' + b.judul : 'Tanpa bab') + '"><h2 class="bab-h">' + esc(b ? 'Bab ' + b.nomor + ' – ' + b.judul : 'Tanpa bab') + '</h2>' +
+      return '<section class="bab" aria-label="' + esc(b ? b.judul : 'Lainnya') + '"><h2 class="bab-h">' + esc(b ? b.judul : 'Lainnya') + '</h2>' +
         '<div class="rows">' + by[id].map(function (p) { return rowHtml(p); }).join('') + '</div></section>';
     }).join('');
   }
-  function hurufAwal(s) { var c = C.normCari(String(s).replace(/^\[[^\]]*\]\s*/, '')).charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : '#'; }
-  function listAz(items) {
-    var defs = items.filter(function (p) { return p.tipe === 'definisi'; })
-      .sort(function (a, b) { return C.normCari(a.judul).localeCompare(C.normCari(b.judul), 'id'); });
-    if (!defs.length) return '<div class="km-empty"><p>Belum ada definisi di daftar ini.</p></div>';
-    var by = {}; defs.forEach(function (p) { var h = hurufAwal(p.judul); (by[h] = by[h] || []).push(p); });
-    var huruf = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('');
-    return '<div class="az"><div class="az-list">' + huruf.filter(function (h) { return by[h]; }).map(function (h) {
-      return '<section class="bab"><h2 class="az-h" id="az-' + (h === '#' ? 'lain' : h) + '">' + h + '</h2><div class="rows">' + by[h].map(function (p) { return rowHtml(p); }).join('') + '</div></section>';
-    }).join('') + '</div><nav class="az-index" aria-label="Indeks huruf">' + huruf.map(function (h) {
-      return '<button type="button" data-az="' + (h === '#' ? 'lain' : h) + '"' + (by[h] ? '' : ' disabled') + ' aria-label="Huruf ' + h + '">' + h + '</button>';
-    }).join('') + '</nav></div>';
+  function listPranikah(items) {
+    if (!items.length) return '<div class="km-empty"><p>Belum ada isi perjanjian pranikah di sini.</p></div>';
+    return '<p class="info-doc">Dokumen terpisah: teks asli perjanjian pranikah. Tidak bisa diubah, bisa diberi keterangan.</p>' + listBab(items);
   }
   function hasilCari() {
     var semua = S.data.pasal, hits = C.cariKomitmen(semua, S.q).filter(function (h) { return lolosFilter(h.pasal); });
-    var n = C.nomorDariKueri(S.q), note = '';
-    if (n && !hits.some(function (h) { return h.tingkat === 0; })) {
-      var ada = semua.filter(function (p) { return p.nomor === n; })[0];
-      if (!ada) note = 'Pasal ' + n + ' tidak ada.';
-      else if (ada.status === 'dicabut') note = 'Pasal ' + n + ' sudah dicabut. <a href="#p/' + n + '">Lihat arsipnya</a>';
-      else note = 'Pasal ' + n + ' tidak masuk filter ini. <a href="#p/' + n + '">Buka Pasal ' + n + '</a>';
-    }
+    var note = '';
     var html = note ? '<div class="km-note" role="status">' + note + '</div>' : '';
     if (!hits.length) {
-      if (!note) html += emptyIl('kosong-pencarian', 'Tidak ada pasal tentang “' + esc(S.q) + '”.', { cls: 'km-empty', role: 'status', size: 'sm',
-        extra: '<p><button type="button" class="link" id="usul-dari-cari">Jadikan usulan pasal baru</button></p>' });
+      if (!note) html += emptyIl('kosong-pencarian', 'Tidak ada bahasan tentang “' + esc(S.q) + '”.', { cls: 'km-empty', role: 'status', size: 'sm',
+        extra: '<p><button type="button" class="link" id="usul-dari-cari">Jadikan usulan bahasan baru</button></p>' });
       return html;
     }
-    return html + '<p class="bab-h" role="status">' + hits.length + ' pasal ditemukan</p><div class="rows">' + hits.map(function (h) { return rowHtml(h.pasal, h); }).join('') + '</div>';
+    return html + '<p class="bab-h" role="status">' + hits.length + ' bahasan ditemukan</p><div class="rows">' + hits.map(function (h) { return rowHtml(h.pasal, h); }).join('') + '</div>';
   }
   function itemsHtml() {
     if (!S.data) return S.offlinePertama ? emptyIl('status-offline', esc(S.status), { cls: 'km-empty' })
       : '<div class="km-empty"><p>' + esc(S.status || 'Memuat…') + '</p></div>';
     if (!S.data.pasal.length) {
-      return emptyIl('kosong-komitmen', 'Belum ada kesepakatan. Tulis yang pertama lewat <b>+ Pasal baru</b>.', { cls: 'km-empty' });
+      return emptyIl('kosong-komitmen', 'Belum ada kesepakatan. Tulis yang pertama lewat <b>+ Bahasan baru</b>.', { cls: 'km-empty' });
     }
     if (S.q.trim()) return hasilCari();
-    var def = S.tab === 'definisi';
-    var items = S.data.pasal.filter(function (p) { return lolosFilter(p) && (p.tipe === 'definisi') === def; });
+    var pra = S.tab === 'pranikah';
+    var items = S.data.pasal.filter(function (p) {
+      if (!lolosFilter(p)) return false;
+      if (pra) return p.sumber_asal === 'pranikah';
+      // definisi tampil sebagai catatan kaki; di daftar hanya muncul saat masih usulan / sudah dicabut
+      return p.sumber_asal !== 'pranikah' && (p.tipe !== 'definisi' || S.filter !== 'semua');
+    });
     if (!items.length) return '<div class="km-empty"><p>' + ({ usulan: 'Tidak ada usulan yang menunggu.', dicabut: 'Belum ada yang dicabut.' }[S.filter] ||
-      (def ? 'Belum ada definisi.' : 'Belum ada kesepakatan di sini.')) + '</p></div>';
-    return def ? listAz(items) : listBab(items);
+      (pra ? 'Belum ada perjanjian pranikah di sini.' : 'Belum ada kesepakatan di sini.')) + '</p></div>';
+    return pra ? listPranikah(items) : listBab(items);
   }
   function jumlahLabel(d) {
-    var k = 0, f = 0;
-    d.pasal.forEach(function (p) { if (p.status === 'berlaku') { if (p.tipe === 'definisi') f++; else k++; } });
-    return k + ' kesepakatan · ' + f + ' definisi berlaku';
+    var k = 0, f = 0, pr = 0;
+    d.pasal.forEach(function (p) { if (p.status === 'berlaku') { if (p.sumber_asal === 'pranikah') pr++; else if (p.tipe === 'definisi') f++; else k++; } });
+    return k + ' kesepakatan · ' + f + ' catatan kaki' + (pr ? ' · ' + pr + ' pranikah' : '') + ' berlaku';
   }
   function listHtml() {
-    var d = S.data, FIL = [['semua', 'Semua'], ['pranikah', 'Pranikah'], ['usulan', 'Usulan'], ['dicabut', 'Dicabut']];
+    var d = S.data, FIL = [['semua', 'Semua'], ['usulan', 'Usulan'], ['dicabut', 'Dicabut']];
     return '<header class="ph"><a class="ph-back" href="../" aria-label="Kembali ke Beranda">' + ICON.back + '</a>' +
       '<div class="ph-text"><h1>Komitmen</h1><p class="ph-sub">' + (d ? jumlahLabel(d) : '&nbsp;') + '</p></div>' +
       (S.status ? '<span class="km-status" role="status">' + esc(S.status) + '</span>' : '') + '</header>' +
       lembarDaftarHtml(d) +
-      '<form class="km-search" role="search" id="cari-form"><label for="cari" class="hidden">Cari pasal</label>' + ICON.search +
-      '<input class="input" id="cari" type="search" placeholder="Cari kata atau nomor pasal" autocomplete="off" enterkeyhint="search" value="' + esc(S.q) + '">' +
+      '<form class="km-search" role="search" id="cari-form"><label for="cari" class="hidden">Cari bahasan</label>' + ICON.search +
+      '<input class="input" id="cari" type="search" placeholder="Cari kata" autocomplete="off" enterkeyhint="search" value="' + esc(S.q) + '">' +
       '<button type="button" class="clear' + (S.q ? '' : ' hidden') + '" id="cari-x" aria-label="Hapus pencarian">' + ICON.x + '</button></form>' +
       '<div class="chips" role="group" aria-label="Filter">' + FIL.map(function (f) {
         return '<button type="button" class="chip" data-filter="' + f[0] + '" aria-pressed="' + (S.filter === f[0]) + '">' + f[1] + '</button>';
       }).join('') + '</div>' +
-      (S.q.trim() ? '' : '<div class="seg" role="group" aria-label="Modul"><button type="button" data-tab="kesepakatan" aria-pressed="' + (S.tab !== 'definisi') + '">Kesepakatan</button>' +
-        '<button type="button" data-tab="definisi" aria-pressed="' + (S.tab === 'definisi') + '">Definisi A–Z</button></div>') +
-      '<button type="button" class="btn baru" id="pasal-baru"' + (S.data ? '' : ' disabled') + '>+ Pasal baru</button>' +
+      (S.q.trim() ? '' : '<div class="seg" role="group" aria-label="Modul"><button type="button" data-tab="kesepakatan" aria-pressed="' + (S.tab !== 'pranikah') + '">Kesepakatan</button>' +
+        '<button type="button" data-tab="pranikah" aria-pressed="' + (S.tab === 'pranikah') + '">Pranikah</button></div>') +
+      '<button type="button" class="btn baru" id="pasal-baru"' + (S.data ? '' : ' disabled') + '>+ Bahasan baru</button>' +
       '<div id="items">' + itemsHtml() + '</div>';
   }
 
@@ -278,15 +316,18 @@
     var p = S.data && S.data.pasal.filter(function (x) { return x.nomor === n; })[0];
     if (!p) {
       return '<div class="pasal"><div class="pasal-top"><a class="back" href="#" aria-label="Kembali ke daftar">' + ICON.back + '</a></div>' +
-        (S.data ? '<p class="km-empty">Pasal ' + n + ' tidak ada.</p>' : '<p class="km-empty">Memuat…</p>') + '</div>';
+        (S.data ? '<p class="km-empty">Bahasan ini tidak ada.</p>' : '<p class="km-empty">Memuat…</p>') + '</div>';
     }
     var q = S.fokus ? S.q : '', sah = S.data.pengesahan[p.pengesahan_id], w = waktuLabel(p);
+    var fx = { terms: istilahDef(p.id), order: [] };
     var info = '';
-    if (p.sumber_asal === 'pranikah') info += '<p class="info">Teks asli perjanjian pranikah. Tidak bisa diubah, bisa diberi keterangan.</p>';
+    if (p.sumber_asal === 'pranikah') info += '<p class="info">Dokumen perjanjian pranikah, terpisah dari kesepakatan kita. Teks asli tidak bisa diubah, bisa diberi keterangan.</p>';
     if (p.status === 'usulan') info += '<p class="info kuning">Usulan. Belum berlaku sampai ditandatangani berdua.</p>';
     else if (p.ada_usulan) info += '<p class="info kuning">Ada usulan perubahan yang menunggu tanda tangan.</p>';
     if (p.status === 'dicabut' && p.dicabut) info += '<p class="info">Dicabut ' + esc(tgl(p.dicabut.tanggal)) + (p.dicabut.alasan ? ' · Alasan: ' + esc(p.dicabut.alasan) : '') + '</p>';
-    var lihat = (p.lihat_juga || []).length ? '<div class="lihat">Lihat juga: ' + p.lihat_juga.map(function (x) { return '<a href="#p/' + x + '">Pasal ' + x + '</a>'; }).join(', ') + '</div>' : '';
+    var lihat = (p.terkait || []).length ? '<div class="lihat">Bahasan terkait: ' + p.terkait.map(function (x) {
+      var t = bahasan(x); return t ? '<a href="#p/' + x + '">' + esc(t.judul) + (t.sumber_asal === 'pranikah' ? ' (pranikah)' : '') + '</a>' : '';
+    }).filter(Boolean).join(', ') + '</div>' : '';
     var ttd = sah && sah.status === 'sah' ? '<div class="ttd" aria-label="' + esc('Disahkan ' + tgl(p.berlaku_sejak) + ' oleh ' + namaPasangan()) + '">' +
       '<figure>' + ttdSvg(sah.ttd_riki) + '<figcaption>' + esc(namaSlot('riki')) + '</figcaption></figure>' +
       '<figure>' + ttdSvg(sah.ttd_febie) + '<figcaption>' + esc(namaSlot('febie')) + '</figcaption></figure></div>' : '';
@@ -300,26 +341,26 @@
       var l = lembarById(id); return l ? '<a class="btn small kuning" href="#s/' + esc(id) + '">' + ICON.pen + 'Buka lembar: ' + esc(l.judul) + '</a>' : '';
     }).join('');
     var tunda = (p.ditunda || []).length ? '<div class="tunda"><div class="lbl">Ditunda ke evaluasi berikutnya</div>' + p.ditunda.map(function (t) {
-      return '<div class="tunda-i"><span>' + esc({ ubah: 'Perubahan', cabut: 'Pencabutan', baru: 'Pasal baru', keterangan: 'Keterangan' }[t.jenis] || 'Usulan') +
+      return '<div class="tunda-i"><span>' + esc({ ubah: 'Perubahan', cabut: 'Pencabutan', baru: 'Bahasan baru', keterangan: 'Keterangan' }[t.jenis] || 'Usulan') +
         (t.alasan ? ': ' + esc(t.alasan) : '') + '</span><button type="button" class="btn small ghost" data-ulang="' + esc(t.id) + '">Ajukan lagi</button></div>';
     }).join('') + '</div>' : '';
-    return '<article class="pasal' + (p.status === 'dicabut' ? ' dicabut' : '') + '" aria-labelledby="pasal-judul">' +
-      '<div class="pasal-top"><a class="back" href="#" aria-label="Kembali ke daftar">' + ICON.back + '</a><span class="no">Pasal ' + p.nomor +
-      (p.tipe === 'definisi' ? ' · Definisi' : babOf(p.bab_id) ? ' · Bab ' + esc(babOf(p.bab_id).nomor) : '') + '</span></div>' +
+    var html = '<article class="pasal' + (p.status === 'dicabut' ? ' dicabut' : '') + '" aria-labelledby="pasal-judul">' +
+      '<div class="pasal-top"><a class="back" href="#" aria-label="Kembali ke daftar">' + ICON.back + '</a><span class="no">' + esc(labelBab(p)) + '</span></div>' +
       '<h2 id="pasal-judul">' + hl(p.judul, q) + '</h2><div class="tags">' + tags(p, true) + '</div>' +
       (p.rujukan_asli ? '<div class="rujukan">' + hl(p.rujukan_asli, q) + '</div>' : '') + info +
-      (p.pembuka ? '<p class="pembuka" id="pembuka">' + hl(p.pembuka, q) + '</p>' : '') +
+      (p.pembuka ? '<p class="pembuka" id="pembuka">' + fnTeks(p.pembuka, q, fx) + '</p>' : '') +
       '<ol class="ayat">' + p.ayat.map(function (a, i) {
-        return '<li id="ayat-' + i + '"><span class="n">(' + (i + 1) + ')</span><p>' + hl(a, q) + '</p></li>';
+        return '<li id="ayat-' + i + '"><span class="n">(' + (i + 1) + ')</span><p>' + fnTeks(a, q, fx) + '</p></li>';
       }).join('') + '</ol>' +
       p.keterangan.map(function (k, i) {
-        return '<div class="ket" id="ket-' + i + '"><div class="lbl">Keterangan · disahkan ' + esc(tgl(k.berlaku_sejak)) + '</div><p>' + hl(k.isi, q) + '</p>' +
+        return '<div class="ket" id="ket-' + i + '"><div class="lbl">Keterangan · disahkan ' + esc(tgl(k.berlaku_sejak)) + '</div><p>' + fnTeks(k.isi, q, fx) + '</p>' +
           (bisaUsul ? '<div class="ket-acts"><button type="button" class="link" data-ket-ganti="' + esc(k.id) + '">Ganti</button><button type="button" class="link" data-ket-cabut="' + esc(k.id) + '">Cabut</button></div>' : '') + '</div>';
-      }).join('') + lihat + tunda +
+      }).join('') + '<!--FN-->' + lihat + tunda +
       '<div class="pasal-foot"><div class="m">' + (w ? '<b>' + esc(w) + '</b>' : '') + (p.versi ? ' · Versi ' + p.versi : '') + ' · ' + esc(sumberLabel(p)) +
       (sah && sah.status === 'sah' ? '<br>Disahkan ' + esc(tgl(p.berlaku_sejak)) + ' · ' + esc(namaPasangan()) : '') + '</div>' + ttd + '</div>' +
       '<div class="pasal-acts">' + lembarLink + tarik + acts.map(function (a) { return '<button type="button" class="btn small" data-pact="' + a[0] + '" data-id="' + esc(p.id) + '">' + a[1] + '</button>'; }).join('') +
       (p.ada_usulan && p.status === 'berlaku' ? '<span class="cap">Selesaikan usulan yang ada dulu sebelum mengusulkan perubahan lain.</span>' : '') + '</div></article>';
+    return html.replace('<!--FN-->', fnDaftar(fx));
   }
   function users() { return (boot && boot.users) || [{ id: 'riki', nama: 'Riki', buku: 'riki' }, { id: 'istri', nama: 'Febie', buku: 'istri' }]; }
   function namaSlot(slot) { var u = users().filter(function (x) { return C.slotTtd(x) === slot; })[0]; return u ? u.nama : (slot === 'riki' ? 'Riki' : 'Febie'); }
@@ -332,21 +373,20 @@
     var babs = S.data.bab || [];
     var scrim = document.createElement('div'); scrim.className = 'scrim';
     var sh = document.createElement('div'); sh.className = 'sheet km-form'; sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true'); sh.setAttribute('aria-labelledby', 'fb-h');
-    var nomorBaru = S.data.pasal.reduce(function (m, p) { return Math.max(m, p.nomor); }, 0) + 1;   // perkiraan; nomor final dari server
-    sh.innerHTML = '<div class="grab"></div><div class="sheet-h"><h3 id="fb-h">Pasal baru</h3><button type="button" class="iconbtn" data-close aria-label="Tutup">' + ICON.x + '</button></div>' +
-      '<p class="fb-sub">Akan jadi <b>Pasal ' + nomorBaru + '</b> berstatus Usulan. Berlaku setelah ditandatangani berdua.</p>' +
+    sh.innerHTML = '<div class="grab"></div><div class="sheet-h"><h3 id="fb-h">Bahasan baru</h3><button type="button" class="iconbtn" data-close aria-label="Tutup">' + ICON.x + '</button></div>' +
+      '<p class="fb-sub">Disimpan sebagai <b>Usulan</b>. Berlaku setelah ditandatangani berdua.</p>' +
       '<form id="fb" novalidate>' +
-      '<div class="field"><span class="lbl">Jenis</span><div class="seg" role="group" aria-label="Jenis pasal">' +
-        '<button type="button" data-tipe="kesepakatan">Kesepakatan</button><button type="button" data-tipe="definisi">Definisi</button></div></div>' +
+      '<div class="field"><span class="lbl">Jenis</span><div class="seg" role="group" aria-label="Jenis bahasan">' +
+        '<button type="button" data-tipe="kesepakatan">Kesepakatan</button><button type="button" data-tipe="definisi">Definisi (catatan kaki)</button></div></div>' +
       '<div class="field"><label for="fb-judul" id="fb-judul-l"></label><input class="input" id="fb-judul" maxlength="120" autocomplete="off" value="' + esc(awal.judul || '') + '"></div>' +
-      '<div class="field" id="fb-bab-w"><label for="fb-bab">Bab</label><select class="input" id="fb-bab">' +
-        babs.map(function (b) { return '<option value="' + esc(b.id) + '">Bab ' + esc(b.nomor) + ' – ' + esc(b.judul) + '</option>'; }).join('') +
+      '<div class="field" id="fb-bab-w"><label for="fb-bab">Bab (topik)</label><select class="input" id="fb-bab">' +
+        babs.map(function (b) { return '<option value="' + esc(b.id) + '">' + esc(b.judul) + '</option>'; }).join('') +
         '<option value="__baru">+ Bab baru…</option></select>' +
         '<input class="input hidden" id="fb-bab-baru" placeholder="Nama bab baru, misal Pengasuhan Anak" maxlength="60" autocomplete="off" aria-label="Nama bab baru"></div>' +
       '<div class="field"><span class="lbl" id="fb-ayat-l">Isi ayat</span><div id="fb-ayat"></div>' +
         '<button type="button" class="btn small ghost" id="fb-ayat-add">+ Tambah ayat</button></div>' +
       '<div class="field"><label for="fb-kunci">Kata kunci <span class="opt">(opsional, pisahkan dengan koma)</span></label><input class="input" id="fb-kunci" placeholder="misal: uang, belanja" autocomplete="off"></div>' +
-      '<div class="field"><label for="fb-alasan">Alasan <span class="opt">(opsional)</span></label><input class="input" id="fb-alasan" placeholder="Kenapa pasal ini perlu" autocomplete="off"></div>' +
+      '<div class="field"><label for="fb-alasan">Alasan <span class="opt">(opsional)</span></label><input class="input" id="fb-alasan" placeholder="Kenapa bahasan ini perlu" autocomplete="off"></div>' +
       '<p class="fb-err" id="fb-err" role="alert"></p>' +
       '<button type="submit" class="btn">Simpan sebagai usulan</button></form>';
     document.body.appendChild(scrim); document.body.appendChild(sh);
@@ -396,7 +436,7 @@
           kata_kunci: $('#fb-kunci', sh).value, alasan: $('#fb-alasan', sh).value
         }).then(function (r) {
           tutup(); S.q = ''; S.fokus = null; prevFocus = null;
-          toast('Usulan Pasal ' + r.nomor + ' tersimpan');
+          toast('Usulan “' + $('#fb-judul', sh).value.trim() + '” tersimpan');
           if (location.hash === '#p/' + r.nomor) render(); else location.hash = '#p/' + r.nomor;
         }, function (ex) { errEl.textContent = ex.message; btn.disabled = false; btn.textContent = 'Simpan sebagai usulan'; });
     });
@@ -417,7 +457,7 @@
           '<div class="meta"><span>' + esc(st) + '</span></div></a>';
       }).join('') + '</div></section>';
   }
-  var JENIS_LBL = { baru: 'Pasal baru', ubah: 'Perubahan', cabut: 'Pencabutan' };
+  var JENIS_LBL = { baru: 'Bahasan baru', ubah: 'Perubahan', cabut: 'Pencabutan' };
   function itemLembarHtml(it, l) {
     var ket = it.jenis_item === 'keterangan';
     var lbl = ket ? { baru: 'Keterangan baru', ganti: 'Ganti keterangan', cabut: 'Cabut keterangan' }[it.jenis] : JENIS_LBL[it.jenis];
@@ -427,8 +467,10 @@
     else if (it.sebelum.length) isi = '<div class="bv"><div class="bv-l">Sebelum</div>' + daftar(it.sebelum, 'lama') + '</div><div class="bv"><div class="bv-l">Sesudah</div>' + daftar(it.sesudah, 'baru') + '</div>';
     else isi = '<div class="bv">' + daftar(it.sesudah, 'baru') + '</div>';
     if (it.pembuka) isi = '<p class="pembuka">' + esc(it.pembuka) + '</p>' + isi;
-    return '<div class="li-item"><div class="li-h"><span class="tag kuning">' + esc(lbl) + '</span><a href="#p/' + it.nomor + '" class="li-no">Pasal ' + it.nomor + ' · ' + esc(it.judul) + '</a></div>' + isi +
-      (it.alasan ? '<p class="li-alasan"><b>Alasan:</b> ' + esc(it.alasan) + '</p>' : '') +
+    var tk = ((bahasan(it.nomor) || { terkait: [] }).terkait || []).map(bahasan).filter(function (t) { return t && t.status !== 'dicabut'; });
+    var cek = tk.length ? '<div class="lihat">Cek juga bahasan terkait: ' + tk.map(function (t) { return '<a href="#p/' + t.nomor + '">' + esc(t.judul) + '</a>'; }).join(', ') + '</div>' : '';
+    return '<div class="li-item"><div class="li-h"><span class="tag kuning">' + esc(lbl) + '</span><a href="#p/' + it.nomor + '" class="li-no">' + esc(it.judul) + '</a></div>' + isi +
+      (it.alasan ? '<p class="li-alasan"><b>Alasan:</b> ' + esc(it.alasan) + '</p>' : '') + cek +
       (l.status === 'menunggu' ? '<button type="button" class="btn small ghost" data-defer="' + esc(it.id) + '">Diskusikan dulu</button>' : '') + '</div>';
   }
   function lembarHtml(id) {
@@ -483,7 +525,7 @@
   // ---------- Ubah pasal ----------
   function bukaFormUbah(p) {
     var ayat = p.ayat.slice();
-    var sh = bukaSheet('Ubah Pasal ' + p.nomor, '<p class="fb-sub">Isi lama tetap berlaku sampai perubahan ditandatangani berdua. Nomor pasal tetap ' + p.nomor + '.</p>' +
+    var sh = bukaSheet('Ubah: ' + p.judul, '<p class="fb-sub">Isi lama tetap berlaku sampai perubahan ditandatangani berdua.</p>' +
       '<form novalidate><div class="field"><span class="lbl">Isi ayat</span><div class="fb-ayat-w"></div><button type="button" class="btn small ghost" data-add>+ Tambah ayat</button></div>' +
       '<div class="field"><label for="fu-alasan">Alasan <span class="opt">(wajib, 1 kalimat cukup)</span></label><input class="input" id="fu-alasan" maxlength="200" autocomplete="off" placeholder="Kenapa perlu diubah"></div>' +
       '<p class="fb-err" role="alert"></p><button type="submit" class="btn">Simpan usulan perubahan</button></form>');
@@ -500,27 +542,27 @@
     $('[data-add]', sh.el).addEventListener('click', function () { sync(); ayat.push(''); draw(); var t = $$('textarea', w); t[t.length - 1].focus(); });
     $('form', sh.el).addEventListener('submit', function (e) {
       e.preventDefault(); sync();
-      kirimForm(sh, 'Simpan usulan perubahan', 'komitmen.usul_ubah', { pasal_id: p.id, ayat: ayat, alasan: $('#fu-alasan', sh.el).value }, function (r) { keLembar(r, 'Usulan perubahan Pasal ' + r.nomor + ' tersimpan'); });
+      kirimForm(sh, 'Simpan usulan perubahan', 'komitmen.usul_ubah', { pasal_id: p.id, ayat: ayat, alasan: $('#fu-alasan', sh.el).value }, function (r) { keLembar(r, 'Usulan perubahan tersimpan'); });
     });
     setTimeout(function () { var t = $('textarea', w); if (t) t.focus(); }, 300);
   }
   // ---------- Cabut pasal ----------
   function bukaFormCabut(p) {
-    var sh = bukaSheet('Cabut Pasal ' + p.nomor, '<p class="fb-sub">Pasal tetap ada di arsip "Dicabut" dan nomornya tidak dipakai ulang. Berlaku setelah ditandatangani berdua.</p>' +
-      '<form novalidate><div class="field"><label for="fc-alasan">Alasan <span class="opt">(wajib)</span></label><textarea class="input" id="fc-alasan" rows="3" maxlength="300" placeholder="Kenapa pasal ini dicabut"></textarea></div>' +
+    var sh = bukaSheet('Cabut: ' + p.judul, '<p class="fb-sub">Bahasan tetap ada di arsip "Dicabut". Berlaku setelah ditandatangani berdua.</p>' +
+      '<form novalidate><div class="field"><label for="fc-alasan">Alasan <span class="opt">(wajib)</span></label><textarea class="input" id="fc-alasan" rows="3" maxlength="300" placeholder="Kenapa bahasan ini dicabut"></textarea></div>' +
       '<p class="fb-err" role="alert"></p><button type="submit" class="btn">Usulkan pencabutan</button></form>');
     $('form', sh.el).addEventListener('submit', function (e) {
       e.preventDefault();
-      kirimForm(sh, 'Usulkan pencabutan', 'komitmen.usul_cabut', { pasal_id: p.id, alasan: $('#fc-alasan', sh.el).value }, function (r) { keLembar(r, 'Usulan pencabutan Pasal ' + r.nomor + ' tersimpan'); });
+      kirimForm(sh, 'Usulkan pencabutan', 'komitmen.usul_cabut', { pasal_id: p.id, alasan: $('#fc-alasan', sh.el).value }, function (r) { keLembar(r, 'Usulan pencabutan tersimpan'); });
     });
     setTimeout(function () { $('#fc-alasan', sh.el).focus(); }, 300);
   }
   // ---------- Keterangan: baru / ganti / cabut ----------
   function bukaFormKet(p, jenis, lama) {
     jenis = jenis || 'baru';
-    var judul = { baru: 'Keterangan untuk Pasal ', ganti: 'Ganti keterangan Pasal ', cabut: 'Cabut keterangan Pasal ' }[jenis] + p.nomor;
+    var judul = { baru: 'Keterangan: ', ganti: 'Ganti keterangan: ', cabut: 'Cabut keterangan: ' }[jenis] + p.judul;
     var label = jenis === 'cabut' ? 'Usulkan pencabutan' : 'Simpan usulan keterangan';
-    var sh = bukaSheet(judul, '<p class="fb-sub">' + (jenis === 'cabut' ? 'Keterangan ini akan dicabut setelah ditandatangani berdua.' : 'Menjelaskan cara kalian menjalankan pasal ini tanpa mengubah teks aslinya. Berlaku setelah ditandatangani berdua.') + '</p>' +
+    var sh = bukaSheet(judul, '<p class="fb-sub">' + (jenis === 'cabut' ? 'Keterangan ini akan dicabut setelah ditandatangani berdua.' : 'Menjelaskan cara kalian menjalankan bahasan ini tanpa mengubah teks aslinya. Berlaku setelah ditandatangani berdua.') + '</p>' +
       (lama ? '<div class="ket"><div class="lbl">Keterangan sekarang</div><p>' + esc(lama.isi) + '</p></div>' : '') +
       '<form novalidate>' + (jenis === 'cabut' ? '' : '<div class="field"><label for="fk-isi">' + (jenis === 'ganti' ? 'Keterangan baru' : 'Isi keterangan') + '</label><textarea class="input" id="fk-isi" rows="4" maxlength="2000">' + esc(jenis === 'ganti' ? lama.isi : '') + '</textarea></div>') +
       '<p class="fb-err" role="alert"></p><button type="submit" class="btn">' + label + '</button></form>');
@@ -528,13 +570,13 @@
       e.preventDefault();
       var isi = $('#fk-isi', sh.el);
       kirimForm(sh, label, 'komitmen.usul_keterangan', { pasal_id: p.id, jenis: jenis, menggantikan_id: lama ? lama.id : '', isi: isi ? isi.value : '' },
-        function (r) { keLembar(r, 'Usulan keterangan Pasal ' + r.nomor + ' tersimpan'); });
+        function (r) { keLembar(r, 'Usulan keterangan tersimpan'); });
     });
     setTimeout(function () { var t = $('#fk-isi', sh.el); if (t) t.focus(); }, 300);
   }
   // ---------- Riwayat ----------
   function bukaRiwayat(p) {
-    var sh = bukaSheet('Riwayat Pasal ' + p.nomor, '<div class="rw" aria-live="polite"><p class="fb-sub">Memuat…</p></div>');
+    var sh = bukaSheet('Riwayat: ' + p.judul, '<div class="rw" aria-live="polite"><p class="fb-sub">Memuat…</p></div>');
     var box = $('.rw', sh.el);
     var ST = { berlaku: 'Berlaku', digantikan: 'Digantikan', usulan: 'Usulan', ditunda: 'Ditunda', dicabut: 'Dicabut' };
     baca('komitmen.history', { pasal_id: p.id }).then(function (r) {
@@ -591,7 +633,7 @@
     if (bar) bar.innerHTML = 'Mode demo, data hanya di HP ini.' + (conn ? ' <button type="button" id="demo-keluar">Keluar</button>' : ' <a href="../">Masuk</a>') +
       (adaSimulasi() ? ' <button type="button" id="demo-reset">Reset contoh</button>' : '');
     root.innerHTML = '<div class="km-list">' + listHtml() + '</div><div class="km-detail">' +
-      (n ? pasalHtml(n) : sid ? lembarHtml(sid) : '<div class="km-empty"><p>Pilih pasal untuk membaca isinya.</p></div>') + '</div>';
+      (n ? pasalHtml(n) : sid ? lembarHtml(sid) : '<div class="km-empty"><p>Pilih bahasan untuk membaca isinya.</p></div>') + '</div>';
     bind();
     if (!n && !sid) window.scrollTo(0, y);
   }
@@ -609,9 +651,6 @@
       a.addEventListener('click', function () { try { S.fokus = JSON.parse(a.getAttribute('data-fokus')); } catch (e) { S.fokus = null; } });
     });
     $$('.row:not([data-fokus])', root).forEach(function (a) { a.addEventListener('click', function () { S.fokus = null; }); });
-    $$('[data-az]', root).forEach(function (b) { b.addEventListener('click', function () {
-      var el = document.getElementById('az-' + b.getAttribute('data-az')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }); });
   }
   function bind() {
     var inp = $('#cari');
@@ -620,14 +659,12 @@
       e.preventDefault();
       if (!S.q.trim() || !S.data) return;
       var hits = C.cariKomitmen(S.data.pasal, S.q).filter(function (h) { return lolosFilter(h.pasal); });
-      var n = C.nomorDariKueri(S.q), ada = n && S.data.pasal.filter(function (p) { return p.nomor === n; })[0];
-      if (ada && (!hits.length || hits[0].tingkat !== 0)) { S.fokus = null; location.hash = '#p/' + n; inp.blur(); return; }
       if (hits.length) { S.fokus = hits[0].tingkat === 0 ? null : hits[0].lokasi[0]; location.hash = '#p/' + hits[0].pasal.nomor; inp.blur(); }
     });
     $('#cari-x').addEventListener('click', function () { S.q = ''; S.fokus = null; render(); $('#cari').focus(); });
     $$('[data-filter]', root).forEach(function (b) { b.addEventListener('click', function () { S.filter = b.getAttribute('data-filter'); LS.set('k_km_ui', { filter: S.filter, tab: S.tab }); render(); }); });
     $$('[data-tab]', root).forEach(function (b) { b.addEventListener('click', function () { S.tab = b.getAttribute('data-tab'); LS.set('k_km_ui', { filter: S.filter, tab: S.tab }); render(); }); });
-    var bb = $('#pasal-baru'); if (bb) bb.addEventListener('click', function () { bukaFormBaru({ tipe: S.tab === 'definisi' ? 'definisi' : 'kesepakatan' }); });
+    var bb = $('#pasal-baru'); if (bb) bb.addEventListener('click', function () { bukaFormBaru({ tipe: 'kesepakatan' }); });
     var dk = $('#demo-keluar'); if (dk) dk.addEventListener('click', function () {   // sama dengan Keluar di bar demo halaman lain
       if (!confirm('Keluar dari mode demo?')) return;
       ['k_conn', 'k_boot', 'k_months', 'k_outbox', 'k_demo', 'k_todos', 'k_komitmen', 'k_siklus', 'k_sk_tawar'].forEach(LS.del);
@@ -663,6 +700,9 @@
       }, function (e) { b.disabled = false; toast(e.message); });
     }); });
     $$('[data-sign]', root).forEach(function (b) { b.addEventListener('click', function () { if (l) bukaPadTtd(l, b.getAttribute('data-sign')); }); });
+    $$('[data-fn]', root).forEach(function (b) { b.addEventListener('click', function () {
+      var d = S.data.pasal.filter(function (x) { return x.id === b.getAttribute('data-fn'); })[0]; if (d) bukaFootnote(d);
+    }); });
     bindRows();
   }
   function scrollFokus() {
@@ -691,7 +731,7 @@
   if (!Fitur.jaga('komitmen')) return;
   document.body.insertAdjacentHTML('beforeend', Fitur.navHtml('komitmen'));
   var ui = LS.get('k_km_ui', null);
-  if (ui) { S.filter = ['semua', 'pranikah', 'usulan', 'dicabut'].indexOf(ui.filter) >= 0 ? ui.filter : 'semua'; S.tab = ui.tab === 'definisi' || ui.tab === 'az' ? 'definisi' : 'kesepakatan'; }
+  if (ui) { S.filter = ['semua', 'usulan', 'dicabut'].indexOf(ui.filter) >= 0 ? ui.filter : 'semua'; S.tab = ui.tab === 'pranikah' ? 'pranikah' : 'kesepakatan'; }
   load();
   if (currentNomor() || currentLembar()) scrollFokus();
   // offline: halaman ikut cache service worker yang sama dengan app
