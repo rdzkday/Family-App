@@ -82,7 +82,7 @@ function h(st, u, a, p) { return C.handle(st, u, a, p || {}, NOW); }
 var s = toko();
 var v0 = h(s, FEBIE, 'siklus.list');
 eq('pemilik = istri', [v0.peran, v0.pemilik.nama], ['pemilik', 'Febie']);
-eq('awal: belum aktif, tampil, jadwal dibagikan (default), catatan tidak', [v0.aktif, v0.tampil, v0.bagikan_jadwal, v0.bagikan_catatan], [false, true, true, false]);
+eq('awal: belum aktif, tampil, dibagikan (default, satu saklar)', [v0.aktif, v0.tampil, v0.bagikan_jadwal, v0.bagikan_catatan], [false, true, true, true]);
 var vr0 = h(s, RIKI, 'siklus.list');
 eq('suami = pembaca, belum dibagikan', [vr0.peran, vr0.dibagikan, vr0.siklus.length], ['pembaca', false, 0]);
 eq('pembaca tidak melihat detail pengaturan pemilik', [vr0.aktif, vr0.setuju_at, vr0.bagikan_jadwal], [undefined, undefined, undefined]);
@@ -100,13 +100,11 @@ h(s, FEBIE, 'siklus.save', { id: 's2', mulai: '2026-10-01', akhir: '2026-10-05' 
 h(s, FEBIE, 'siklus.save', { id: 's3', mulai: '2026-10-29' });
 eq('pemilik melihat 3 catatan + catatan teks', h(s, FEBIE, 'siklus.list').siklus.map(function (x) { return x.catatan; }), ['kram hari pertama', '', '']);
 var vr1 = h(s, RIKI, 'siklus.list');
-eq('suami: jadwal dibagikan (default) tanpa catatan teks', [vr1.dibagikan, vr1.catatan_dibagikan, vr1.siklus.length, vr1.siklus[0].catatan], [true, false, 3, '']);
-h(s, FEBIE, 'siklus.atur', { bagikan_catatan: true });
-eq('catatan dibagikan -> suami bisa membaca', h(s, RIKI, 'siklus.list').siklus[0].catatan, 'kram hari pertama');
+eq('suami: dibagikan (default) = seluruh siklus terlihat termasuk catatan', [vr1.dibagikan, vr1.catatan_dibagikan, vr1.siklus.length, vr1.siklus[0].catatan], [true, true, 3, 'kram hari pertama']);
 h(s, FEBIE, 'siklus.atur', { bagikan_jadwal: false });
 var vr2 = h(s, RIKI, 'siklus.list');
 eq('jadwal tidak dibagikan -> suami tidak mendapat apa pun (catatan ikut tertutup)', [vr2.dibagikan, vr2.catatan_dibagikan, vr2.siklus.length], [false, false, 0]);
-h(s, FEBIE, 'siklus.atur', { bagikan_jadwal: true, bagikan_catatan: false });
+h(s, FEBIE, 'siklus.atur', { bagikan_jadwal: true });
 
 // tampil: pilihan masing-masing, tidak memengaruhi yang lain
 h(s, RIKI, 'siklus.atur', { tampil: false });
@@ -117,6 +115,22 @@ h(s, FEBIE, 'siklus.atur', { tampil: false });
 eq('istri juga bisa menyembunyikan untuk dirinya', h(s, FEBIE, 'siklus.list').tampil, false);
 eq('istri sembunyi tidak menutup jadwal suami', h(s, RIKI, 'siklus.list').dibagikan, true);
 h(s, FEBIE, 'siklus.atur', { tampil: true }); h(s, RIKI, 'siklus.atur', { tampil: true });
+
+// catatan harian (aliran, gejala, mood): privat seperti catatan teks
+var hr = { '2026-10-02': { a: 'sedang', g: ['kram', 'mual'], m: 'sensitif' }, '2026-10-03': { a: 'ringan', g: [], m: '' } };
+h(s, FEBIE, 'siklus.save', { id: 's2', mulai: '2026-10-01', akhir: '2026-10-05', harian: hr });
+var f2 = h(s, FEBIE, 'siklus.list').siklus.filter(function (x) { return x.id === 's2'; })[0];
+eq('harian tersimpan', [f2.harian['2026-10-02'].a, f2.harian['2026-10-02'].g, f2.harian['2026-10-02'].m], ['sedang', ['kram', 'mual'], 'sensitif']);
+h(s, FEBIE, 'siklus.save', { id: 's2', mulai: '2026-10-01', akhir: '2026-10-05' });
+eq('harian tetap ada saat simpan tanpa harian', Object.keys(h(s, FEBIE, 'siklus.list').siklus.filter(function (x) { return x.id === 's2'; })[0].harian).length, 2);
+eq('suami melihat harian (dibagikan)', Object.keys(h(s, RIKI, 'siklus.list').siklus.filter(function (x) { return x.id === 's2'; })[0].harian).length, 2);
+h(s, FEBIE, 'siklus.atur', { bagikan_jadwal: false });
+eq('dimatikan: suami tidak melihat harian', h(s, RIKI, 'siklus.list').siklus.length, 0);
+h(s, FEBIE, 'siklus.atur', { bagikan_jadwal: true });
+lempar('harian: pilihan tak dikenal ditolak', function () { h(s, FEBIE, 'siklus.save', { id: 's2', mulai: '2026-10-01', akhir: '2026-10-05', harian: { '2026-10-02': { a: 'banjir' } } }); }, /tidak dikenal/);
+lempar('harian: tanggal di luar masa haid ditolak', function () { h(s, FEBIE, 'siklus.save', { id: 's2', mulai: '2026-10-01', akhir: '2026-10-05', harian: { '2026-10-09': { a: 'ringan' } } }); }, /di luar masa haid/);
+h(s, FEBIE, 'siklus.save', { id: 's2', mulai: '2026-10-01', akhir: '2026-10-02' });
+eq('akhir dipersingkat: harian di luar rentang dibuang', Object.keys(h(s, FEBIE, 'siklus.list').siklus.filter(function (x) { return x.id === 's2'; })[0].harian), ['2026-10-02']);
 
 // validasi simpan
 lempar('suami tidak bisa mencatat', function () { h(s, RIKI, 'siklus.save', { id: 'x1', mulai: '2026-11-10' }); }, /Febie/);

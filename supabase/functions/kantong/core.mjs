@@ -19,7 +19,7 @@ var KantongCore = (function () {
     Transaksi: ['id', 'tanggal', 'tipe', 'nominal', 'buku', 'kategori', 'kantong', 'kantong_tujuan',
       'keterangan', 'reimburse', 'oleh', 'sumber', 'dibuat', 'diubah', 'dihapus', 'terbayar', 'tx_balik'],
     Todo: ['id', 'judul', 'pemilik', 'tanggal', 'jam', 'durasi', 'selesai', 'selesai_oleh',
-      'gcal_event_id', 'gcal_status', 'gcal_error', 'oleh', 'dibuat', 'diubah', 'dihapus', 'tipe', 'isi'],
+      'gcal_event_id', 'gcal_status', 'gcal_error', 'oleh', 'dibuat', 'diubah', 'dihapus', 'tipe', 'isi', 'ke_gcal'],
     // ---- Komitmen (claude/komitmen-brief.md §10) ----
     KomitmenBab: ['id', 'nomor', 'judul', 'urutan', 'dibuat_at', 'dihapus'],
     KomitmenPasal: ['id', 'nomor', 'bab_id', 'tipe', 'judul', 'kata_kunci', 'sumber_asal', 'rujukan_asli', 'terkunci',
@@ -34,7 +34,7 @@ var KantongCore = (function () {
     // Ruang Catat (pribadi): satu baris per hari + satu baris pengaturan per orang. isi = JSON dari app.
     Jurnal: ['id', 'pemilik', 'jenis', 'tanggal', 'isi', 'diubah', 'dihapus'],
     // Siklus (catatan haid istri). Baris dihapus = tombstone: tanggal & catatan dikosongkan.
-    Siklus: ['id', 'pemilik', 'mulai', 'akhir', 'abaikan_jarak', 'catatan', 'dibuat', 'diubah', 'dihapus'],
+    Siklus: ['id', 'pemilik', 'mulai', 'akhir', 'abaikan_jarak', 'catatan', 'dibuat', 'diubah', 'dihapus', 'harian'],
     // pengaturan Siklus per user (id = id user). tampil = pilihan masing-masing; sisanya hanya berarti untuk pemilik.
     SiklusAtur: ['id', 'aktif', 'bagikan_jadwal', 'bagikan_catatan', 'tampil', 'setuju_at', 'versi_teks', 'diubah'],
     // Couple Journaling (sub menu Berdua di Daily Mood). isi = JSON; aturan baca/tulis di cjAksi.
@@ -604,7 +604,9 @@ var KantongCore = (function () {
       tanggal: String(input.tanggal || ''),
       jam: String(input.jam || ''),
       durasi: (input.durasi === undefined || input.durasi === null || input.durasi === '')
-        ? (existing && num(existing.durasi) ? num(existing.durasi) : TODO_DURASI) : Math.round(num(input.durasi))
+        ? (existing && num(existing.durasi) ? num(existing.durasi) : TODO_DURASI) : Math.round(num(input.durasi)),
+      // masuk Google Calendar atau hanya di app. Bawaan: ya (baris lama tanpa kolom ini = ya)
+      ke_gcal: input.ke_gcal === undefined ? (existing ? todoKeGcal(existing) : true) : todoKeGcal(input)
     };
     if (!t.id || t.id.length > 64) throw err('ID to-do tidak valid');
     if (tipe === 'catatan') {
@@ -664,8 +666,9 @@ var KantongCore = (function () {
     if (!spec.seharian) { spec.mulai = t.tanggal + 'T' + t.jam; spec.akhir = addMinutes(t.tanggal, t.jam, spec.durasi); }
     return spec;
   }
+  function todoKeGcal(t) { return !(t.ke_gcal === false || t.ke_gcal === 'false' || t.ke_gcal === 'FALSE' || t.ke_gcal === 0); }
   function todoPerluEvent(t) {
-    if (t.dihapus || !t.tanggal || todoTipe(t) === 'catatan') return false;
+    if (t.dihapus || !t.tanggal || todoTipe(t) === 'catatan' || !todoKeGcal(t)) return false;
     if (bool(t.selesai) && TODO_SELESAI_EVENT === 'hapus') return false;
     return true;
   }
@@ -704,7 +707,8 @@ var KantongCore = (function () {
   }
   function todoEventSama(a, b) {
     return !!a && !!b && a.judul === b.judul && todoTipe(a) === todoTipe(b) && a.pemilik === b.pemilik && a.tanggal === b.tanggal &&
-      a.jam === b.jam && num(a.durasi) === num(b.durasi) && bool(a.selesai) === bool(b.selesai) && !a.dihapus === !b.dihapus;
+      a.jam === b.jam && num(a.durasi) === num(b.durasi) && bool(a.selesai) === bool(b.selesai) && !a.dihapus === !b.dihapus &&
+      todoKeGcal(a) === todoKeGcal(b);
   }
   function liveTodo(db, today) {
     var batas = addDays(today, -TODO_SIMPAN_SELESAI_HARI);
@@ -1387,7 +1391,7 @@ var KantongCore = (function () {
   // ---------- Siklus (catatan haid) ----------
   // Pemilik = user 'istri' (rumah tangga 1); rumah tangga lain: anggota pertama (bukan master). Aturan baca/tulis dijalankan di sini (server), bukan hanya di tampilan:
   //  * pemilik : baca + tulis semua catatannya.
-  //  * pasangan: baca JADWAL hanya kalau Siklus aktif & jadwal dibagikan; catatan hanya kalau catatan juga dibagikan.
+  //  * pasangan: baca SELURUH Siklus (jadwal, perkiraan, catatan, aliran, gejala, mood) hanya kalau Siklus aktif & "bagikan" nyala (bawaan nyala); mati = tidak melihat apa pun.
   //  * tiap user memilih sendiri Siklus ditampilkan atau tidak di app-nya (tampil).
   var SIKLUS_PEMILIK = 'istri';
   function siklusPemilik(db) {
@@ -1400,7 +1404,33 @@ var KantongCore = (function () {
     return anggota ? anggota.id : SIKLUS_PEMILIK;
   }
   var SIKLUS_VERSI_TEKS = 1;        // naikkan kalau teks privasi berubah -> pemilik diminta setuju ulang
-  var SK = { NORMAL_MIN: 21, NORMAL_MAX: 35, BAKU_SIKLUS: 28, BAKU_DURASI: 5, JUMLAH: 6, RENTANG: 2, MAKS_DURASI: 15, CATATAN_MAKS: 300 };
+  var SK = { NORMAL_MIN: 21, NORMAL_MAX: 35, BAKU_SIKLUS: 28, BAKU_DURASI: 5, JUMLAH: 6, RENTANG: 2, MAKS_DURASI: 15, CATATAN_MAKS: 300,
+    // jenis catatan harian (acuan: Flo & Clue): aliran 1 pilihan/hari; gejala & mood boleh lebih dari satu
+    ALIRAN: [['bercak', 'Bercak'], ['ringan', 'Ringan'], ['sedang', 'Sedang'], ['deras', 'Deras'], ['gumpalan', 'Gumpalan']],
+    GEJALA: [['kram', 'Kram perut'], ['sakit_kepala', 'Sakit kepala'], ['nyeri_punggung', 'Nyeri punggung'], ['kembung', 'Kembung'], ['mual', 'Mual'],
+      ['payudara', 'Payudara nyeri'], ['jerawat', 'Jerawat'], ['lelah', 'Lelah'], ['pusing', 'Pusing'], ['nafsu_makan', 'Nafsu makan naik']],
+    MOOD: [['senang', 'Senang'], ['tenang', 'Tenang'], ['sensitif', 'Sensitif'], ['cemas', 'Cemas'], ['sedih', 'Sedih'], ['mudah_marah', 'Mudah marah']] };
+  function skIds(arr) { return arr.map(function (x) { return x[0]; }); }
+  function skBacaHarian(v) {
+    if (v && typeof v === 'object') return v;
+    try { var o = JSON.parse(String(v || '')); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+  }
+  // rapikan catatan harian; strict = lempar error kalau ada isi tak dikenal / di luar rentang, tidak strict = buang diam-diam
+  function skCleanHarian(input, mulai, akhir, today, strict) {
+    var src = skBacaHarian(input), out = {}, maks = akhir || addDays(mulai, SK.MAKS_DURASI - 1);
+    Object.keys(src).sort().forEach(function (d) {
+      var e = src[d] || {};
+      if (!isDate(d) || d < mulai || d > maks || d > today) { if (strict) throw err('Tanggal catatan harian di luar masa haid'); return; }
+      var a = String(e.a || ''), m = String(e.m || ''), g = Array.isArray(e.g) ? e.g.map(String) : [];
+      if (strict && ((a && skIds(SK.ALIRAN).indexOf(a) < 0) || (m && skIds(SK.MOOD).indexOf(m) < 0) ||
+        g.some(function (x) { return skIds(SK.GEJALA).indexOf(x) < 0; }))) throw err('Pilihan catatan harian tidak dikenal');
+      if (skIds(SK.ALIRAN).indexOf(a) < 0) a = '';
+      if (skIds(SK.MOOD).indexOf(m) < 0) m = '';
+      g = g.filter(function (x, i) { return skIds(SK.GEJALA).indexOf(x) >= 0 && g.indexOf(x) === i; });
+      if (a || m || g.length) out[d] = { a: a, g: g, m: m };
+    });
+    return out;
+  }
   // rentang siklus dewasa yang umum 21–35 hari (ACOG; Cleveland Clinic)
   function skSelisih(a, b) {   // jumlah hari dari a ke b
     var pa = a.split('-'), pb = b.split('-');
@@ -1478,7 +1508,7 @@ var KantongCore = (function () {
     return h < SK.NORMAL_MIN || h > SK.NORMAL_MAX ? h : 0;
   }
   var Siklus = { K: SK, selisih: skSelisih, urut: skUrut, jarak: skJarak, ringkas: skRingkas, akhir: skAkhir, perkiraan: skPerkiraan,
-    tanda: skTanda, catatanDi: skCatatanDi, berjalan: skBerjalan, jarakAneh: skJarakAneh };
+    tanda: skTanda, catatanDi: skCatatanDi, berjalan: skBerjalan, jarakAneh: skJarakAneh, bacaHarian: skBacaHarian };
 
   function siklusAturDari(db, uid) {
     var a = byId(db.SiklusAtur || [])[uid];
@@ -1492,14 +1522,14 @@ var KantongCore = (function () {
     var ap = siklusAturDari(db, pemilik), aku = siklusAturDari(db, user.id);
     var u = (db.Users || []).filter(function (x) { return x.id === pemilik; })[0];
     var aktif = ap.aktif && ap.versi_teks >= SIKLUS_VERSI_TEKS;
-    var jadwal = milikku || (aktif && ap.bagikan_jadwal), catatan = milikku || (jadwal && ap.bagikan_catatan);
+    var jadwal = milikku || (aktif && ap.bagikan_jadwal), catatan = jadwal;   // satu saklar: dibagikan = semuanya terlihat
     var rows = !jadwal ? [] : skUrut((db.Siklus || []).filter(function (r) { return r.pemilik === pemilik; })).map(function (r) {
-      return { id: r.id, mulai: r.mulai, akhir: r.akhir || '', abaikan_jarak: bool(r.abaikan_jarak), catatan: catatan ? (r.catatan || '') : '' };
+      return { id: r.id, mulai: r.mulai, akhir: r.akhir || '', abaikan_jarak: bool(r.abaikan_jarak), catatan: catatan ? (r.catatan || '') : '', harian: catatan ? skBacaHarian(r.harian) : {} };
     });
     var v = { peran: milikku ? 'pemilik' : 'pembaca', pemilik: { id: pemilik, nama: u ? u.nama : 'Istri', ada: !!u }, tampil: aku.tampil, versi_wajib: SIKLUS_VERSI_TEKS, siklus: rows };
     if (milikku) {
-      v.aktif = aktif; v.bagikan_jadwal = ap.bagikan_jadwal; v.bagikan_catatan = ap.bagikan_catatan; v.setuju_at = ap.setuju_at; v.versi_teks = ap.versi_teks;
-    } else { v.dibagikan = !!jadwal; v.catatan_dibagikan = !!(jadwal && ap.bagikan_catatan); }
+      v.aktif = aktif; v.bagikan_jadwal = ap.bagikan_jadwal; v.bagikan_catatan = ap.bagikan_jadwal; v.setuju_at = ap.setuju_at; v.versi_teks = ap.versi_teks;
+    } else { v.dibagikan = !!jadwal; v.catatan_dibagikan = !!jadwal; }
     return v;
   }
   function siklusSimpanAtur(store, db, uid, ubah, nowIso) {
@@ -1522,7 +1552,7 @@ var KantongCore = (function () {
       if ('tampil' in payload) ubah.tampil = bool(payload.tampil);
       ['aktif', 'bagikan_jadwal', 'bagikan_catatan', 'setuju'].forEach(function (k) { if (k in payload) hanyaPemilik(); });
       if ('bagikan_jadwal' in payload) ubah.bagikan_jadwal = bool(payload.bagikan_jadwal);
-      if ('bagikan_catatan' in payload) ubah.bagikan_catatan = bool(payload.bagikan_catatan);
+      if ('bagikan_jadwal' in payload) ubah.bagikan_catatan = bool(payload.bagikan_jadwal);   // kolom lama dipertahankan, ikut saklar bagikan
       if (payload.setuju) {
         if (num(payload.setuju) < SIKLUS_VERSI_TEKS) throw err('Teks privasi sudah diperbarui. Baca dan setujui lagi.');
         ubah.setuju_at = nowIso; ubah.versi_teks = num(payload.setuju);
@@ -1559,8 +1589,9 @@ var KantongCore = (function () {
         if (o.mulai === mulai) throw err('Sudah ada catatan yang mulai di tanggal itu');
         if (mulai <= (o.akhir || o.mulai) && ujung >= o.mulai) throw err('Tanggalnya bertabrakan dengan catatan lain');
       });
+      var harian = payload.harian === undefined ? skCleanHarian(ex ? ex.harian : '', mulai, akhir, today, false) : skCleanHarian(payload.harian, mulai, akhir, today, true);
       store.upsert('Siklus', { id: id, pemilik: pemilik, mulai: mulai, akhir: akhir, abaikan_jarak: bool(payload.abaikan_jarak), catatan: cat,
-        dibuat: ex ? ex.dibuat : nowIso, diubah: nowIso, dihapus: '' });
+        dibuat: ex ? ex.dibuat : nowIso, diubah: nowIso, dihapus: '', harian: JSON.stringify(harian) });
       db.Siklus = store.all('Siklus');
       return siklusView(db, user);
     }
@@ -1568,7 +1599,7 @@ var KantongCore = (function () {
       hanyaPemilik();
       var h = byId(db.Siklus || [])[String(payload.id || '')];
       if (h && h.pemilik === pemilik && !h.dihapus) {
-        store.upsert('Siklus', { id: h.id, pemilik: pemilik, mulai: '', akhir: '', abaikan_jarak: false, catatan: '', dibuat: h.dibuat, diubah: nowIso, dihapus: nowIso });
+        store.upsert('Siklus', { id: h.id, pemilik: pemilik, mulai: '', akhir: '', abaikan_jarak: false, catatan: '', dibuat: h.dibuat, diubah: nowIso, dihapus: nowIso, harian: '' });
         db.Siklus = store.all('Siklus');
       }
       return siklusView(db, user);
@@ -1576,7 +1607,7 @@ var KantongCore = (function () {
     if (action === 'siklus.hapus_semua') {
       hanyaPemilik();
       hidup.forEach(function (r) {
-        store.upsert('Siklus', { id: r.id, pemilik: pemilik, mulai: '', akhir: '', abaikan_jarak: false, catatan: '', dibuat: r.dibuat, diubah: nowIso, dihapus: nowIso });
+        store.upsert('Siklus', { id: r.id, pemilik: pemilik, mulai: '', akhir: '', abaikan_jarak: false, catatan: '', dibuat: r.dibuat, diubah: nowIso, dihapus: nowIso, harian: '' });
       });
       db.Siklus = store.all('Siklus');
       siklusSimpanAtur(store, db, pemilik, { aktif: false, bagikan_jadwal: true, bagikan_catatan: false, setuju_at: '', versi_teks: 0 }, nowIso);
@@ -2340,13 +2371,14 @@ var KantongCore = (function () {
     var ids = members.map(function (m) { return m.id; });
     var per = {};
     members.forEach(function (m) { per[m.id] = { masuk: 0, kembali: 0, pakai: 0, bayar: 0, terima: 0, net: 0 }; });
-    var saldo = 0, keluar = 0, perTahap = {}, perKat = {};
+    var saldo = 0, keluar = 0, masuk = 0, perTahap = {}, perKat = {};
     txs.forEach(function (t) {
       var n = num(t.nominal);
-      if (t.tipe === 'topup') { saldo += n; if (per[t.member]) per[t.member].masuk += n; }
+      if (t.tipe === 'topup') { saldo += n; masuk += n; if (per[t.member]) per[t.member].masuk += n; }
       else if (t.tipe === 'keluar') {
         keluar += n;
-        if (t.dibayar && per[t.dibayar]) per[t.dibayar].masuk += n; else saldo -= n;
+        // ditalangi member = dihitung topup member itu (pemasukan kas) + pengeluaran
+        if (t.dibayar && per[t.dibayar]) { per[t.dibayar].masuk += n; masuk += n; } else saldo -= n;
         var bag = kmBagi(n, t.bagi, ids);
         Object.keys(bag).forEach(function (id) { if (per[id]) per[id].pakai += bag[id]; });
         if (t.tahap) perTahap[t.tahap] = (perTahap[t.tahap] || 0) + n;
@@ -2371,13 +2403,13 @@ var KantongCore = (function () {
       return { id: x.id, jenis: x.jenis, induk: x.induk, nama: x.nama, budget: num(x.budget),
         terpakai: x.jenis === 'tahap' ? (perTahap[x.id] || 0) : (perKat[x.id] || 0) };
     });
-    return { saldo: saldo, keluar: keluar, budget: budget, sisa_budget: budget - keluar, per: per, pos: pos,
+    return { saldo: saldo, keluar: keluar, masuk: masuk, budget: budget, sisa_budget: budget - keluar, per: per, pos: pos,
       rencana: kmRencana(net), lunas: !kmRencana(net).length };
   }
   function kmRingkas(db, user, km) {
     var h = kmHitung(km, kmMember(db, km.id), kmTahap(db, km.id), kmTx(db, km.id));
     return { id: km.id, nama: km.nama, jenis: km.jenis, status: km.status, mulai: km.mulai, sampai: km.sampai,
-      pemilik: km.pemilik, milikku: km.pemilik === user.id, saldo: h.saldo, keluar: h.keluar, budget: h.budget,
+      pemilik: km.pemilik, milikku: km.pemilik === user.id, saldo: h.saldo, keluar: h.keluar, masuk: h.masuk, budget: h.budget,
       member: kmMember(db, km.id).length, lunas: h.lunas, dibuat: km.dibuat };
   }
   function kmView(db, user, km) {
@@ -2785,12 +2817,15 @@ var KantongCore = (function () {
         jatuh_tempo: p.jatuh_tempo ? String(p.jatuh_tempo) : '', tampil: p.tampil === undefined ? (ex ? bool(ex.tampil) : true) : bool(p.tampil),
         oleh: ex ? ex.oleh : user.id, dibuat: ex ? ex.dibuat : nowIso, diubah: nowIso, dihapus: '' };
       if (a.jatuh_tempo && !isDate(a.jatuh_tempo)) throw err('Tanggal jatuh tempo tidak valid');
+      var modal0 = Math.max(0, Math.round(num(p.modal))), unit0 = Math.max(0, num(p.unit));
+      if (!ex && p.dompet_kantong && !(modal0 > 0)) throw err('Isi modal kalau dananya dari dompet');
       store.upsert('BrangkasAset', a);
       db.BrangkasAset = store.all('BrangkasAset');
-      // aset baru: setoran awal (modal) dari dompet atau aset yang sudah dimiliki (tanpa dompet)
-      if (!ex && p.modal) {
-        var r0 = { id: id + '-awal', aset_id: id, tanggal: tanggalSah(p.tanggal, today), tipe: 'setor', nominal: nominalSah(p.modal, 'Modal'),
-          unit: Math.max(0, num(p.unit)), modal_keluar: 0, tutup: false, dompet_kantong: '', tx_dompet: '', keterangan: 'Modal awal', oleh: user.id, dibuat: nowIso, dihapus: '' };
+      // aset baru: setoran awal (modal) dari dompet atau aset yang sudah dimiliki (tanpa dompet).
+      // Semua isian opsional: modal kosong tapi jumlah (gram/unit) diisi tetap dicatat (modal 0).
+      if (!ex && (modal0 > 0 || unit0 > 0)) {
+        var r0 = { id: id + '-awal', aset_id: id, tanggal: tanggalSah(p.tanggal, today), tipe: 'setor', nominal: modal0 > 0 ? nominalSah(modal0, 'Modal') : 0,
+          unit: unit0, modal_keluar: 0, tutup: false, dompet_kantong: '', tx_dompet: '', keterangan: 'Modal awal', oleh: user.id, dibuat: nowIso, dihapus: '' };
         if (p.dompet_kantong) { r0.dompet_kantong = String(p.dompet_kantong); r0.tx_dompet = brTulisDompet(store, db, user, a, r0, r0.dompet_kantong, nowIso); }
         store.upsert('BrangkasRiwayat', r0);
       }
@@ -2840,6 +2875,8 @@ var KantongCore = (function () {
           if (r.modal_keluar < 0 || r.modal_keluar > pos.modal) throw err('Modal yang dicairkan melebihi modal aset');
           if (!(r.nominal > 0)) throw err('Isi nominal yang diterima');
         }
+      } else if (tipe === 'setor' && !(Math.round(num(p.nominal)) > 0) && r.unit > 0 && !p.dompet_kantong) {
+        r.nominal = 0;   // tambah jumlah tanpa nominal (mis. hadiah emas): opsional
       } else {
         r.nominal = nominalSah(p.nominal);
       }
@@ -3300,7 +3337,7 @@ var KantongCore = (function () {
     TEMPLATE_KATEGORI: TEMPLATE_KATEGORI, TEMPLATE_LEVEL: TEMPLATE_LEVEL, POS: POS, POS_NAMA: POS_NAMA, RASIO_BAKU: RASIO_BAKU,
     templateDaftar: templateDaftar, jenisTemplate: jenisTemplate, bolehAturRencana: bolehAturRencana, bukuKosong: bukuKosong,
     bagiRencana: bagiRencana, indukRencana: indukRencana, parseRasio: parseRasio, normNama: normNama, isSistem: isSistem, indukDari: indukDari,
-    cleanTodo: cleanTodo, canWriteTodo: canWriteTodo, todoEventSpec: todoEventSpec, todoPerluEvent: todoPerluEvent,
+    cleanTodo: cleanTodo, canWriteTodo: canWriteTodo, todoEventSpec: todoEventSpec, todoPerluEvent: todoPerluEvent, todoKeGcal: todoKeGcal,
     todoSudahLewat: todoSudahLewat, todoSyncMassal: todoSyncMassal, todoTidakDikirimLewat: todoTidakDikirimLewat,
     komitmenView: komitmenView, cariKomitmen: cariKomitmen, hashLembar: hashLembar, lembarItems: lembarItems, nomorDariKueri: nomorDariKueri, normCari: normCari,
     ayatDari: ayatDari, pembukaDari: pembukaDari, slotTtd: slotTtd,

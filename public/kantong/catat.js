@@ -62,7 +62,7 @@ function tambahanHtml() {
   var f = S.boot && S.boot.fitur, on = (Fitur.TAMBAHAN || []).filter(function (x) { return C.fiturAktif(f || null, x.id); });
   if (!on.length) return '';
   return '<section class="section"><div style="display:grid;grid-template-columns:repeat(' + on.length + ',1fr);gap:10px">' + on.map(function (x) {
-    return '<a class="btn ghost" style="margin:0" href="' + esc(x.path.replace(/^kantong\//, '')) + '">' + esc(x.nama) + '</a>';
+    return '<a class="btn ghost" style="margin:0;text-decoration:none" href="' + esc(x.path.replace(/^kantong\//, '')) + '">' + esc(x.nama) + '</a>';
   }).join('') + '</div></section>';
 }
 

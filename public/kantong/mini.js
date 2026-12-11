@@ -15,7 +15,7 @@ function kmMuatDetail(id) {
   return rpc('km.get', { id: id }).then(function (v) { KM.detail[id] = v; KM.err = ''; }, function (e) { KM.err = tbErr(e); })
     .then(function () { if (view === KmView) KmView.render($('#view')); });
 }
-function kmSetView(v) { KM.detail[v.km.id] = v; KM.list = null; if (view === KmView) KmView.render($('#view')); }
+function kmSetView(v) { KM.detail[v.km.id] = v; KM.list = null; if (view === KmView) KmView.render($('#view')); if (KM.onUbah) KM.onUbah(v); }   // onUbah: kartu Beranda
 function kmNama(v, id) {
   if (id === C.KM.KAS) return 'Kas ' + v.km.nama;
   var m = v.member.filter(function (x) { return x.id === id; })[0]; return m ? m.nama : '?';
@@ -27,6 +27,9 @@ var KmView = {
     if (!el) return;
     this.aktif = tbAktif('kantong_mini');
     if (!this.aktif) return tbMati(el, 'Kantong Mini');
+    // dari kartu Beranda: /kantong/mini/?km=<id> langsung membuka detailnya (sekali)
+    var dariBeranda = /[?&]km=([^&]+)/.exec(location.search);
+    if (dariBeranda && !KM.bukaAwal) { KM.bukaAwal = true; history.replaceState(null, '', location.pathname); KM.tab = 'transaksi'; S.sub = { km: decodeURIComponent(dariBeranda[1]) }; }   // tanpa pushState: tombol back HP kembali ke Beranda
     if (S.sub && S.sub.km) return this.detail(el, S.sub.km);
     if (!KM.list && !KM.muat && !KM.err) kmMuatList();
     var head = tbHead('Kantong Mini', 'Dompet acara & proyek, bisa rame-rame');
@@ -116,7 +119,7 @@ var KmView = {
       '<div class="list">' + (rencana.length ? rencana.map(function (r, i) {
         return '<div class="wallet"><span class="main"><span class="t1">' + esc(kmNama(v, r.dari)) + ' → ' + esc(kmNama(v, r.ke)) + '</span><span class="t2">' + (r.dari === C.KM.KAS ? 'Kembalikan sisa saldo' : 'Bayar langsung') + '</span></span>' +
           '<span class="amt num">' + rp(r.nominal) + '</span>' + (saya && v.km.status !== 'selesai' ? '<button class="chip" data-lunas="' + i + '" style="margin-left:8px">Tandai lunas</button>' : '') + '</div>';
-      }).join('') : '<div class="empty">Semua sudah lunas ✅</div>') + '</div>' +
+      }).join('') : '<div class="empty">Semua sudah lunas.</div>') + '</div>' +
       '<p class="faint" style="font-size:12px">Jumlah transfer dibuat sesedikit mungkin. Selisih + = harus menerima, − = harus membayar.</p></section>';
       $$('[data-lunas]', box).forEach(function (b) { b.onclick = function () {
         var r = rencana[+b.getAttribute('data-lunas')];
@@ -187,7 +190,7 @@ function kmFormSheet(v) {
         '<div class="field"><span class="lbl">Member (pemilik otomatis ikut)</span><div class="chips wrap">' +
           chipHtml('data-x', '', u.nama + ' (kamu)', true) + lain.map(function (x) { return chipHtml('data-kfuser', x.id, x.nama, f.users.indexOf(x.id) >= 0); }).join('') + '</div>' +
           '<p class="faint" style="font-size:12px;margin:6px 0 0">Pasangan tidak otomatis ikut. Member user app bisa mencatat; orang luar cukup nama (tanpa akun).</p></div>' +
-        f.luar.map(function (m, i) { return '<div class="field" style="display:flex;gap:8px"><input id="kl-' + i + '" class="input" placeholder="Nama orang luar" value="' + esc(m.nama) + '"><button type="button" class="iconbtn" data-klhapus="' + i + '" aria-label="Hapus">✕</button></div>'; }).join('') +
+        f.luar.map(function (m, i) { return '<div class="field" style="display:flex;gap:8px"><input id="kl-' + i + '" class="input" placeholder="Nama orang luar" value="' + esc(m.nama) + '"><button type="button" class="iconbtn" data-klhapus="' + i + '" aria-label="Hapus">' + ICON.x + '</button></div>'; }).join('') +
         '<button type="button" class="btn ghost" id="kf-luar">+ Orang luar</button>' +
         '<div class="field" style="margin-top:16px"><span class="lbl">Budget</span>' + segHtml('data-kfmode', [['total', 'Total + kategori'], ['tahap', 'Per tahap']], f.mode_budget) + '</div>' +
         (f.mode_budget === 'total' ? rpField('kf-budget', 'Budget total', f.budget) : '<p class="faint" style="font-size:12px">Budget total = jumlah budget semua tahap.</p>') +
@@ -195,7 +198,7 @@ function kmFormSheet(v) {
           var isTahap = p.jenis === 'tahap';
           return '<div class="card km-pos' + (isTahap ? '' : ' kat') + '"><div style="display:flex;gap:8px;align-items:center"><span class="tag">' + (isTahap ? 'Tahap' : 'Kategori') + '</span>' +
             '<input id="kp-n' + i + '" class="input" placeholder="' + (isTahap ? 'mis. Pondasi' : 'mis. Hotel') + '" value="' + esc(p.nama) + '" style="flex:1">' +
-            '<button type="button" class="iconbtn" data-kphapus="' + i + '" aria-label="Hapus">✕</button></div>' +
+            '<button type="button" class="iconbtn" data-kphapus="' + i + '" aria-label="Hapus">' + ICON.x + '</button></div>' +
             '<div style="display:flex;gap:8px;margin-top:8px"><input id="kp-b' + i + '" class="input num" inputmode="numeric" placeholder="Budget (opsional)" value="' + (p.budget ? fmt(p.budget) : '') + '" data-rp style="flex:1">' +
             (!isTahap && f.mode_budget === 'tahap' ? '<select id="kp-i' + i + '" class="input" style="flex:1"><option value="">Tanpa tahap</option>' + tahap.map(function (t) { return '<option value="' + esc(t.id) + '"' + (p.induk === t.id ? ' selected' : '') + '>' + esc(t.nama || 'Tahap') + '</option>'; }).join('') + '</select>' : '') + '</div></div>';
         }).join('') +
@@ -228,6 +231,8 @@ function kmFormSheet(v) {
 }
 
 // ---------- form transaksi (topup / pengeluaran / kembali / settle) ----------
+// Pilihan awal saat ganti cara bagi: semua member ikut (rata/porsi = 1 bagian, nominal = kosong untuk diisi).
+function kmBagiSemua(ids, cara) { var o = {}; ids.forEach(function (id) { o[id] = cara === 'nominal' ? 0 : 1; }); return o; }
 function kmTxSheet(v, init) {
   var saya = kmSaya(v), ids = v.member.map(function (m) { return m.id; });
   var ex = init && init.id ? init : null;
@@ -238,6 +243,7 @@ function kmTxSheet(v, init) {
     dompet: ex ? ex.dompet_kantong : '', tahap: ex ? ex.tahap : '', kategori: ex ? ex.kategori : '',
     cara: bagiLama ? bagiLama.cara : 'rata', ke_bagi: bagiLama ? bagiLama.ke : {}
   };
+  if (f.cara === 'satu') f.cara = 'rata';   // tab '1 orang' dihapus: sama dengan Rata dengan satu orang dipilih
   if (!bagiLama || (f.cara === 'rata' && !Object.keys(f.ke_bagi).length)) ids.forEach(function (id) { f.ke_bagi[id] = 1; });
   var tahap = v.tahap.filter(function (t) { return t.jenis === 'tahap'; }), kat = v.tahap.filter(function (t) { return t.jenis === 'kategori'; });
   openSheet(ex ? 'Ubah ' + KM_TIPE_NAMA[f.tipe].toLowerCase() : 'Catat di ' + v.km.nama, function (sh) {
@@ -258,18 +264,17 @@ function kmTxSheet(v, init) {
       var bagian = '';
       if (f.tipe === 'keluar') {
         var pratinjau = C.KM.bagi(f.nominal || 0, { cara: f.cara, ke: f.ke_bagi }, ids);
-        bagian = '<div class="field"><span class="lbl">Dibagi untuk</span>' + segHtml('data-ktcara', [['rata', 'Rata'], ['nominal', 'Nominal'], ['porsi', 'Porsi'], ['satu', '1 orang']], f.cara) + '</div>' +
+        bagian = '<div class="field"><span class="lbl">Dibagi untuk</span>' + segHtml('data-ktcara', [['rata', 'Rata'], ['nominal', 'Nominal'], ['porsi', 'Porsi']], f.cara) + '</div>' +
           '<div class="list">' + v.member.map(function (m) {
             var ikut = f.ke_bagi.hasOwnProperty(m.id);
-            var input = f.cara === 'nominal' ? '<input class="input num" style="width:130px" inputmode="numeric" data-bagin="' + esc(m.id) + '" value="' + (ikut && f.ke_bagi[m.id] ? fmt(f.ke_bagi[m.id]) : '') + '" data-rp placeholder="0">'
+            var input = f.cara === 'nominal' ? '<span class="rp-in"><span aria-hidden="true">Rp</span><input class="input num" style="width:150px" inputmode="numeric" data-bagin="' + esc(m.id) + '" value="' + (ikut && f.ke_bagi[m.id] ? fmt(f.ke_bagi[m.id]) : '') + '" data-rp placeholder="0" aria-label="Nominal ' + esc(m.nama) + '"></span>'
               : f.cara === 'porsi' ? '<input class="input num" style="width:80px" inputmode="decimal" data-bagin="' + esc(m.id) + '" value="' + (ikut ? f.ke_bagi[m.id] : '') + '" placeholder="0">'
-              : '<span class="num faint">' + (pratinjau[m.id] ? rp(pratinjau[m.id]) : '-') + '</span>';
+              : '<span class="num faint" data-kmprev="' + esc(m.id) + '">' + (pratinjau[m.id] ? rp(pratinjau[m.id]) : '-') + '</span>';
             return '<div class="wallet" style="min-height:48px"><button type="button" class="chip" data-ktikut="' + esc(m.id) + '" aria-pressed="' + ikut + '">' + esc(m.nama) + '</button><span class="main"></span>' + (ikut ? input : '') + '</div>';
           }).join('') + '</div>';
       }
       sh.el.innerHTML = (ex ? '' : segHtml('data-kttipe', [['keluar', 'Pengeluaran'], ['topup', 'Topup'], ['kembali', 'Kembalikan'], ['settle', 'Settle']], f.tipe)) +
         '<label class="amount ' + (f.tipe === 'topup' ? 'in' : f.tipe === 'keluar' ? 'out' : 'tf') + '"><span>Rp</span><input id="kt-nom" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="Nominal" value="' + (f.nominal ? fmt(f.nominal) : '') + '" data-rp></label>' +
-        teksField('kt-ket', 'Keterangan', f.keterangan, f.tipe === 'keluar' ? 'mis. hotel 2 malam' : '') +
         (f.tipe === 'topup' || f.tipe === 'kembali' ? '<div class="field"><span class="lbl">' + (f.tipe === 'topup' ? 'Siapa yang topup' : 'Dikembalikan ke') + '</span>' + memberChips('data-ktmember', f.member) + '</div>' : '') +
         (f.tipe === 'keluar' ? '<div class="field"><span class="lbl">Dibayar dari</span>' + memberChips('data-ktbayar', f.dibayar, chipHtml('data-ktbayar', '', 'Saldo Kantong Mini', !f.dibayar)) +
           (f.dibayar ? '<p class="faint" style="font-size:12px;margin:6px 0 0">Ditalangi = dihitung sebagai topup ' + esc(kmNama(v, f.dibayar)) + ' + pengeluaran.</p>' : '') + '</div>' : '') +
@@ -280,6 +285,7 @@ function kmTxSheet(v, init) {
         (f.tipe === 'keluar' && kat.length ? '<div class="field"><span class="lbl">Kategori</span><div class="chips wrap">' + chipHtml('data-ktkat', '', 'Tanpa', !f.kategori) + kat.filter(function (k) { return !f.tahap || !k.induk || k.induk === f.tahap; }).map(function (k) { return chipHtml('data-ktkat', k.id, k.nama, f.kategori === k.id); }).join('') + '</div></div>' : '') +
         bagian +
         teksField('kt-tgl', 'Tanggal', f.tanggal, '', 'date') +
+        teksField('kt-ket', 'Keterangan', f.keterangan, f.tipe === 'keluar' ? 'mis. hotel 2 malam' : '') +
         '<div class="err" id="kt-err" role="alert"></div><button type="button" class="btn" id="kt-simpan">' + (ex ? 'Simpan perubahan' : 'Simpan') + '</button>' +
         (ex ? '<button type="button" class="btn danger" id="kt-hapus">Hapus</button>' : '');
       bindRp(sh.el);
@@ -291,12 +297,15 @@ function kmTxSheet(v, init) {
       klik('data-ktdompet', function (x) { f.dompet = x; });
       klik('data-kttahap', function (x) { f.tahap = x; var k = C.byId(kat)[f.kategori]; if (k && k.induk && x && k.induk !== x) f.kategori = ''; });
       klik('data-ktkat', function (x) { f.kategori = x; });
-      klik('data-ktcara', function (x) { f.cara = x; if (x === 'satu') { var a = Object.keys(f.ke_bagi)[0] || saya; f.ke_bagi = {}; f.ke_bagi[a] = 1; } });
+      klik('data-ktcara', function (x) { if (x === f.cara) return; f.cara = x; f.ke_bagi = kmBagiSemua(ids, x); });
       klik('data-ktikut', function (x) {
-        if (f.cara === 'satu') { f.ke_bagi = {}; f.ke_bagi[x] = 1; return; }
         if (f.ke_bagi.hasOwnProperty(x)) delete f.ke_bagi[x]; else f.ke_bagi[x] = f.cara === 'nominal' ? 0 : 1;
       });
-      var nom = $('#kt-nom', sh.el); if (f.tipe === 'keluar' && f.cara === 'rata') nom.addEventListener('change', function () { baca(); draw(); });
+      // pratinjau bagi rata diperbarui di tempat (bukan gambar ulang): gambar ulang saat blur membuat tap pertama di Simpan hilang
+      var nom = $('#kt-nom', sh.el); if (f.tipe === 'keluar' && f.cara === 'rata') nom.addEventListener('input', function () {
+        var pv = C.KM.bagi(nilaiRp(sh.el, 'kt-nom'), { cara: f.cara, ke: f.ke_bagi }, ids);
+        $$('[data-kmprev]', sh.el).forEach(function (x) { var n = pv[x.getAttribute('data-kmprev')]; x.textContent = n ? rp(n) : '-'; });
+      });
       $('#kt-simpan', sh.el).onclick = function () {
         baca();
         var err = $('#kt-err', sh.el);
@@ -325,4 +334,5 @@ function kmTxDetail(v, t) {
   });
 }
 
-daftarHalaman('kantong', [['mini', 'Kantong Mini', KmView]]);
+// juga dimuat di Beranda (kartu Kantong Mini memakai kmTxSheet): jangan menimpa tab Kantong di sana
+if (PAGE === 'kantong') daftarHalaman('kantong', [['mini', 'Kantong Mini', KmView]]);

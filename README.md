@@ -35,6 +35,18 @@ Data keuangan pribadi tidak disertakan di repo ini.
 - **Ke dompet hanya 2 jalur:** topup/setor = Transfer "Ke Kantong Mini: <nama>" / "Ke Brangkas", kembali/cair = Transfer "Dari …". Bukan pengeluaran, tidak memotong budget. Untung cair & kupon = Pemasukan kategori sistem **Hasil investasi**. Transaksi dompet ini terkunci di Riwayat (ubah lewat fiturnya).
 - **Nyalakan:** Panel Admin › Fitur (Kantong Mini, Brangkas). Mati kalau Kantong mati. Saat menyala, muncul 2 tombol di tab Catat di bawah jatah bulan ini.
 - Backend: migrasi `20261205000000_kantong_mini_brangkas.sql` (6 tabel baru per rumah tangga + `public.harga_emas`, hanya menambah), Edge Function + `emas.mjs`. Tes baru `test_km_brangkas.js`. Cache SW `kantong-v39-km-brangkas`.
+- **Update 11 Des 2026:**
+  - **Kartu Kantong Mini di Beranda** (dipoles dengan panduan Impeccable: tanpa label di atas judul, tanpa kotak di dalam kartu, teks sekunder ikut warna kartu dengan kontras ≥ 4.5:1, tombol sejajar di dasar): tiap Kantong Mini yang belum Selesai tampil sebagai kartu (nama, tanggal rencana, saldo, pemasukan, pengeluaran, budget) dengan latar ilustrasi sesuai nama (liburan / rumah / acara / alam). Tombol **Tambah catatan** membuka form catat langsung di Beranda; ketuk judul = buka detail. Hilang setelah Kantong Mini ditutup (Selesai & arsipkan).
+  - **Brangkas: semua isian opsional.** Aset bisa ditambah tanpa modal / jumlah (lengkapi nanti). Emas tanpa modal (mis. hadiah) tetap dinilai dari gram × harga buyback. Setor boleh hanya jumlah (gram/unit). Wajib modal/nominal hanya kalau dananya dari dompet.
+  - **Harga emas diperbaiki**: logammulia.com menolak server (403) & API komunitas mati (404), jadi tidak pernah dapat harga. Sumber baru: **galeri24.co.id** (tabel ANTAM) lalu **anekalogam.co.id**; logammulia.com tetap dicoba pertama.
+  - Sheet catat Kantong Mini: tap Simpan setelah isi nominal tidak lagi hilang. Cache SW `kantong-v47-km-polish`.
+  - **Skill Impeccable dipasang** di `.claude/skills/impeccable/` (v4.13.8, Apache 2.0) + aturan desain di CLAUDE.md. **Polish semua fitur** (cek otomatis kontras semua teks di 9 halaman × tema gelap/terang: 0 di bawah 4.5:1):
+    - Bersama: token `--text-3`, placeholder, label menu bawah (terang) dinaikkan kontrasnya; chip aktif terang pakai teks putih; ikon SVG tutup/centang/mata menggantikan glyph; warna seleksi teks bertema.
+    - Kantong: label "Sekali saja" / "Langkah x dari 4" di atas judul diganti progress bar; pos budget tanpa bilah satu sisi. Kantong Mini: input tanggal Mulai/Selesai tidak meluber; ikon hapus SVG. Brangkas: tombol mata SVG.
+    - Komitmen: keterangan, pernyataan, baris aktif & usulan pakai tint (bukan bilah/ring terpotong).
+    - Daily Mood: emoji (fase bulan, lencana, gembok, bendera, pensil, daun/cabang/bunga) jadi ikon SVG; lencana terkunci tanpa opacity.
+    - Agenda (hapus jam), Pengaturan (hapus tag), Admin (gembok, tombol Masuk terang): ikon SVG / kontras. Cache SW `kantong-v49-impeccable`.
+  - **Form pengeluaran Kantong Mini:** tab "1 orang" dihapus (sama dengan Rata + pilih satu orang; data lama otomatis tampil sebagai Rata), ganti cara bagi = semua member terpilih, input nominal per orang berawalan Rp, Keterangan pindah ke paling bawah. Tombol "Buat Kantong Mini" ikut kolom tengah di desktop; tombol Kantong Mini/Brangkas di tab Catat tanpa garis bawah. Cache SW `kantong-v50-km-form`.
 
 ### Yang baru (v1.14.0 · 4 Des 2026) — mode lihat, checklist, deskripsi to-do
 - **Catatan dibuka dalam mode lihat dulu, layar penuh** (judul tebal, isi rapi, tombol Ubah menempel di bawah). Tombol **Ubah catatan** → form; **Batal** kembali ke mode lihat.

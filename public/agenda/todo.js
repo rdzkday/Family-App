@@ -264,14 +264,14 @@ function simpanTodo(f, existing, errEl) {
   var tipe = f.tipe || 'todo', waktu = tipe === 'evaluasi' || (tipe === 'todo' && f.aturWaktu);
   var isiBaru = clNormal(tipe === 'catatan' || f.pakaiDesk !== false ? f.isi || '' : '');
   var payload = { id: f.id || uid(), tipe: tipe, judul: tipe === 'catatan' ? catatanJudulDari(isiBaru) : f.judul, isi: isiBaru, pemilik: f.pemilik,
-    tanggal: waktu ? f.tanggal : '', jam: waktu ? (f.seharian ? '' : f.jam) : (tipe === 'todo' ? f.jamTodo || '' : ''), durasi: f.durasi };
+    tanggal: waktu ? f.tanggal : '', jam: waktu ? (f.seharian ? '' : f.jam) : (tipe === 'todo' ? f.jamTodo || '' : ''), durasi: f.durasi, ke_gcal: waktu ? f.keGcal !== false : true };
   try { payload = C.cleanTodo(payload, db(), me(), existing); }
   catch (e) { if (errEl) errEl.textContent = e.message; else toast(e.message, true); return null; }
   if (errEl) errEl.textContent = '';
   enqueue('todo.save', payload);
   if (tipe === 'catatan') toast(existing ? 'Catatan diperbarui' : 'Catatan tersimpan');
-  else if (existing && existing.tanggal && !payload.tanggal) toast('Jadi to-do tanpa waktu. Event kalender ikut dihapus.');
-  else if (payload.tanggal) toast(existing ? 'Agenda diperbarui. Masuk ke Google Calendar.' : 'Agenda tersimpan. Masuk ke Google Calendar.');
+  else if (existing && existing.tanggal && !payload.tanggal) toast('Jadi to-do tanpa waktu.' + (existing.gcal_event_id ? ' Event kalender ikut dihapus.' : ''));
+  else if (payload.tanggal) toast((existing ? 'Agenda diperbarui' : 'Agenda tersimpan') + (payload.ke_gcal ? '. Masuk ke Google Calendar.' : '. Hanya di app, tidak masuk Google Calendar.'));
   else toast(existing ? 'Perubahan disimpan' : 'Tersimpan');
   return payload;
 }
@@ -282,8 +282,8 @@ function openTodoSheet(t, init) {
   var f = t
     ? { id: t.id, tipe: C.todoTipe(t), judul: t.judul, isi: t.isi || '', pemilik: t.pemilik, aturWaktu: !!t.tanggal, tanggal: t.tanggal || todayISO(),
       seharian: !!t.tanggal && !t.jam, jam: t.jam || jamDefault, jamTodo: t.tanggal ? '' : t.jam || '', durasi: C.num(t.durasi) || C.TODO_DURASI,
-      pakaiDesk: !!String(t.isi || '').trim(), lihat: todoPerluLihat(t) }
-    : Object.assign({ id: '', tipe: 'todo', judul: '', isi: '', pemilik: todoDefaultPemilik(), aturWaktu: false, tanggal: todayISO(), seharian: false, jam: jamDefault, jamTodo: '', durasi: C.TODO_DURASI, pakaiDesk: false, lihat: false }, init || {});
+      pakaiDesk: !!String(t.isi || '').trim(), lihat: todoPerluLihat(t), keGcal: C.todoKeGcal(t) }
+    : Object.assign({ id: '', tipe: 'todo', judul: '', isi: '', pemilik: todoDefaultPemilik(), aturWaktu: false, tanggal: todayISO(), seharian: false, jam: jamDefault, jamTodo: '', durasi: C.TODO_DURASI, pakaiDesk: false, lihat: false, keGcal: true }, init || {});
   if (f.tipe === 'evaluasi') { f.aturWaktu = true; if (!f.judul) f.judul = C.EVALUASI_JUDUL; }
   if (!t && init && init.agenda) f.aturWaktu = true;
   // to-do tidak punya waktu; agenda (aturWaktu) wajib bertanggal
@@ -354,6 +354,7 @@ function openTodoSheet(t, init) {
     function hintText() {
       if (f.tipe === 'catatan') return 'Catatan hanya di app, tidak pernah masuk kalender.';
       if (!f.aturWaktu) return (t ? todoDibuatLabel(t) + '. ' : 'Tanggal dibuat dicatat otomatis. ') + 'To-do hanya di app, tidak masuk kalender.';
+      if (!f.keGcal) return 'Agenda hanya di app (Kalender Family App), tidak masuk Google Calendar.';
       var spec = C.todoEventSpec({ id: f.id || 'x', judul: f.judul || 'to-do', pemilik: f.pemilik, tanggal: f.tanggal, jam: f.seharian ? '' : f.jam, durasi: f.durasi, selesai: t ? t.selesai : false }, db());
       var kapan = todoWaktuLabel({ tanggal: f.tanggal, jam: f.seharian ? '' : f.jam });
       if (!spec.seharian) kapan += '–' + spec.akhir.slice(11);
@@ -378,7 +379,6 @@ function openTodoSheet(t, init) {
         (!catatan && !evaluasi && !f.aturWaktu ? '<div class="field"><label for="td-jamtodo">Jam <span class="opsional">(opsional)</span></label><div class="td-jam-row">' +
           '<input id="td-jamtodo" class="input" type="time" step="300" value="' + esc(f.jamTodo) + '"' + dis + '>' +
           (f.jamTodo && editable ? '<button type="button" class="btn small ghost" id="td-jamhapus">Hapus jam</button>' : '') + '</div></div>' : '') +
-        (catatan || !f.aturWaktu ? '' : toggleHtml('td-eval', 'Agenda evaluasi bulanan', evaluasi ? 'Pengingat muncul di Beranda ' + C.EVALUASI_PENGINGAT_JAM + ' jam sebelumnya' : 'Jadikan jadwal evaluasi berdua', evaluasi).replace('<button ', '<button' + dis + ' ')) +
         (f.aturWaktu && !catatan ?
           '<div class="field row2"><div><label for="td-tgl">Tanggal</label><input id="td-tgl" class="input" type="date" value="' + esc(f.tanggal) + '"' + dis + '></div>' +
           '<div><label for="td-jam">Jam</label><input id="td-jam" class="input" type="time" step="300" value="' + esc(f.jam) + '"' + (f.seharian || !editable ? ' disabled' : '') + '></div></div>' +
@@ -386,6 +386,7 @@ function openTodoSheet(t, init) {
           (!f.seharian ? '<div class="field"><span class="lbl">Durasi</span><div class="chips" role="group" aria-label="Durasi">' + pil.map(function (x) {
             return '<button type="button" class="chip" data-td="' + x[0] + '" aria-pressed="' + (f.durasi === x[0]) + '"' + dis + '>' + x[1] + '</button>';
           }).join('') + '</div></div>' : '') : '') +
+        (f.aturWaktu && !catatan ? toggleHtml('td-gcal', 'Masukkan ke Google Calendar', f.keGcal ? 'Event dibuat di kalender "Rumah Kita"' : 'Hanya tampil di app', f.keGcal).replace('<button ', '<button' + dis + ' ') : '') +
         '<div class="hint" id="td-hint">' + esc(hintText()) + '</div>' +
         (catatan || evaluasi || !editable ? '' : '<button type="button" class="td-ubah-jenis" id="td-jenis">' + (f.aturWaktu ? 'Tidak perlu waktu? Jadikan to-do' : ICON.cal + 'Butuh tanggal & jam? Jadikan agenda') + '</button>') +
         (t && t.gcal_status === 'gagal' && C.todoPerluEvent(t) && !t._pending ? '<div class="hint" style="color:var(--todo-bad)">Terakhir gagal masuk kalender: ' + esc(t.gcal_error || 'tidak diketahui') + '</div>' : '') +
@@ -418,11 +419,6 @@ function openTodoSheet(t, init) {
         $('#td-hint', sh.el).textContent = hintText();
       }); });
       var tw = $('#td-jenis', sh.el); if (tw) tw.addEventListener('click', function () { f.aturWaktu = !f.aturWaktu; if (f.aturWaktu && f.jamTodo) { f.jam = f.jamTodo; f.seharian = false; } NAMA = namaDari(); var h = sh.el.parentNode.querySelector('.sheet-h h3'); if (h && !t) h.textContent = f.aturWaktu ? 'Agenda baru' : 'To-do baru'; draw(); });
-      var te = $('#td-eval', sh.el); if (te) te.addEventListener('click', function () {
-        if (f.tipe === 'evaluasi') { f.tipe = 'todo'; f.aturWaktu = true; if (f.judul === C.EVALUASI_JUDUL) f.judul = ''; }
-        else { f.tipe = 'evaluasi'; f.aturWaktu = true; f.pemilik = C.TODO_BERSAMA; if (!f.judul) f.judul = C.EVALUASI_JUDUL; }
-        draw();
-      });
       var jt = $('#td-jamtodo', sh.el);
       if (jt) jt.addEventListener('change', function () { var ada = !!f.jamTodo; f.jamTodo = (jt.value || '').slice(0, 5); if (ada !== !!f.jamTodo) draw(); });
       var jh = $('#td-jamhapus', sh.el); if (jh) jh.addEventListener('click', function () { f.jamTodo = ''; draw(); });
@@ -430,6 +426,7 @@ function openTodoSheet(t, init) {
       if (tgl) tgl.addEventListener('change', function () { f.tanggal = tgl.value || todayISO(); $('#td-hint', sh.el).textContent = hintText(); });
       if (jam) jam.addEventListener('change', function () { if (jam.value) f.jam = jam.value.slice(0, 5); $('#td-hint', sh.el).textContent = hintText(); });
       if (sehari) sehari.addEventListener('click', function () { f.seharian = !f.seharian; draw(); });
+      var tgc = $('#td-gcal', sh.el); if (tgc) tgc.addEventListener('click', function () { f.keGcal = !f.keGcal; draw(); });
       $$('[data-td]', sh.el).forEach(function (b) { b.addEventListener('click', function () {
         f.durasi = +b.getAttribute('data-td');
         $$('[data-td]', sh.el).forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
@@ -464,7 +461,7 @@ var TodoView = {
       '<div class="agenda-dock todo-add"><input id="td-new" class="input" type="text" maxlength="120" placeholder="Tulis to-do, lalu Enter" autocomplete="off" enterkeyhint="done" aria-label="To-do baru">' +
       '<div class="td-jam-dock"><button type="button" class="td-jam-btn" id="td-jam-tg" aria-label="Tambah jam (opsional)">' + ICON.clock + '</button>' +
       '<input id="td-jam-new" class="td-jam-in" type="time" step="300" aria-label="Jam to-do (opsional)" hidden>' +
-      '<button type="button" class="td-jam-x" id="td-jam-x" aria-label="Hapus jam" hidden>✕</button></div>' +
+      '<button type="button" class="td-jam-x" id="td-jam-x" aria-label="Hapus jam" hidden>' + ICON.x + '</button></div>' +
       '<button type="button" class="btn small" id="td-kirim" aria-label="Simpan to-do">' + ICON.plus + '</button></div>';
     $$('[data-tf]', el).forEach(function (b) { b.addEventListener('click', function () {
       S.prefs.todoFilter = b.getAttribute('data-tf'); persist();

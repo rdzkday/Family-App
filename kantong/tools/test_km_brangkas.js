@@ -87,6 +87,9 @@ lempar('Riki tidak bisa pakai dompet Febie', function () { h(s, RIKI, 'km.tx.sav
 v = h(s, RIKI, 'km.tx.save', { id: 'kt04', km_id: 'bali01', tipe: 'keluar', nominal: 3000001, kategori: 'k-hotel', keterangan: 'Hotel', bagi: { cara: 'rata', ke: {} } });
 eq('rata 3 orang + sisa', C.KM.bagi(3000001, { cara: 'rata', ke: {} }, [mR, mF, mA]), (function () { var o = {}; o[mR] = 1000001; o[mF] = 1000000; o[mA] = 1000000; return o; })());
 eq('saldo KM setelah belanja', v.hitung.saldo, 1499999);
+// tab "1 orang" dihapus dari form: Rata dengan satu orang dipilih harus sama hasilnya
+eq('rata 1 orang = cara satu (lama)', C.KM.bagi(750000, { cara: 'rata', ke: (function () { var o = {}; o[mA] = 1; return o; })() }, [mR, mF, mA]),
+  C.KM.bagi(750000, { cara: 'satu', ke: (function () { var o = {}; o[mA] = 1; return o; })() }, [mR, mF, mA]));
 eq('pengeluaran KM tidak memengaruhi budget bulanan', ringkas(s, 'riki').sisaBudget, ringkasAwal.sisaBudget);
 
 // Febie menalangi makan dari dompetnya (dibayar oleh) -> topup Febie + pengeluaran; hanya untuk Febie & Andi (porsi 1:1)
@@ -98,6 +101,11 @@ eq('talangan = setoran Febie', v.hitung.per[mF].masuk, 600000);
 eq('dompet Febie turun', saldo(s)['bca-febie'], saldoAwal['bca-febie'] - 600000);
 eq('realisasi per kategori', v.hitung.pos.map(function (p) { return [p.nama, p.terpakai]; }), [['Hotel', 3000001], ['Makan', 600000]]);
 eq('sisa budget total', v.hitung.sisa_budget, 6000000 - 3600001);
+// ringkasan kartu Beranda: pemasukan = topup + talangan; saldo = pemasukan - pengeluaran
+eq('pemasukan KM = topup + talangan', v.hitung.masuk, 3000000 + 1500000 + 600000);
+eq('saldo = pemasukan - pengeluaran', v.hitung.saldo, v.hitung.masuk - v.hitung.keluar);
+var kl = h(s, RIKI, 'km.list').kantong_mini[0];
+eq('km.list membawa data kartu Beranda', [kl.nama, kl.mulai, kl.sampai, kl.saldo, kl.masuk, kl.keluar, kl.status], ['Bali', '2026-12-10', '2026-12-14', 1499999, 5100000, 3600001, 'berjalan']);
 lempar('nominal per orang harus pas', function () { h(s, RIKI, 'km.tx.save', { id: 'kt06', km_id: 'bali01', tipe: 'keluar', nominal: 100, bagi: { cara: 'nominal', ke: (function () { var o = {}; o[mR] = 50; return o; })() } }); }, 'harus sama');
 lempar('belanja dari saldo melebihi saldo ditolak', function () { h(s, RIKI, 'km.tx.save', { id: 'kt06', km_id: 'bali01', tipe: 'keluar', nominal: 99999999 }); }, 'tidak cukup');
 
@@ -260,12 +268,49 @@ var b7 = baru();
 h(b7, RIKI, 'brangkas.save', { id: 'p2p01', jenis: 'p2p', pemilik: 'saya', detail: { bunga: 12, tenor: 12, mulai: '2026-06-05', gagal_bayar: true }, modal: 1000000 });
 eq('p2p gagal bayar: nilai 0 sampai diisi', h(b7, RIKI, 'brangkas.list').aset[0].hitung.nilai, 0);
 
+// isian opsional (permintaan Riki 11 Des 2026): tambah aset tanpa modal / tanpa apa pun
+var b8 = baru(), awal8 = saldo(b8);
+var v8 = h(b8, RIKI, 'brangkas.save', { id: 'kosong01', jenis: 'reksa_dana', pemilik: 'saya' });
+eq('aset tanpa isian apa pun tersimpan', [v8.aset[0].aset.nama, v8.aset[0].hitung.modal, v8.aset[0].hitung.nilai], ['Reksa dana', 0, 0]);
+eq('aset kosong tanpa riwayat', v8.riwayat.length, 0);
+v8 = h(b8, RIKI, 'brangkas.save', { id: 'hadiah01', jenis: 'emas_fisik', pemilik: 'saya', unit: 5 });
+var e8 = v8.aset.filter(function (x) { return x.aset.id === 'hadiah01'; })[0].hitung;
+eq('emas tanpa modal: gram tetap tercatat', [e8.unit, e8.modal], [5, 0]);
+b8.hargaEmas = { harga: 2187000, tanggal: '2026-12-11T09:00:00+07:00', sumber: 'galeri24.co.id' };
+e8 = h(b8, RIKI, 'brangkas.list').aset.filter(function (x) { return x.aset.id === 'hadiah01'; })[0].hitung;
+eq('emas tanpa modal dinilai dari harga buyback', [e8.nilai, e8.untung], [10935000, 10935000]);
+lempar('dari dompet tetap wajib modal', function () { h(b8, RIKI, 'brangkas.save', { id: 'x0001', jenis: 'emas_fisik', pemilik: 'saya', unit: 1, dompet_kantong: 'bca-riki' }); }, 'Isi modal');
+eq('aset ditolak tidak tersimpan setengah', h(b8, RIKI, 'brangkas.list').aset.some(function (x) { return x.aset.id === 'x0001'; }), false);
+h(b8, RIKI, 'brangkas.setor', { id: 's-hadiah2', aset_id: 'hadiah01', unit: 1 });
+eq('setor jumlah tanpa nominal (opsional)', h(b8, RIKI, 'brangkas.list').aset.filter(function (x) { return x.aset.id === 'hadiah01'; })[0].hitung.unit, 6);
+lempar('setor tanpa nominal & tanpa jumlah ditolak', function () { h(b8, RIKI, 'brangkas.setor', { id: 's-kosong', aset_id: 'hadiah01' }); }, 'Nominal');
+lempar('setor dari dompet tetap wajib nominal', function () { h(b8, RIKI, 'brangkas.setor', { id: 's-dompet', aset_id: 'hadiah01', unit: 1, dompet_kantong: 'bca-riki' }); }, 'Nominal');
+eq('aset tanpa modal tidak menyentuh dompet', saldo(b8), awal8);
+
 // ---------------- tidak mengubah perilaku lama ----------------
 console.log('Perilaku lama');
 var lama = baru();
 eq('bootstrap tetap jalan dengan tabel baru kosong', typeof h(lama, RIKI, 'bootstrap').saldo, 'object');
 eq('transaksi lama tetap bisa diubah', h(lama, RIKI, 'tx.save', { id: 'tx1', tanggal: '2026-12-01', tipe: 'Pengeluaran', nominal: 60000, buku: 'riki', kategori: 'makan', kantong: 'bca-riki' }).tx.nominal, 60000);
 ok('kantong virtual dikenali', C.isVirtual('km:abc') && C.isVirtual('brangkas') && !C.isVirtual('bca-riki'));
+
+// ---------------- tampilan (Impeccable polish) ----------------
+console.log('Tampilan');
+var fsT = require('fs'), pathT = require('path'), WEB = pathT.join(__dirname, '../../public/');
+var css = fsT.readFileSync(WEB + 'shared/styles.css', 'utf8');
+ok('.row2 pakai minmax(0) supaya input tanggal Mulai/Selesai Kantong Mini tidak meluber', /\.row2\s*\{[^}]*minmax\(0,\s*1fr\)\s+minmax\(0,\s*1fr\)/.test(css));
+var miniJs = fsT.readFileSync(WEB + 'kantong/mini.js', 'utf8');
+ok('form pengeluaran Kantong Mini tanpa tab "1 orang"', miniJs.indexOf("['satu', '1 orang']") < 0);
+ok('keterangan di paling bawah form (setelah tanggal)', miniJs.indexOf("teksField('kt-ket'") > miniJs.indexOf("teksField('kt-tgl'"));
+ok('ganti cara bagi: semua member terpilih', /kmBagiSemua\(ids, x\)/.test(miniJs));
+ok('input nominal per orang pakai awalan Rp', /class="rp-in"><span aria-hidden="true">Rp<\/span>/.test(miniJs));
+ok('tombol Buat Kantong Mini ikut kolom tengah di desktop', /\.tb-page #view > \.btn\s*\{\s*display:\s*flex/.test(fsT.readFileSync(WEB + 'kantong/tambahan.css', 'utf8')));
+ok('tombol Kantong Mini/Brangkas di Catat tanpa garis bawah', /text-decoration:none/.test(fsT.readFileSync(WEB + 'kantong/catat.js', 'utf8')));
+var EMOJI =/[\u{1F300}-\u{1FAFF}☀-⛿✅❌✔✕✖]/u;
+['kantong/mini.js', 'kantong/brangkas.js', 'kantong/template.js', 'kantong/transaksi.js', 'shared/ui.js', 'daily-mood/berdua.js', 'admin/index.html'].forEach(function (f) {
+  var baris = fsT.readFileSync(WEB + f, 'utf8').split('\n').filter(function (l) { return EMOJI.test(l) && !/^\s*\/\//.test(l); });
+  ok(f + ': tanpa emoji/glyph sebagai ikon', !baris.length, baris[0]);
+});
 
 console.log('\n' + lulus + ' cek lulus, ' + gagal + ' gagal.');
 if (gagal) process.exit(1);

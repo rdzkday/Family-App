@@ -147,7 +147,7 @@ function brBaris(x) {
     '<span class="main"><span class="t1">' + esc(a.nama) + (h.terkunci ? ' ' + ICON.lock.replace('width="18" height="18"', 'width="13" height="13"') : '') + (h.perlu_update ? ' <span class="tag wait">update</span>' : '') + '</span>' +
     '<span class="t2">' + esc(sub.join(' · ')) + '</span></span>' +
     '<span class="amt num">' + rp(h.nilai) + (h.status !== 'cair' ? '<small class="' + (h.untung < 0 ? 'over' : 'in') + '" style="display:block;font-size:11px;font-weight:600">' + brPersen(h.untung, h.modal) + '</small>' : '') + '</span>' +
-    (h.status !== 'cair' ? '<button class="iconbtn br-mata" data-brmata="' + esc(a.id) + '" aria-label="' + (tampil ? 'Sembunyikan dari total' : 'Hitung di total') + '" aria-pressed="' + tampil + '">' + (tampil ? '👁' : '◌') + '</button>' : '') + '</div>';
+    (h.status !== 'cair' ? '<button class="iconbtn br-mata" data-brmata="' + esc(a.id) + '" aria-label="' + (tampil ? 'Sembunyikan dari total' : 'Hitung di total') + '" aria-pressed="' + tampil + '">' + (tampil ? ICON.eye : ICON.eyeoff) + '</button>' : '') + '</div>';
 }
 function brEmasHtml(e) {
   return '<div class="card br-emas"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><div><div class="muted" style="font-size:13px">Harga buyback emas Antam / gram</div>' +
@@ -187,18 +187,19 @@ function brFormSheet(x) {
       sh.el.innerHTML = (a ? '' : '<div class="field"><span class="lbl">Kepemilikan</span>' + segHtml('data-bfpem', [['saya', 'Sendiri'], ['bersama', 'Bersama']], f.pemilik) +
           '<p class="faint" style="font-size:12px;margin:6px 0 0">' + (f.pemilik === 'saya' ? 'Hanya kamu yang bisa melihat. Terhubung ke dompet pribadimu.' : 'Terlihat berdua. Bisa terhubung ke dompet RT atau dompet pribadi.') + '</p></div>' +
         '<div class="field"><span class="lbl">Jenis</span><div class="chips wrap">' + Object.keys(C.Brangkas.JENIS).map(function (id) { return chipHtml('data-bfjenis', id, C.Brangkas.JENIS[id].nama, f.jenis === id, BR_WARNA[id]); }).join('') + '</div></div>') +
-        teksField('bf-nama', 'Nama', f.nama, j.nama + (j.nilai === 'emas' ? ' 10 gram' : '')) +
+        teksField('bf-nama', 'Nama <span class="faint">(opsional)</span>', f.nama, j.nama + (j.nilai === 'emas' ? ' 10 gram' : '')) +
         (BR_ISIAN[f.jenis] || []).map(function (s) {
           var v = f.detail[s[0]];
           return s[2] === 'date' ? teksField('bf-d-' + s[0], s[1], v || '', '', 'date')
             : '<div class="field"><label for="bf-d-' + s[0] + '">' + s[1] + '</label><input id="bf-d-' + s[0] + '" class="input' + (s[2] === 'des' ? ' num" inputmode="decimal' : '') + '" autocomplete="off" value="' + esc(v == null ? '' : v) + '"></div>';
         }).join('') +
         (f.jenis === 'p2p' ? toggleHtml('bf-gagal', 'Gagal bayar', 'Nilai jadi 0 sampai kamu isi manual', !!f.detail.gagal_bayar) : '') +
-        (a ? '' : '<div class="row2">' + rpField('bf-modal', j.nilai === 'bunga' || j.nilai === 'pokok' ? 'Pokok' : 'Modal (harga beli)', f.modal) +
-          (j.unit ? '<div class="field"><label for="bf-unit">' + (BR_UNIT_LABEL[j.unit] || 'Jumlah') + '</label><input id="bf-unit" class="input num" inputmode="decimal" autocomplete="off" value="' + (f.unit || '') + '"></div>' : '<div></div>') + '</div>' +
+        (a ? '' : '<div class="row2">' + rpField('bf-modal', (j.nilai === 'bunga' || j.nilai === 'pokok' ? 'Pokok' : 'Modal (harga beli)') + ' <span class="faint">(opsional)</span>', f.modal) +
+          (j.unit ? '<div class="field"><label for="bf-unit">' + (BR_UNIT_LABEL[j.unit] || 'Jumlah') + ' <span class="faint">(opsional)</span></label><input id="bf-unit" class="input num" inputmode="decimal" autocomplete="off" value="' + (f.unit || '') + '"></div>' : '<div></div>') + '</div>' +
           teksField('bf-tgl', 'Tanggal beli / setor', f.tanggal, '', 'date') +
           '<div class="field"><span class="lbl">Sumber dana</span>' + dompetChips('data-bfdompet', f.dompet, f.pemilik === 'saya', 'Sudah punya (tanpa dompet)') +
-          '<p class="faint" style="font-size:12px;margin:6px 0 0">Dari dompet = saldo dompet berkurang, dicatat "Ke Brangkas" (bukan pengeluaran, tidak memotong budget).</p></div>') +
+          '<p class="faint" style="font-size:12px;margin:6px 0 0">Dari dompet = saldo dompet berkurang, dicatat "Ke Brangkas" (bukan pengeluaran, tidak memotong budget).</p></div>' +
+          '<p class="faint" style="font-size:12px;margin:0 0 12px">Semua isian opsional, bisa dilengkapi nanti lewat Setor / Update nilai.</p>') +
         toggleHtml('bf-kunci', 'Terkunci', 'Tidak bisa dicairkan bebas (deposito, SBR/ST, JHT). Tetap bisa dibuka dengan peringatan.', f.terkunci) +
         (f.jenis !== 'deposito' && f.jenis !== 'p2p' ? teksField('bf-jt', 'Jatuh tempo (opsional)', f.jatuh_tempo, '', 'date') : '') +
         '<div class="err" id="bf-err" role="alert"></div><button type="button" class="btn" id="bf-simpan">' + (a ? 'Simpan perubahan' : 'Tambah aset') + '</button>';
@@ -211,7 +212,7 @@ function brFormSheet(x) {
       $('#bf-simpan', sh.el).onclick = function () {
         baca(); f.terkunci = kunci.terkunci; if (f.jenis === 'p2p') f.detail.gagal_bayar = gagal.v;
         var err = $('#bf-err', sh.el);
-        if (!a && !(f.modal > 0)) { err.textContent = 'Isi modal / pokok.'; return; }
+        if (!a && f.dompet && !(f.modal > 0)) { err.textContent = 'Isi modal kalau dananya dari dompet, atau pilih "Sudah punya".'; return; }
         var p = { id: f.id, jenis: f.jenis, pemilik: f.pemilik === 'bersama' ? 'bersama' : 'saya', nama: f.nama, detail: f.detail, terkunci: f.terkunci, jatuh_tempo: f.jatuh_tempo };
         if (!a) { p.modal = f.modal; p.unit = f.unit; p.tanggal = f.tanggal; p.dompet_kantong = f.dompet; }
         tbCall('brangkas.save', p, this).then(function (d) { sh.close(); brSet(d); toast(a ? 'Disimpan' : 'Aset ditambahkan'); }, function (e) { err.textContent = tbErr(e); });
@@ -267,7 +268,8 @@ function brAksiSheet(x, tipe) {
         else {
           p.nominal = nilaiRp(sh.el, 'ba-nom'); p.unit = nilaiDes(sh.el, 'ba-unit');
           if (tipe === 'cair') { p.semua = f.semua; if (!f.semua && !h.unit) p.modal_keluar = nilaiRp(sh.el, 'ba-modal'); }
-          if (tipe !== 'cair' && !(p.nominal > 0)) { err.textContent = 'Isi nominal.'; return; }
+          if (tipe === 'kupon' && !(p.nominal > 0)) { err.textContent = 'Isi nominal.'; return; }
+          if (tipe === 'setor' && !(p.nominal > 0) && (!(p.unit > 0) || f.dompet)) { err.textContent = f.dompet ? 'Isi nominal kalau dari dompet.' : 'Isi nominal atau jumlah tambahan.'; return; }
         }
         (function kirim(paksa) {
           p.paksa = paksa;
