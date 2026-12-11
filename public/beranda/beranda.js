@@ -18,6 +18,18 @@ function saldoBuku(bukuId) {
   return db().Kantong.filter(function (k) { return C.bool(k.aktif) && k.buku === bukuId; })
     .reduce(function (s, k) { return s + (saldo[k.id] || 0); }, 0);
 }
+// Tombol muat ulang di header Beranda: kirim antrean & ambil data terbaru, cek versi web baru (service worker), lalu reload.
+// sw.js network-first, jadi reload online selalu memuat file terbaru dari server.
+var IKON_MUAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg>';
+function muatUlang(btn) {
+  if (btn.disabled) return;
+  if (navigator.onLine === false) { toast('Sedang offline. Muat ulang saat sudah tersambung.', true); return; }
+  btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.classList.add('muat');
+  var swBaru = ('serviceWorker' in navigator) ? navigator.serviceWorker.getRegistration()
+    .then(function (r) { return r && r.update(); }).catch(function () {}) : Promise.resolve();
+  var batas = new Promise(function (ok) { setTimeout(ok, 8000); });
+  Promise.race([Promise.all([swBaru, sync()]), batas]).then(function () { location.reload(); });
+}
 function brSisa(menit) {
   if (menit <= 0) return 'Sedang berlangsung';
   if (menit < 60) return menit + ' menit lagi';
@@ -47,7 +59,8 @@ var BerandaView = {
       '<header class="br-head"><div><div class="br-date">' + esc(longToday()) + ' ' + new Date().getFullYear() + '</div><h1>' + sapaan() + ', ' + esc(user.nama) + '</h1></div>' +
       (S.conn.mode === 'demo' ? '<div class="br-who" role="group" aria-label="Lihat sebagai (mode demo)">' + db().Users.map(function (u) {
         return '<button type="button" data-who="' + esc(u.id) + '" aria-pressed="' + (u.id === user.id) + '" aria-label="Lihat sebagai ' + esc(u.nama) + '">' + esc(u.nama.charAt(0)) + '</button>';
-      }).join('') + '</div>' : '') + '<a class="br-gear" href="' + ROOT + 'pengaturan/" aria-label="Pengaturan">' + ICON.gear + '</a></header>' +
+      }).join('') + '</div>' : '') + '<div class="br-aksi"><button type="button" class="br-gear br-muat" id="br-muat" aria-label="Muat ulang ke versi terbaru" title="Muat ulang">' + IKON_MUAT + '</button>' +
+      '<a class="br-gear" href="' + ROOT + 'pengaturan/" aria-label="Pengaturan">' + ICON.gear + '</a></div></header>' +
       (aktif.length > 1 ? '<nav class="br-short" aria-label="Pintasan" style="--n:' + aktif.length + '">' + aktif.map(function (f) {
         return '<a href="' + Fitur.url(f.id) + '" style="--c:var(' + f.warna + ');--cb:var(' + f.bg + ')"><span class="ic">' + Fitur.IKON[f.id] + '</span><span>' + f.nama + '</span></a>';
       }).join('') + '</nav>' : '') +
@@ -58,6 +71,7 @@ var BerandaView = {
       if (b.getAttribute('data-who') === user.id) return;
       S.prefs.demoUser = b.getAttribute('data-who'); self.add.pemilik = ''; persist(); S.boot = null; S.todos = null; S.siklus = null; renderView(); sync();
     }); });
+    if (cari('br-muat')) cari('br-muat').addEventListener('click', function () { muatUlang(this); });
     if (cari('br-add')) this.renderAdd(cari('br-add'));
     if (cari('br-mood')) this.renderMood(cari('br-mood'));
     this.update(el);
