@@ -191,7 +191,7 @@ function kmFormSheet(v) {
           chipHtml('data-x', '', u.nama + ' (kamu)', true) + lain.map(function (x) { return chipHtml('data-kfuser', x.id, x.nama, f.users.indexOf(x.id) >= 0); }).join('') + '</div>' +
           '<p class="faint" style="font-size:12px;margin:6px 0 0">Pasangan tidak otomatis ikut. Member user app bisa mencatat; orang luar cukup nama (tanpa akun).</p></div>' +
         f.luar.map(function (m, i) { return '<div class="field" style="display:flex;gap:8px"><input id="kl-' + i + '" class="input" placeholder="Nama orang luar" value="' + esc(m.nama) + '"><button type="button" class="iconbtn" data-klhapus="' + i + '" aria-label="Hapus">' + ICON.x + '</button></div>'; }).join('') +
-        '<button type="button" class="btn ghost" id="kf-luar">+ Orang luar</button>' +
+        '<button type="button" class="btn ghost" id="kf-luar">' + ICON.plus.replace('<svg', '<svg width="18" height="18" style="vertical-align:-4px;margin-right:6px"') + 'Orang luar</button>' +
         '<div class="field" style="margin-top:16px"><span class="lbl">Budget</span>' + segHtml('data-kfmode', [['total', 'Total + kategori'], ['tahap', 'Per tahap']], f.mode_budget) + '</div>' +
         (f.mode_budget === 'total' ? rpField('kf-budget', 'Budget total', f.budget) : '<p class="faint" style="font-size:12px">Budget total = jumlah budget semua tahap.</p>') +
         f.pos.map(function (p, i) {
@@ -202,7 +202,7 @@ function kmFormSheet(v) {
             '<div style="display:flex;gap:8px;margin-top:8px"><input id="kp-b' + i + '" class="input num" inputmode="numeric" placeholder="Budget (opsional)" value="' + (p.budget ? fmt(p.budget) : '') + '" data-rp style="flex:1">' +
             (!isTahap && f.mode_budget === 'tahap' ? '<select id="kp-i' + i + '" class="input" style="flex:1"><option value="">Tanpa tahap</option>' + tahap.map(function (t) { return '<option value="' + esc(t.id) + '"' + (p.induk === t.id ? ' selected' : '') + '>' + esc(t.nama || 'Tahap') + '</option>'; }).join('') + '</select>' : '') + '</div></div>';
         }).join('') +
-        '<div class="km-aksi">' + (f.mode_budget === 'tahap' ? '<button type="button" class="btn ghost" id="kf-tahap">+ Tahap</button>' : '') + '<button type="button" class="btn ghost" id="kf-kat">+ Kategori</button></div>' +
+        '<div class="km-aksi">' + (f.mode_budget === 'tahap' ? '<button type="button" class="btn ghost" id="kf-tahap">' + ICON.plus.replace('<svg', '<svg width="18" height="18" style="vertical-align:-4px;margin-right:6px"') + 'Tahap</button>' : '') + '<button type="button" class="btn ghost" id="kf-kat">' + ICON.plus.replace('<svg', '<svg width="18" height="18" style="vertical-align:-4px;margin-right:6px"') + 'Kategori</button></div>' +
         '<div class="err" id="kf-err" role="alert"></div><button type="button" class="btn" id="kf-simpan">' + (km ? 'Simpan perubahan' : 'Buat Kantong Mini') + '</button>';
       bindRp(sh.el);
       $$('[data-kfjenis]', sh.el).forEach(function (b) { b.onclick = function () { simpanInput(); f.jenis = b.getAttribute('data-kfjenis'); draw(); }; });

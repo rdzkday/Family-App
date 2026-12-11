@@ -37,6 +37,7 @@
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
     x: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
     pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg>'
   };
 
@@ -290,7 +291,7 @@
   function itemsHtml() {
     if (!S.data) return S.offlinePertama ? emptyIl('status-offline', esc(S.status), { cls: 'km-empty' })
       : '<div class="km-empty"><p>' + esc(S.status || 'Memuat…') + '</p></div>';
-    if (!S.data.pasal.length) return emptyIl('kosong-komitmen', 'Belum ada kesepakatan. Tulis yang pertama lewat <b>+ Bahasan baru</b>.', { cls: 'km-empty' });
+    if (!S.data.pasal.length) return emptyIl('kosong-komitmen', 'Belum ada kesepakatan. Tulis yang pertama lewat <b>Bahasan baru</b>.', { cls: 'km-empty' });
     if (S.q.trim()) return hasilCari();
     if (S.filter === 'usulan') return usulanIsiHtml();
     var pra = S.tab === 'pranikah';
@@ -345,7 +346,7 @@
       }).join('') + '</div>' +
  (S.q.trim() || S.filter === 'usulan' ? '' : '<div class="seg" role="group" aria-label="Dokumen"><button type="button" data-tab="kesepakatan" aria-pressed="' + (S.tab !== 'pranikah') + '">Kesepakatan</button>' +
         '<button type="button" data-tab="pranikah" aria-pressed="' + (S.tab === 'pranikah') + '">Pranikah</button></div>') +
-      '<button type="button" class="btn baru" id="pasal-baru"' + (S.data ? '' : ' disabled') + '>+ Bahasan baru</button>' +
+      '<button type="button" class="btn baru" id="pasal-baru"' + (S.data ? '' : ' disabled') + '>' + ICON.plus + 'Bahasan baru</button>' +
       '<div id="items">' + itemsHtml() + '</div>';
   }
 
@@ -381,7 +382,7 @@
       '<figure>' + ttdSvg(sah.ttd_febie) + '<figcaption>' + esc(namaSlot('febie')) + '</figcaption></figure></div>' : '';
     var acts = [];
     if (berlaku && !p.ada_usulan && !p.terkunci) acts.push(['ubah', 'Ubah'], ['cabut', 'Cabut']);
-    if (berlaku) acts.push(['ket', '+ Keterangan']);
+    if (berlaku) acts.push(['ket', 'Tambah keterangan']);
     if (p.status === 'dicabut' && !p.terkunci) acts.push(['kembali', 'Kembalikan'], ['hapus', 'Hapus dari daftar']);
     acts.push(['riwayat', 'Riwayat']);
     return '<article class="pasal' + (p.status === 'dicabut' ? ' dicabut' : '') + '" aria-labelledby="pasal-judul">' + topBack(labelBab(p)) +
@@ -448,7 +449,7 @@
         '<div class="pilih-bar"><button type="button" class="link" id="pilih-semua">' + (nPilih === pool.length ? 'Batal pilih semua' : 'Pilih semua') + '</button></div>' +
         '<div class="li-list">' + pool.map(function (it) { return itemHtml(it, { cek: !!S.pilih[it.id], hapus: true }); }).join('') + '</div>' +
         '<div class="sticky-acts"><button type="button" class="btn kuning" id="ttd-pilih"' + (nPilih ? '' : ' disabled') + '>' + ICON.pen + 'Tanda tangani ' + nPilih + ' usulan</button></div>'
-        : '<p class="km-empty">Tidak ada usulan baru. Tambah lewat <b>+ Bahasan baru</b>.</p>') + '</section></div>';
+        : '<p class="km-empty">Tidak ada usulan baru. Tambah lewat <b>Bahasan baru</b>.</p>') + '</section></div>';
   }
   function lembarById(id) { return S.data && (S.data.menunggu || []).filter(function (l) { return l.id === id; })[0]; }
   function lembarHtml(id) {
@@ -514,7 +515,7 @@
           '<textarea class="input" data-def-arti="' + j + '" rows="2" placeholder="Artinya" aria-label="Arti istilah ' + (j + 1) + '">' + esc(d.arti) + '</textarea>' +
           '<p class="def-warn" data-def-warn="' + j + '"></p>' +
           '<button type="button" class="link merah" data-def-del="' + j + '">Hapus definisi</button></div>';
-      }).join('') + '</div><button type="button" class="btn small ghost" data-def-add="' + i + '">+ Tambah definisi</button></div>';
+      }).join('') + '</div><button type="button" class="btn small ghost" data-def-add="' + i + '">' + ICON.plus + 'Tambah definisi</button></div>';
   }
   function defBaca(box) {
     return $$('.def-row', box).map(function (r) { return { istilah: $('[data-def-ist]', r).value, arti: $('[data-def-arti]', r).value }; });
@@ -532,7 +533,7 @@
     awal = awal || {};
     var T = [{ judul: awal.judul || '', isi: '', defs: [] }];
     var sh = bukaSheet('Bahasan baru', '<p class="fb-sub">Tulis satu atau beberapa topik sekaligus, misalnya hasil evaluasi. Semua masuk daftar <b>Usulan</b> dan berlaku setelah disahkan berdua.</p>' +
-      '<form novalidate><div id="fb-topik"></div><button type="button" class="btn ghost" id="fb-topik-add">+ Tambah topik</button>' +
+      '<form novalidate><div id="fb-topik"></div><button type="button" class="btn ghost" id="fb-topik-add">' + ICON.plus + 'Tambah topik</button>' +
       '<p class="fb-err" role="alert"></p><button type="submit" class="btn">Simpan sebagai usulan</button></form>');
     var box = $('#fb-topik', sh.el);
     function sync() {

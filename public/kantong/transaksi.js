@@ -57,7 +57,7 @@ function openKategoriPicker(f, opts, onPick) {
         var sub = !!(k.induk && byK[k.induk]);
         return '<button type="button" class="kp-row' + (sub && !q ? ' sub' : '') + '" data-k="' + esc(k.id) + '" style="--c:' + k.warna + '"><span class="dot"></span><span class="name">' + esc(q ? label(k) : k.nama) + '</span>' + (f.kategori === k.id ? '<span class="chk">' + ICON.tick + '</span>' : '') + '</button>';
       }).join('') + '</div>' : emptyIl('kosong-pencarian', 'Tidak ada kategori "' + esc(qRaw) + '".', { size: 'sm' });
-      if (opts.allowAdd) html += '<button type="button" class="btn ghost" id="kp-add" style="margin-top:12px">+ Kategori baru' + (qRaw ? ' "' + esc(qRaw) + '"' : '') + '</button>';
+      if (opts.allowAdd) html += '<button type="button" class="btn ghost" id="kp-add" style="margin-top:12px">' + ICON.plus.replace('<svg', '<svg width="18" height="18" style="vertical-align:-4px;margin-right:6px"') + 'Kategori baru' + (qRaw ? ' "' + esc(qRaw) + '"' : '') + '</button>';
       box.innerHTML = html;
       $$('[data-k]', box).forEach(function (b) { b.addEventListener('click', function () { onPick(b.getAttribute('data-k')); sh.close(); }); });
       var add = $('#kp-add', box);

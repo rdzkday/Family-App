@@ -11,6 +11,7 @@
 
   // ================= util =================
   var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  var PLUS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" style="vertical-align:-3px;margin-right:4px"><path d="M12 5v14M5 12h14"/></svg>';
   var HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   function pad(n) { return String(n).padStart(2, '0'); }
   function isoLokal(d) { d = d || new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -334,7 +335,7 @@
         '<textarea id="cj-c-' + grup + q.id + '" class="cj-note" data-cj-note="' + q.id + '" data-cj-grup="' + grup + '" maxlength="' + J.CATATAN_MAKS + '" placeholder="Contoh: rencana mudik akhir tahun">' + esc(a.c || '') + '</textarea>' + hitung(a.c);
     } else if (q.catatan) {
       if (buka) h += '<textarea id="cj-c-' + grup + q.id + '" class="cj-note" aria-label="Catatan untuk ' + esc(teks) + '" data-cj-note="' + q.id + '" data-cj-grup="' + grup + '" maxlength="' + J.CATATAN_MAKS + '" placeholder="Catatan singkat (opsional)">' + esc(a.c || '') + '</textarea>' + hitung(a.c);
-      else h += '<button type="button" class="cj-link" data-cj="buka-catatan" data-cj-q="' + q.id + '" data-cj-grup="' + grup + '">+ Catatan</button>';
+      else h += '<button type="button" class="cj-link" data-cj="buka-catatan" data-cj-q="' + q.id + '" data-cj-grup="' + grup + '">' + PLUS + 'Catatan</button>';
     }
     return h + '</div>';
   }
@@ -400,7 +401,7 @@
         '<div class="card"><label for="cj-tujuan"><h3>Tujuan</h3></label><input type="text" id="cj-tujuan" maxlength="200" value="' + esc(f.tujuan) + '" placeholder="Contoh: tenang dan damai menjalani hidup masing-masing">' +
         '<label for="cj-visi"><h3>Visi</h3></label><input type="text" id="cj-visi" maxlength="200" value="' + esc(f.visi) + '" placeholder="Contoh: keluarga samawa">' +
         '<h3>Misi</h3>' + misi.map(function (x, i) { return '<input type="text" class="cj-misi" aria-label="Misi ' + (i + 1) + '" maxlength="200" value="' + esc(x) + '" placeholder="' + ['Domain keahlian untuk bertumbuh & saling menginspirasi', 'Komunikasi terbuka yang rutin', 'Peran yang saling melengkapi & berkeadilan'][i % 3] + '">'; }).join('') +
-        '<button type="button" class="cj-link" data-cj="tambah-misi">+ Misi</button></div>' +
+        '<button type="button" class="cj-link" data-cj="tambah-misi">' + PLUS + 'Misi</button></div>' +
         '<div class="row"><button type="button" class="btn ghost" data-cj="onb-lewat">Lewati</button><button type="button" class="btn" style="flex:1" data-cj="onb-fondasi">Simpan & lanjut</button></div>';
     }
     if (step === 1) {
@@ -442,7 +443,7 @@
       '<p class="small">' + (s && s.selesai_at ? IK.tick + 'Terlaksana minggu ini (' + s.durasi + ' menit)' : s ? 'Sedang berjalan' : (new Date().getDay() === V.hari ? 'Hari ini jadwalnya' : 'Jadwal: ' + HARI[V.hari])) + ' · ' + q.length + ' topik di antrian</p>' +
       (q.length ? '<ul class="cj-topiklist small">' + q.slice(0, 3).map(function (t) { return '<li>' + esc(t.judul) + '</li>'; }).join('') + (q.length > 3 ? '<li class="muted">+' + (q.length - 3) + ' lagi</li>' : '') + '</ul>' : '') +
       '<div class="row"><button type="button" class="btn ' + (s && s.selesai_at ? 'ghost ' : '') + '" style="flex:1" data-cj="buka-mingguan">' + (s && s.selesai_at ? 'Lihat ringkasan' : s ? 'Lanjutkan' : 'Mulai check-in') + '</button>' +
-      '<button type="button" class="btn ghost" data-cj="tambah-topik-home">+ Topik</button></div>' +
+      '<button type="button" class="btn ghost" data-cj="tambah-topik-home">' + PLUS + 'Topik</button></div>' +
       (S.topikBaru ? formTopikBaru() : '') + '</div>';
     // bulanan
     var mb = bulanTarget(), rb = (V.bulanan || []).filter(function (b) { return b.bulan === mb; })[0];
@@ -594,7 +595,7 @@
     var h = '';
     if (!t) {
       h += '<div class="card"><h3>' + (q.length ? 'Sisa topik ditunda ke minggu depan' : dibahas.length ? 'Semua topik minggu ini tuntas' : 'Antrian topik kosong') + '</h3><p class="small muted">' + (dibahas.length ? dibahas.length + ' topik dibahas.' : 'Tambahkan topik kalau ada yang ingin dibicarakan, atau lanjut ke evaluasi.') + '</p>' +
-        '<button type="button" class="btn ghost sm" data-cj="tambah-topik-m">+ Tambah topik</button>' + (S.topikBaru ? formTopikBaru() : '') + '</div>';
+        '<button type="button" class="btn ghost sm" data-cj="tambah-topik-m">' + PLUS + 'Tambah topik</button>' + (S.topikBaru ? formTopikBaru() : '') + '</div>';
       return h + '<button type="button" class="btn wide" data-cj="m-step" data-cj-v="Evaluasi">Lanjut ke evaluasi</button>';
     }
     var sub = S.tSub || 1, dari = t.sumber === 'selisih' ? 'Otomatis · persepsi diri vs pasangan berbeda ≥2 tingkat' : t.sumber === 'harian' ? 'Dari isian harian ' + esc(namaDari(t.dari)) + (t.tanggal ? ' · ' + fmtPendek(t.tanggal) : '') : 'Ditambahkan ' + esc(namaDari(t.dari));
@@ -725,7 +726,7 @@
     var list = S.ed.filter(function (q) { return q.periode === p; });
     h += '<div class="card cj-edlist">' + (list.length ? list.map(function (q) { return barisEditor(q); }).join('') : '<p class="small muted">Belum ada pertanyaan ' + p + '.</p>') + '</div>';
     if (S.edBuka === 'baru') h += formEditor(S.ef, true);
-    h += '<div class="row"><button type="button" class="btn ghost sm" data-cj="ed-baru">+ Buat pertanyaan</button><button type="button" class="btn ghost sm" data-cj="ed-tpl">Tambah dari template</button></div>';
+    h += '<div class="row"><button type="button" class="btn ghost sm" data-cj="ed-baru">' + PLUS + 'Buat pertanyaan</button><button type="button" class="btn ghost sm" data-cj="ed-tpl">Tambah dari template</button></div>';
     if (S.edTpl) h += '<div class="card"><h3>Template ' + p + '</h3>' + J.TEMPLATE_TAMBAHAN.filter(function (t) { return t.periode === p; }).map(function (t, i) {
       var ada = S.ed.some(function (q) { return q.teks === t.teks; });
       return '<div class="li"><span class="small">' + esc(t.teks) + '<br><span class="muted">' + (t.jenis === 'bersama' ? 'Bersama' : 'Personal') + ' · ' + t.skala + '</span></span>' +
@@ -797,7 +798,7 @@
       '<div class="card"><label for="cj-tujuan"><h3>Tujuan</h3></label><input type="text" id="cj-tujuan" maxlength="200" value="' + esc(f.tujuan) + '">' +
       '<label for="cj-visi"><h3>Visi</h3></label><input type="text" id="cj-visi" maxlength="200" value="' + esc(f.visi) + '"><h3>Misi</h3>' +
       misi.map(function (x, i) { return '<input type="text" class="cj-misi" aria-label="Misi ' + (i + 1) + '" maxlength="200" value="' + esc(x) + '">'; }).join('') +
-      '<button type="button" class="cj-link" data-cj="tambah-misi">+ Misi</button><button type="button" class="btn sm" data-cj="simpan-fondasi">Simpan fondasi</button></div>' +
+      '<button type="button" class="cj-link" data-cj="tambah-misi">' + PLUS + 'Misi</button><button type="button" class="btn sm" data-cj="simpan-fondasi">Simpan fondasi</button></div>' +
       '<div class="card"><h3>Target pengembangan dirimu</h3><label for="cj-t1" class="small muted">Target 1</label><input type="text" id="cj-t1" maxlength="120" value="' + esc(t.t1 ? t.t1.teks : '') + '">' +
       '<label for="cj-t2" class="small muted">Target 2 (opsional)</label><input type="text" id="cj-t2" maxlength="120" value="' + esc(t.t2 ? t.t2.teks : '') + '">' +
       (t.t1 ? '<p class="small muted">Sejak ' + fmtPendek(t.t1.sejak) + '. Mengganti teks = target baru; yang lama tersimpan di riwayat.</p>' : '') +
