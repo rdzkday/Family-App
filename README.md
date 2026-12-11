@@ -46,6 +46,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
     - Komitmen: keterangan, pernyataan, baris aktif & usulan pakai tint (bukan bilah/ring terpotong).
     - Daily Mood: emoji (fase bulan, lencana, gembok, bendera, pensil, daun/cabang/bunga) jadi ikon SVG; lencana terkunci tanpa opacity.
     - Agenda (hapus jam), Pengaturan (hapus tag), Admin (gembok, tombol Masuk terang): ikon SVG / kontras. Cache SW `kantong-v49-impeccable`.
+  - **Form pengeluaran Kantong Mini:** tab "1 orang" dihapus (sama dengan Rata + pilih satu orang; data lama otomatis tampil sebagai Rata), ganti cara bagi = semua member terpilih, input nominal per orang berawalan Rp, Keterangan pindah ke paling bawah. Tombol "Buat Kantong Mini" ikut kolom tengah di desktop; tombol Kantong Mini/Brangkas di tab Catat tanpa garis bawah. Cache SW `kantong-v50-km-form`.
 
 ### Yang baru (v1.14.0 · 4 Des 2026) — mode lihat, checklist, deskripsi to-do
 - **Catatan dibuka dalam mode lihat dulu, layar penuh** (judul tebal, isi rapi, tombol Ubah menempel di bawah). Tombol **Ubah catatan** → form; **Batal** kembali ke mode lihat.

@@ -87,6 +87,9 @@ lempar('Riki tidak bisa pakai dompet Febie', function () { h(s, RIKI, 'km.tx.sav
 v = h(s, RIKI, 'km.tx.save', { id: 'kt04', km_id: 'bali01', tipe: 'keluar', nominal: 3000001, kategori: 'k-hotel', keterangan: 'Hotel', bagi: { cara: 'rata', ke: {} } });
 eq('rata 3 orang + sisa', C.KM.bagi(3000001, { cara: 'rata', ke: {} }, [mR, mF, mA]), (function () { var o = {}; o[mR] = 1000001; o[mF] = 1000000; o[mA] = 1000000; return o; })());
 eq('saldo KM setelah belanja', v.hitung.saldo, 1499999);
+// tab "1 orang" dihapus dari form: Rata dengan satu orang dipilih harus sama hasilnya
+eq('rata 1 orang = cara satu (lama)', C.KM.bagi(750000, { cara: 'rata', ke: (function () { var o = {}; o[mA] = 1; return o; })() }, [mR, mF, mA]),
+  C.KM.bagi(750000, { cara: 'satu', ke: (function () { var o = {}; o[mA] = 1; return o; })() }, [mR, mF, mA]));
 eq('pengeluaran KM tidak memengaruhi budget bulanan', ringkas(s, 'riki').sisaBudget, ringkasAwal.sisaBudget);
 
 // Febie menalangi makan dari dompetnya (dibayar oleh) -> topup Febie + pengeluaran; hanya untuk Febie & Andi (porsi 1:1)
@@ -296,7 +299,14 @@ console.log('Tampilan');
 var fsT = require('fs'), pathT = require('path'), WEB = pathT.join(__dirname, '../../public/');
 var css = fsT.readFileSync(WEB + 'shared/styles.css', 'utf8');
 ok('.row2 pakai minmax(0) supaya input tanggal Mulai/Selesai Kantong Mini tidak meluber', /\.row2\s*\{[^}]*minmax\(0,\s*1fr\)\s+minmax\(0,\s*1fr\)/.test(css));
-var EMOJI = /[\u{1F300}-\u{1FAFF}☀-⛿✅❌✔✕✖]/u;
+var miniJs = fsT.readFileSync(WEB + 'kantong/mini.js', 'utf8');
+ok('form pengeluaran Kantong Mini tanpa tab "1 orang"', miniJs.indexOf("['satu', '1 orang']") < 0);
+ok('keterangan di paling bawah form (setelah tanggal)', miniJs.indexOf("teksField('kt-ket'") > miniJs.indexOf("teksField('kt-tgl'"));
+ok('ganti cara bagi: semua member terpilih', /kmBagiSemua\(ids, x\)/.test(miniJs));
+ok('input nominal per orang pakai awalan Rp', /class="rp-in"><span aria-hidden="true">Rp<\/span>/.test(miniJs));
+ok('tombol Buat Kantong Mini ikut kolom tengah di desktop', /\.tb-page #view > \.btn\s*\{\s*display:\s*flex/.test(fsT.readFileSync(WEB + 'kantong/tambahan.css', 'utf8')));
+ok('tombol Kantong Mini/Brangkas di Catat tanpa garis bawah', /text-decoration:none/.test(fsT.readFileSync(WEB + 'kantong/catat.js', 'utf8')));
+var EMOJI =/[\u{1F300}-\u{1FAFF}☀-⛿✅❌✔✕✖]/u;
 ['kantong/mini.js', 'kantong/brangkas.js', 'kantong/template.js', 'kantong/transaksi.js', 'shared/ui.js', 'daily-mood/berdua.js', 'admin/index.html'].forEach(function (f) {
   var baris = fsT.readFileSync(WEB + f, 'utf8').split('\n').filter(function (l) { return EMOJI.test(l) && !/^\s*\/\//.test(l); });
   ok(f + ': tanpa emoji/glyph sebagai ikon', !baris.length, baris[0]);
