@@ -40,6 +40,12 @@ Data keuangan pribadi tidak disertakan di repo ini.
   - **Brangkas: semua isian opsional.** Aset bisa ditambah tanpa modal / jumlah (lengkapi nanti). Emas tanpa modal (mis. hadiah) tetap dinilai dari gram × harga buyback. Setor boleh hanya jumlah (gram/unit). Wajib modal/nominal hanya kalau dananya dari dompet.
   - **Harga emas diperbaiki**: logammulia.com menolak server (403) & API komunitas mati (404), jadi tidak pernah dapat harga. Sumber baru: **galeri24.co.id** (tabel ANTAM) lalu **anekalogam.co.id**; logammulia.com tetap dicoba pertama.
   - Sheet catat Kantong Mini: tap Simpan setelah isi nominal tidak lagi hilang. Cache SW `kantong-v47-km-polish`.
+  - **Skill Impeccable dipasang** di `.claude/skills/impeccable/` (v4.13.8, Apache 2.0) + aturan desain di CLAUDE.md. **Polish semua fitur** (cek otomatis kontras semua teks di 9 halaman × tema gelap/terang: 0 di bawah 4.5:1):
+    - Bersama: token `--text-3`, placeholder, label menu bawah (terang) dinaikkan kontrasnya; chip aktif terang pakai teks putih; ikon SVG tutup/centang/mata menggantikan glyph; warna seleksi teks bertema.
+    - Kantong: label "Sekali saja" / "Langkah x dari 4" di atas judul diganti progress bar; pos budget tanpa bilah satu sisi. Kantong Mini: input tanggal Mulai/Selesai tidak meluber; ikon hapus SVG. Brangkas: tombol mata SVG.
+    - Komitmen: keterangan, pernyataan, baris aktif & usulan pakai tint (bukan bilah/ring terpotong).
+    - Daily Mood: emoji (fase bulan, lencana, gembok, bendera, pensil, daun/cabang/bunga) jadi ikon SVG; lencana terkunci tanpa opacity.
+    - Agenda (hapus jam), Pengaturan (hapus tag), Admin (gembok, tombol Masuk terang): ikon SVG / kontras. Cache SW `kantong-v49-impeccable`.
 
 ### Yang baru (v1.14.0 · 4 Des 2026) — mode lihat, checklist, deskripsi to-do
 - **Catatan dibuka dalam mode lihat dulu, layar penuh** (judul tebal, isi rapi, tombol Ubah menempel di bawah). Tombol **Ubah catatan** → form; **Batal** kembali ke mode lihat.
