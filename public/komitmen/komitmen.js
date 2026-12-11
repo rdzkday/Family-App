@@ -160,6 +160,50 @@
     if (pos > 48) { var s = t.lastIndexOf(' ', pos - 30); return '…' + t.slice(s > 0 ? s + 1 : pos - 30); }
     return t;
   }
+  // ---- catatan kaki: istilah definisi di dalam teks jadi pemicu, isinya tampil sebagai catatan kaki ----
+  function istilahDef(exclId) {
+    var out = [];
+    S.data.pasal.forEach(function (d) {
+      if (d.tipe !== 'definisi' || d.status !== 'berlaku' || d.id === exclId) return;
+      var kata = [d.judul.replace(/\([^)]*\)/g, ' ').replace(/^\[[^\]]*\]\s*/, '').trim()], k = /\(([^)]+)\)/.exec(d.judul);
+      if (k) kata.push(k[1].trim());
+      kata.forEach(function (t) { if (t.length >= 3) out.push({ kata: t, def: d }); });
+    });
+    return out.sort(function (a, b) { return b.kata.length - a.kata.length; });
+  }
+  function fnTeks(text, q, ctx) {
+    text = String(text == null ? '' : text);
+    if (!ctx || !ctx.terms.length) return hl(text, q);
+    var hits = [];
+    ctx.terms.forEach(function (t) {
+      var re = new RegExp('(^|[^A-Za-z0-9])(' + t.kata.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![A-Za-z0-9])', 'gi'), m;
+      while ((m = re.exec(text))) {
+        var a = m.index + m[1].length, b = a + m[2].length;
+        if (!hits.some(function (h) { return a < h.b && b > h.a; })) hits.push({ a: a, b: b, def: t.def });
+        if (re.lastIndex === m.index) re.lastIndex++;
+      }
+    });
+    hits.sort(function (x, y) { return x.a - y.a; });
+    var out = '', pos = 0;
+    hits.forEach(function (h) {
+      var n = ctx.order.indexOf(h.def.id); if (n < 0) { ctx.order.push(h.def.id); n = ctx.order.length - 1; }
+      out += hl(text.slice(pos, h.a), q) + '<button type="button" class="fn" data-fn="' + esc(h.def.id) + '" aria-label="Arti ' + esc(h.def.judul) + ', catatan kaki ' + (n + 1) + '">' + hl(text.slice(h.a, h.b), q) + '<sup>' + (n + 1) + '</sup></button>';
+      pos = h.b;
+    });
+    return out + hl(text.slice(pos), q);
+  }
+  function fnDaftar(ctx) {
+    if (!ctx || !ctx.order.length) return '';
+    return '<aside class="fn-list" aria-label="Catatan kaki"><div class="lbl">Catatan kaki · arti istilah</div><ol>' + ctx.order.map(function (id, i) {
+      var d = S.data.pasal.filter(function (x) { return x.id === id; })[0];
+      return '<li id="fn-' + (i + 1) + '"><b>' + esc(d.judul) + '</b> ' + esc(d.ayat.join(' ')) + ' <a href="#p/' + d.nomor + '">Buka</a></li>';
+    }).join('') + '</ol></aside>';
+  }
+  function bukaFootnote(d) {
+    var sh = bukaSheet(d.judul, '<ol class="ayat">' + d.ayat.map(function (a, i) { return '<li><span class="n">' + (d.ayat.length > 1 ? '(' + (i + 1) + ')' : '') + '</span><p>' + esc(a) + '</p></li>'; }).join('') + '</ol>' +
+      '<p><a class="link" href="#p/' + d.nomor + '" data-buka>Buka definisi lengkap</a></p>');
+    $('[data-buka]', sh.el).addEventListener('click', function () { sh.tutup(true); });
+  }
   function bahasan(n) { return S.data.pasal.filter(function (x) { return x.nomor === n; })[0]; }
   function labelBab(p) { // pengganti "Pasal N": nama bab / jenis dokumen
     if (p.sumber_asal === 'pranikah') return p.rujukan_asli || 'Perjanjian Pranikah';
@@ -216,7 +260,7 @@
     if (!defs.length) return '<div class="km-empty"><p>Belum ada definisi di daftar ini.</p></div>';
     var by = {}; defs.forEach(function (p) { var h = hurufAwal(p.judul); (by[h] = by[h] || []).push(p); });
     var huruf = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('');
-    return '<div class="az"><div class="az-list">' + huruf.filter(function (h) { return by[h]; }).map(function (h) {
+    return '<p class="info-doc">Di dalam bahasan, kata yang punya definisi bertanda angka kecil. Ketuk untuk melihat artinya sebagai catatan kaki.</p><div class="az"><div class="az-list">' + huruf.filter(function (h) { return by[h]; }).map(function (h) {
       return '<section class="bab"><h2 class="az-h" id="az-' + (h === '#' ? 'lain' : h) + '">' + h + '</h2><div class="rows">' + by[h].map(function (p) { return rowHtml(p); }).join('') + '</div></section>';
     }).join('') + '</div><nav class="az-index" aria-label="Indeks huruf">' + huruf.map(function (h) {
       return '<button type="button" data-az="' + (h === '#' ? 'lain' : h) + '"' + (by[h] ? '' : ' disabled') + ' aria-label="Huruf ' + h + '">' + h + '</button>';
@@ -283,6 +327,7 @@
         (S.data ? '<p class="km-empty">Bahasan ini tidak ada.</p>' : '<p class="km-empty">Memuat…</p>') + '</div>';
     }
     var q = S.fokus ? S.q : '', sah = S.data.pengesahan[p.pengesahan_id], w = waktuLabel(p);
+    var fx = { terms: istilahDef(p.id), order: [] };
     var info = '';
     if (p.sumber_asal === 'pranikah') info += '<p class="info">Dokumen perjanjian pranikah, terpisah dari kesepakatan kita. Teks asli tidak bisa diubah, bisa diberi keterangan.</p>';
     if (p.status === 'usulan') info += '<p class="info kuning">Usulan. Belum berlaku sampai ditandatangani berdua.</p>';
@@ -307,22 +352,23 @@
       return '<div class="tunda-i"><span>' + esc({ ubah: 'Perubahan', cabut: 'Pencabutan', baru: 'Bahasan baru', keterangan: 'Keterangan' }[t.jenis] || 'Usulan') +
         (t.alasan ? ': ' + esc(t.alasan) : '') + '</span><button type="button" class="btn small ghost" data-ulang="' + esc(t.id) + '">Ajukan lagi</button></div>';
     }).join('') + '</div>' : '';
-    return '<article class="pasal' + (p.status === 'dicabut' ? ' dicabut' : '') + '" aria-labelledby="pasal-judul">' +
+    var html = '<article class="pasal' + (p.status === 'dicabut' ? ' dicabut' : '') + '" aria-labelledby="pasal-judul">' +
       '<div class="pasal-top"><a class="back" href="#" aria-label="Kembali ke daftar">' + ICON.back + '</a><span class="no">' + esc(labelBab(p)) + '</span></div>' +
       '<h2 id="pasal-judul">' + hl(p.judul, q) + '</h2><div class="tags">' + tags(p, true) + '</div>' +
       (p.rujukan_asli ? '<div class="rujukan">' + hl(p.rujukan_asli, q) + '</div>' : '') + info +
-      (p.pembuka ? '<p class="pembuka" id="pembuka">' + hl(p.pembuka, q) + '</p>' : '') +
+      (p.pembuka ? '<p class="pembuka" id="pembuka">' + fnTeks(p.pembuka, q, fx) + '</p>' : '') +
       '<ol class="ayat">' + p.ayat.map(function (a, i) {
-        return '<li id="ayat-' + i + '"><span class="n">(' + (i + 1) + ')</span><p>' + hl(a, q) + '</p></li>';
+        return '<li id="ayat-' + i + '"><span class="n">(' + (i + 1) + ')</span><p>' + fnTeks(a, q, fx) + '</p></li>';
       }).join('') + '</ol>' +
       p.keterangan.map(function (k, i) {
-        return '<div class="ket" id="ket-' + i + '"><div class="lbl">Keterangan · disahkan ' + esc(tgl(k.berlaku_sejak)) + '</div><p>' + hl(k.isi, q) + '</p>' +
+        return '<div class="ket" id="ket-' + i + '"><div class="lbl">Keterangan · disahkan ' + esc(tgl(k.berlaku_sejak)) + '</div><p>' + fnTeks(k.isi, q, fx) + '</p>' +
           (bisaUsul ? '<div class="ket-acts"><button type="button" class="link" data-ket-ganti="' + esc(k.id) + '">Ganti</button><button type="button" class="link" data-ket-cabut="' + esc(k.id) + '">Cabut</button></div>' : '') + '</div>';
-      }).join('') + lihat + tunda +
+      }).join('') + '<!--FN-->' + lihat + tunda +
       '<div class="pasal-foot"><div class="m">' + (w ? '<b>' + esc(w) + '</b>' : '') + (p.versi ? ' · Versi ' + p.versi : '') + ' · ' + esc(sumberLabel(p)) +
       (sah && sah.status === 'sah' ? '<br>Disahkan ' + esc(tgl(p.berlaku_sejak)) + ' · ' + esc(namaPasangan()) : '') + '</div>' + ttd + '</div>' +
       '<div class="pasal-acts">' + lembarLink + tarik + acts.map(function (a) { return '<button type="button" class="btn small" data-pact="' + a[0] + '" data-id="' + esc(p.id) + '">' + a[1] + '</button>'; }).join('') +
       (p.ada_usulan && p.status === 'berlaku' ? '<span class="cap">Selesaikan usulan yang ada dulu sebelum mengusulkan perubahan lain.</span>' : '') + '</div></article>';
+    return html.replace('<!--FN-->', fnDaftar(fx));
   }
   function users() { return (boot && boot.users) || [{ id: 'riki', nama: 'Riki', buku: 'riki' }, { id: 'istri', nama: 'Febie', buku: 'istri' }]; }
   function namaSlot(slot) { var u = users().filter(function (x) { return C.slotTtd(x) === slot; })[0]; return u ? u.nama : (slot === 'riki' ? 'Riki' : 'Febie'); }
@@ -665,6 +711,9 @@
       }, function (e) { b.disabled = false; toast(e.message); });
     }); });
     $$('[data-sign]', root).forEach(function (b) { b.addEventListener('click', function () { if (l) bukaPadTtd(l, b.getAttribute('data-sign')); }); });
+    $$('[data-fn]', root).forEach(function (b) { b.addEventListener('click', function () {
+      var d = S.data.pasal.filter(function (x) { return x.id === b.getAttribute('data-fn'); })[0]; if (d) bukaFootnote(d);
+    }); });
     bindRows();
   }
   function scrollFokus() {
