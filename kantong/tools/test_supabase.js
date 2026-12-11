@@ -30,7 +30,7 @@ function mockDb() {
     komitmen_keterangan: [{ id: 'k-1', pasal_id: 'p-1', isi: '[placeholder] keterangan usulan', menggantikan_id: '', jenis: 'baru', evaluasi_id: '',
       pengesahan_id: 's-2', status: 'usulan', berlaku_sejak: '', dibuat_oleh: 'riki', dibuat_at: '' }],
     pengesahan: [{ id: 's-1', judul: 'Perjanjian Pranikah', jenis: 'pranikah', evaluasi_id: '', ttd_riki: 'M0 0L1 1', ttd_riki_at: 'x', ttd_febie: 'M1 1L0 0',
-      ttd_febie_at: 'y', isi_hash: '', status: 'sah', dibuat_at: '' }, { id: 's-2', judul: 'Usulan', jenis: 'tunggal', evaluasi_id: '', ttd_riki: 'M0 0',
+      ttd_febie_at: 'y', isi_hash: '', status: 'sah', dibuat_at: '' }, { id: 's-2', judul: 'Usulan', jenis: 'sesi', evaluasi_id: '', ttd_riki: 'M0 0',
       ttd_riki_at: 'x', ttd_febie: '', ttd_febie_at: '', isi_hash: '', status: 'menunggu', dibuat_at: '' }],
     evaluasi: [], jurnal: [], siklus: [], siklus_atur: [], jurnal_pasangan: [],
     kantong_mini: [], km_member: [], km_tahap: [], km_transaksi: [], brangkas_aset: [], brangkas_riwayat: [],
@@ -281,6 +281,28 @@ function mockGoogle() {
     const rusak = { ...deps, fetch: async (url, opt) => url.endsWith('kantong_simpan') ? { ok: false, status: 500, text: async () => 'boom' } : db.fetch(url, opt) };
     const r = await call(R, 'tx.save', { ...tx1, id: 'tx-9' }, rusak);
     assert.strictEqual(r.ok, false); assert.match(r.error, /Gagal menyimpan/);
+  });
+  await t('komitmen.cabut: langsung dicabut, notifikasi HP hanya ke pasangan', async () => {
+    db.tabel.komitmen_pasal.push({ id: 'p-2', nomor: 2, bab_id: '', tipe: 'kesepakatan', judul: 'Contoh app', kata_kunci: '', sumber_asal: 'app',
+      rujukan_asli: '', terkunci: false, status: 'berlaku', versi_berlaku_id: 'v-2', dibuat_oleh: 'riki', dibuat_at: '', diubah_at: '', dihapus: '' });
+    db.tabel.komitmen_versi.push({ id: 'v-2', pasal_id: 'p-2', versi: 1, isi_ayat: '["[placeholder]"]', alasan: '', jenis: 'baru', sumber: 'luar_evaluasi',
+      evaluasi_id: '', pengesahan_id: 's-1', status: 'berlaku', berlaku_sejak: '2026-12-01T20:00:00+07:00', dibuat_oleh: 'riki', dibuat_at: '' });
+    const dikirim = [], diminta = [];
+    const fetchPush = async (url, opt) => {
+      const m = url.match(/rpc\/(\w+)$/), a = JSON.parse(opt.body || '{}');
+      if (m && m[1] === 'kantong_push_milik') { diminta.push(a.p_user); return { ok: true, status: 200, text: async () => JSON.stringify(a.p_user === 'istri' ? [{ id: 'hp1', user_id: 'istri', endpoint: 'https://x', p256dh: 'k', auth: 'a' }] : []) }; }
+      if (m && m[1] === 'kantong_push_hasil') return { ok: true, status: 200, text: async () => '' };
+      return db.fetch(url, opt);
+    };
+    const push = { publicKey: 'P', kirim: async (sub, n) => { dikirim.push(n); return { ok: true }; } };
+    const d = ok(await call(R, 'komitmen.cabut', { pasal_id: 'p-2' }, { ...deps, fetch: fetchPush, push }));
+    assert.strictEqual(d.notif, undefined, 'isi notif tidak dikirim balik ke app');
+    assert.strictEqual(d.notif_terkirim, 1);
+    assert.deepStrictEqual(diminta, ['istri'], 'hanya pasangan yang diberi notif');
+    assert.match(dikirim[0].title, /mencabut/); assert.match(dikirim[0].body, /Contoh app/);
+    assert.strictEqual(db.tabel.komitmen_pasal.find((x) => x.id === 'p-2').status, 'dicabut');
+    db.tabel.komitmen_pasal = db.tabel.komitmen_pasal.filter((x) => x.id !== 'p-2');
+    db.tabel.komitmen_versi = db.tabel.komitmen_versi.filter((x) => x.pasal_id !== 'p-2');
   });
   await t('komitmen.list lewat Edge Function: tipe kolom benar, kotak TTD per user', async () => {
     const d = ok(await call(R, 'komitmen.list', {}));

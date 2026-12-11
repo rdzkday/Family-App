@@ -678,7 +678,7 @@ function komCall(st, uid, action, payload) {
   ok('komitmen.lembar dirujuk ikut dikirim', !!L.pengesahan['sah-pra'] && !!L.pengesahan['sah-okt']);
   eq('komitmen.lembar yang belum sah tidak dikirim sebagai TTD pasal', !!L.pengesahan['sah-nov'], false);
   eq('komitmen.menunggu TTD Riki (sudah TTD)', L.menunggu_ttd, 0);
-  eq('komitmen.menunggu TTD Febie', komCall(st, 'u-febie', 'komitmen.list').menunggu_ttd, 1);
+  eq('komitmen.lembar model lama tidak dihitung menunggu TTD', komCall(st, 'u-febie', 'komitmen.list').menunggu_ttd, 0);
   eq('komitmen.slot TTD Riki', C.slotTtd({ id: 'u-riki', buku: 'riki' }), 'riki');
   eq('komitmen.slot TTD pasangan', C.slotTtd({ id: 'istri', buku: 'istri' }), 'febie');
   eq('komitmen.slot TTD master rumah tangga lain', C.slotTtd({ id: 'budi', buku: 'budi', peran: 'master' }), 'riki');
@@ -765,82 +765,103 @@ function komCall(st, uid, action, payload) {
   eq('jurnal: isi dikosongkan setelah dihapus', C.byId(st.all('Jurnal'))['u-febie|2026-11-02'].isi, '');
 })();
 
-// ---------- Komitmen Fase 4b: ubah, cabut, keterangan, lembar & TTD ----------
+// ---------- Komitmen: usulan, keterangan langsung, pengesahan sekaligus ----------
 (function () {
   var st = C.memoryStore(komitmenSeed());
   var R = 'u-riki', F = 'u-febie', SIG = 'M10 10 L 50 40 L 90 20';
   var L = function (u) { return komCall(st, u || R, 'komitmen.list'); };
   var P = function (n, u) { return L(u).pasal.filter(function (p) { return p.nomor === n; })[0]; };
+  var J = function (j) { return L().pasal.filter(function (p) { return p.judul === j; })[0]; };
   var lembar = function (id, u) { return komCall(st, u || R, 'pengesahan.get', { id: id }); };
-  var tt = function (u, id, extra) { var l = lembar(id, u); var p = { id: id, ttd: SIG, isi_hash: l.isi_hash }; Object.keys(extra || {}).forEach(function (k) { p[k] = extra[k]; }); return komCall(st, u, 'pengesahan.sign', p); };
+  var usulan = function () { return L().usulan; };
+  var idUsulan = function (judul, jenis) { return usulan().filter(function (i) { return i.judul === judul && (!jenis || i.jenis === jenis); })[0].id; };
   // pranikah dikunci
-  lempar('4b: ubah pasal pranikah ditolak', function () { komCall(st, R, 'komitmen.usul_ubah', { pasal_id: 'p3', ayat: ['x'], alasan: 'a' }); });
-  lempar('4b: cabut pasal pranikah ditolak', function () { komCall(st, R, 'komitmen.usul_cabut', { pasal_id: 'p3', alasan: 'a' }); });
-  lempar('4b: ubah tanpa alasan ditolak', function () { komCall(st, R, 'komitmen.usul_ubah', { pasal_id: 'p12', ayat: ['Dua malam'] }); });
-  lempar('4b: ubah tanpa perubahan ditolak', function () { komCall(st, R, 'komitmen.usul_ubah', { pasal_id: 'p12', ayat: ['Satu malam per minggu tanpa HP.'], alasan: 'a' }); });
-  lempar('4b: pasal yang masih punya usulan ditolak', function () { komCall(st, R, 'komitmen.usul_ubah', { pasal_id: 'p4', ayat: ['baru'], alasan: 'a' }); });
-  // ubah p12
-  var u = komCall(st, R, 'komitmen.usul_ubah', { pasal_id: 'p12', ayat: ['Dua malam per minggu tanpa HP.', ''], alasan: 'Lebih sering' });
-  eq('4b: ubah → nomor tetap', u.nomor, 12);
-  eq('4b: ubah → isi lama masih berlaku sebelum TTD', P(12).ayat[0], 'Satu malam per minggu tanpa HP.');
-  eq('4b: ubah → ditandai ada usulan', P(12).ada_usulan, true);
-  var l = lembar(u.pengesahan_id);
-  eq('4b: lembar berisi 1 item sebelum vs sesudah', l.items.length + '|' + l.items[0].sebelum[0] + '|' + l.items[0].sesudah.join('/'), '1|Satu malam per minggu tanpa HP.|Dua malam per minggu tanpa HP.');
-  lempar('4b: TTD kosong ditolak', function () { komCall(st, R, 'pengesahan.sign', { id: u.pengesahan_id, ttd: '', isi_hash: l.isi_hash }); });
-  lempar('4b: TTD hash beda ditolak', function () { komCall(st, R, 'pengesahan.sign', { id: u.pengesahan_id, ttd: SIG, isi_hash: 'salah' }); });
-  lempar('4b: tidak bisa isi kotak pasangan', function () { tt(R, u.pengesahan_id, { slot: 'febie' }); });
-  lempar('4b: path TTD berisi kode ditolak', function () { komCall(st, R, 'pengesahan.sign', { id: u.pengesahan_id, ttd: 'M0 0"/><script>', isi_hash: l.isi_hash }); });
-  var r1 = tt(R, u.pengesahan_id);
-  eq('4b: TTD pertama belum sah', r1.sah, false);
-  eq('4b: TTD pertama → isi lama masih berlaku', P(12).versi, 1);
-  eq('4b: Febie lihat lembar menunggu', L(F).menunggu_ttd >= 1, true);
-  var r2 = tt(F, u.pengesahan_id);
-  eq('4b: TTD kedua → sah', r2.sah, true);
-  eq('4b: TTD kedua → versi 2 berlaku', P(12).versi + '|' + P(12).ayat.join('/'), '2|Dua malam per minggu tanpa HP.');
-  eq('4b: tanggal berlaku = waktu TTD kedua', P(12).berlaku_sejak, NOW);
-  eq('4b: versi lama → digantikan', C.byId(st.all('KomitmenVersi'))['p12-v1'] ? C.byId(st.all('KomitmenVersi'))['p12-v1'].status : C.byId(st.all('KomitmenVersi'))['v12-1'].status, 'digantikan');
-  eq('4b: lembar sah tampil di pasal', L().pengesahan[u.pengesahan_id].status, 'sah');
-  lempar('4b: lembar sah tidak bisa ditandatangani lagi', function () { tt(R, u.pengesahan_id); });
-  // cabut p13
-  var c = komCall(st, F, 'komitmen.usul_cabut', { pasal_id: 'p17', alasan: 'Sudah lunas' });
-  tt(F, c.pengesahan_id); tt(R, c.pengesahan_id);
-  eq('4b: cabut → status dicabut', P(17).status, 'dicabut');
-  eq('4b: cabut → isi terakhir tetap terbaca + alasan', P(17).ayat[0] + '|' + P(17).dicabut.alasan, 'Lawan jenis adalah [placeholder].|Sudah lunas');
-  // keterangan pada pasal pranikah: baru, ganti
-  var k = komCall(st, R, 'komitmen.usul_keterangan', { pasal_id: 'p3', isi: 'Keterangan baru dari Riki.' });
-  tt(R, k.pengesahan_id); tt(F, k.pengesahan_id);
-  eq('4b: keterangan baru berlaku di pasal pranikah', P(3).keterangan.some(function (x) { return x.isi === 'Keterangan baru dari Riki.'; }), true);
-  var g = komCall(st, F, 'komitmen.usul_keterangan', { pasal_id: 'p3', jenis: 'ganti', menggantikan_id: 'k1', isi: 'Keterangan pertama, versi baru.' });
-  tt(F, g.pengesahan_id); tt(R, g.pengesahan_id);
+  lempar('4b: ubah teks pranikah ditolak', function () { komCall(st, R, 'komitmen.usul_ubah', { pasal_id: 'p3', isi: 'x' }); });
+  lempar('4b: cabut teks pranikah ditolak', function () { komCall(st, R, 'komitmen.usul_cabut', { pasal_id: 'p3' }); });
+  lempar('4b: ubah tanpa perubahan ditolak', function () { komCall(st, R, 'komitmen.usul_ubah', { pasal_id: 'p12', isi: 'Satu malam per minggu tanpa HP.' }); });
+  lempar('4b: bahasan yang masih punya usulan ditolak', function () { komCall(st, R, 'komitmen.usul_ubah', { pasal_id: 'p4', isi: 'baru' }); });
+  // usulan lama (lembar model lama / per pasal) ikut jadi usulan biasa
+  ok('4b: usulan lama masuk daftar usulan', usulan().some(function (i) { return i.id === 'v4-3'; }) && usulan().some(function (i) { return i.id === 'v19-1'; }));
+  eq('4b: lembar model lama tidak tampil sebagai lembar menunggu', L().menunggu.length, 0);
+  // bahasan baru: beberapa topik + definisi
+  lempar('4b: topik tanpa isi ditolak', function () { komCall(st, R, 'komitmen.usul_baru', { topik: [{ judul: 'A', isi: ' ' }] }); });
+  lempar('4b: definisi tanpa arti ditolak', function () { komCall(st, R, 'komitmen.usul_baru', { topik: [{ judul: 'A', isi: 'x' }], definisi: [{ istilah: 'Dana' }] }); });
+  lempar('4b: definisi istilah pranikah… (definisi app sudah ada & sama) ', function () { komCall(st, R, 'komitmen.usul_baru', { topik: [{ judul: 'A', isi: 'x' }], definisi: [{ istilah: 'Dana', arti: '1' }, { istilah: 'dana', arti: '2' }] }); });
+  var b = komCall(st, R, 'komitmen.usul_baru', { topik: [
+    { judul: 'Dana darurat', isi: 'Kami menyisihkan dana darurat tiap bulan.\n\nDipakai hanya untuk hal mendesak.' },
+    { judul: 'Liburan', isi: 'Liburan setahun sekali.' }], definisi: [{ istilah: 'Dana darurat', arti: 'Tabungan 6x pengeluaran.' }] });
+  eq('4b: dua topik jadi dua usulan', b.pasal.length, 2);
+  eq('4b: isi tersimpan utuh (paragraf), bukan ayat', J('Dana darurat').ayat.join('|'), 'Kami menyisihkan dana darurat tiap bulan.\n\nDipakai hanya untuk hal mendesak.');
+  eq('4b: definisi jadi usulan definisi', J('Dana darurat') && L().pasal.filter(function (p) { return p.judul === 'Dana darurat' && p.tipe === 'definisi'; })[0].status, 'usulan');
+  eq('4b: tanpa bab', J('Liburan').bab_id, '');
+  lempar('4b: definisi yang masih usulan tidak bisa diusulkan lagi', function () { komCall(st, F, 'komitmen.usul_baru', { topik: [{ judul: 'B', isi: 'y' }], definisi: [{ istilah: 'dana darurat', arti: 'lain' }] }); });
+  // ubah: alasan opsional + definisi istilah yang sudah ada → usulan perubahan definisi
+  var u = komCall(st, R, 'komitmen.usul_ubah', { pasal_id: 'p12', isi: 'Dua malam per minggu tanpa HP.', definisi: [{ istilah: 'Selingkuh', arti: 'Arti baru.' }] });
+  eq('4b: ubah tanpa alasan boleh', u.pasal_id, 'p12');
+  eq('4b: ubah → isi lama masih berlaku', P(12).ayat[0], 'Satu malam per minggu tanpa HP.');
+  ok('4b: definisi yang sudah ada → usulan ubah', usulan().some(function (i) { return i.pasal_id === 'p16' && i.jenis === 'ubah'; }));
+  var c = komCall(st, F, 'komitmen.usul_cabut', { pasal_id: 'p17' });
+  eq('4b: cabut tanpa alasan boleh', c.pasal_id, 'p17');
+  // keterangan: langsung berlaku, tanpa TTD, siapa & kapan tercatat
+  var k = komCall(st, F, 'komitmen.keterangan_simpan', { pasal_id: 'p3', isi: 'Keterangan dari Febie.' });
+  var kk = P(3).keterangan.filter(function (x) { return x.id === k.keterangan_id; })[0];
+  eq('4b: keterangan langsung tampil + pembuat + waktu', kk && (kk.dibuat_oleh + '|' + kk.dibuat_at), 'u-febie|' + NOW);
+  komCall(st, R, 'komitmen.keterangan_simpan', { pasal_id: 'p3', ganti_id: k.keterangan_id, isi: 'Diganti Riki.' });
   var isiK = P(3).keterangan.map(function (x) { return x.isi; });
-  eq('4b: ganti keterangan → lama hilang, baru tampil', isiK.indexOf('Keterangan pertama.') < 0 && isiK.indexOf('Keterangan pertama, versi baru.') >= 0, true);
-  var kc = komCall(st, R, 'komitmen.usul_keterangan', { pasal_id: 'p3', jenis: 'cabut', menggantikan_id: 'k2' });
-  tt(R, kc.pengesahan_id); tt(F, kc.pengesahan_id);
-  eq('4b: cabut keterangan', P(3).keterangan.some(function (x) { return x.id === 'k2'; }), false);
-  // TTD batal saat isi berubah: lembar dengan 2 item, satu didiskusikan dulu
-  var a = komCall(st, R, 'komitmen.usul_keterangan', { pasal_id: 'p16', isi: 'Ket A' });
-  var la = lembar(a.pengesahan_id);
-  tt(R, a.pengesahan_id);
-  // tambahkan item kedua ke lembar yang sama (simulasi evaluasi) → isi berubah
-  var rows = st.all('KomitmenKeterangan'); var extra = JSON.parse(JSON.stringify(rows.filter(function (x) { return x.id === a.keterangan_id; })[0]));
-  extra.id = 'k-extra'; extra.isi = 'Ket B'; st.upsert('KomitmenKeterangan', extra);
-  var lb = lembar(a.pengesahan_id, F);
-  eq('4b: isi berubah setelah TTD → TTD Riki batal', lb.ttd_riki, '');
-  ok('4b: hash berubah', lb.isi_hash !== la.isi_hash);
-  komCall(st, F, 'pengesahan.defer', { id: a.pengesahan_id, item_id: 'k-extra' });
-  var ld = lembar(a.pengesahan_id);
-  eq('4b: diskusikan dulu → item keluar dari lembar', ld.items.length, 1);
-  eq('4b: diskusikan dulu → item jadi ditunda', C.byId(st.all('KomitmenKeterangan'))['k-extra'].status, 'ditunda');
-  eq('4b: ditunda tampil di pasal', P(16).ditunda.length, 1);
-  komCall(st, R, 'pengesahan.defer', { id: a.pengesahan_id, item_id: a.keterangan_id });
-  eq('4b: lembar kosong → batal', C.byId(st.all('Pengesahan'))[a.pengesahan_id].status, 'batal');
-  var au = komCall(st, R, 'komitmen.ajukan_ulang', { item_id: 'k-extra' });
-  eq('4b: ajukan ulang → lembar baru berisi item', lembar(au.pengesahan_id).items.length, 1);
-  // usulan pasal baru disahkan
-  var b = komCall(st, R, 'komitmen.usul_baru', { tipe: 'definisi', judul: 'Waktu pribadi', ayat: ['Waktu sendiri tanpa diganggu.'] });
-  tt(R, b.pengesahan_id); tt(F, b.pengesahan_id);
-  eq('4b: pasal baru sah → berlaku', P(b.nomor).status + '|' + P(b.nomor).versi, 'berlaku|1');
-  eq('4b: tidak ada lembar tersisa untuk pasal baru', P(b.nomor).lembar_usulan.length, 0);
+  eq('4b: pasangan boleh mengganti keterangan', isiK.indexOf('Keterangan dari Febie.') < 0 && isiK.indexOf('Diganti Riki.') >= 0, true);
+  komCall(st, F, 'komitmen.keterangan_hapus', { id: 'k2' });
+  eq('4b: pasangan boleh menghapus keterangan', P(3).keterangan.some(function (x) { return x.id === 'k2'; }), false);
+  lempar('4b: keterangan untuk usulan ditolak', function () { komCall(st, R, 'komitmen.keterangan_simpan', { pasal_id: J('Liburan').id, isi: 'x' }); });
+  // hapus usulan (siapa saja)
+  komCall(st, F, 'komitmen.hapus_usulan', { item_id: idUsulan('Liburan') });
+  eq('4b: hapus usulan bahasan baru → hilang', !!J('Liburan'), false);
+  // pengesahan sekaligus: Riki pilih 4 lalu TTD
+  var pilih = [idUsulan('Dana darurat', 'baru'), u.pasal_id && usulan().filter(function (i) { return i.pasal_id === 'p12'; })[0].id,
+    usulan().filter(function (i) { return i.pasal_id === 'p16'; })[0].id, usulan().filter(function (i) { return i.pasal_id === 'p17'; })[0].id];
+  var defDana = usulan().filter(function (i) { return i.judul === 'Dana darurat' && i.tipe === 'definisi'; })[0].id;
+  pilih.push(defDana);
+  lempar('4b: mulai tanpa TTD ditolak', function () { komCall(st, R, 'pengesahan.mulai', { item_ids: pilih, ttd: '' }); });
+  var m = komCall(st, R, 'pengesahan.mulai', { item_ids: pilih, ttd: SIG });
+  eq('4b: lembar sesi berisi pilihan', lembar(m.id).items.length, 5);
+  eq('4b: Febie melihat 1 lembar menunggu', L(F).menunggu_ttd, 1);
+  eq('4b: Riki tidak menunggu dirinya sendiri', L(R).menunggu_ttd, 0);
+  lempar('4b: usulan yang sudah di lembar tidak bisa dipilih lagi', function () { komCall(st, F, 'pengesahan.mulai', { item_ids: [pilih[0]], ttd: SIG }); });
+  lempar('4b: Riki tidak bisa TTD dua kali', function () { var l = lembar(m.id); komCall(st, R, 'pengesahan.sign', { id: m.id, ttd: SIG, isi_hash: l.isi_hash }); });
+  ok('4b: usulan yang tidak dipilih tetap di daftar tanpa lembar', usulan().some(function (i) { return i.id === 'v19-1' && !i.sesi_id; }));
+  // Febie mengurangi pilihan (lepas p17 cabut) lalu TTD → sah; yang dilepas pindah ke lembar baru dengan TTD Riki
+  var lf = lembar(m.id, F);
+  lempar('4b: menambah isi lembar yang sudah di-TTD ditolak', function () { komCall(st, F, 'pengesahan.sign', { id: m.id, ttd: SIG, isi_hash: lf.isi_hash, item_ids: pilih.concat(['v19-1']) }); });
+  var keep = pilih.filter(function (id) { return id !== pilih[3]; });
+  var r = komCall(st, F, 'pengesahan.sign', { id: m.id, ttd: SIG, isi_hash: lf.isi_hash, item_ids: keep });
+  eq('4b: TTD Febie → sah tanpa TTD ulang Riki', r.sah, true);
+  eq('4b: bahasan baru berlaku', J('Dana darurat').status, 'berlaku');
+  eq('4b: ubah berlaku', P(12).ayat[0], 'Dua malam per minggu tanpa HP.');
+  eq('4b: definisi diubah', P(16).ayat[0], 'Arti baru.');
+  eq('4b: yang dilepas belum berlaku', P(17).status, 'berlaku');
+  var sisa = L(F).menunggu;
+  eq('4b: yang dilepas jadi lembar baru membawa TTD Riki', sisa.length === 1 && !!sisa[0].ttd_riki && !sisa[0].ttd_febie, true);
+  var r2 = komCall(st, F, 'pengesahan.sign', { id: sisa[0].id, ttd: SIG, isi_hash: sisa[0].isi_hash });
+  eq('4b: cukup TTD Febie untuk yang tersisa', r2.sah + '|' + P(17).status, 'true|dicabut');
+  // hapus usulan dari lembar yang sudah di-TTD: TTD tetap
+  var m2 = komCall(st, R, 'pengesahan.mulai', { item_ids: ['v19-1', 'v4-3'], ttd: SIG });
+  komCall(st, F, 'komitmen.hapus_usulan', { item_id: 'v4-3' });
+  var l2 = lembar(m2.id, F);
+  eq('4b: hapus dari lembar → TTD Riki tetap', l2.items.length + '|' + !!l2.ttd_riki, '1|true');
+  komCall(st, R, 'pengesahan.batal', { id: m2.id });
+  ok('4b: batalkan lembar → kembali jadi usulan', usulan().some(function (i) { return i.id === 'v19-1' && !i.sesi_id; }));
+  // cabut langsung (tanpa TTD) → notif ke pasangan; bisa dikembalikan; setelah dicabut bisa dihapus dari daftar
+  lempar('cabut: teks pranikah ditolak', function () { komCall(st, R, 'komitmen.cabut', { pasal_id: 'p3' }); });
+  lempar('cabut: hapus dari daftar sebelum dicabut ditolak', function () { komCall(st, R, 'komitmen.hapus_dicabut', { pasal_id: 'p12' }); });
+  var cb = komCall(st, R, 'komitmen.cabut', { pasal_id: 'p12', alasan: 'Tidak cocok lagi' });
+  eq('cabut: langsung dicabut', P(12).status, 'dicabut');
+  eq('cabut: pencabut & alasan tercatat', P(12).dicabut.oleh + '|' + P(12).dicabut.alasan, 'u-riki|Tidak cocok lagi');
+  eq('cabut: notif hanya ke pasangan', cb.notif.ke.join(','), C.handle ? st.all('Users').filter(function (x) { return x.id !== R; }).map(function (x) { return x.id; }).join(',') : '');
+  ok('cabut: notif menyebut judul', cb.notif.body.indexOf('Waktu berdua') >= 0);
+  komCall(st, F, 'komitmen.batal_cabut', { pasal_id: 'p12' });
+  eq('cabut: dikembalikan pasangan → berlaku dengan isi terakhir', P(12).status + '|' + P(12).ayat[0], 'berlaku|Dua malam per minggu tanpa HP.');
+  komCall(st, F, 'komitmen.cabut', { pasal_id: 'p12' });
+  komCall(st, R, 'komitmen.hapus_dicabut', { pasal_id: 'p12' });
+  eq('cabut: dihapus dari daftar → tidak tampil', !!P(12), false);
 })();
 
 (function () {
@@ -916,7 +937,7 @@ function komCall(st, uid, action, payload) {
   eq('pembuka.lokasi', h[0].lokasi[0].di, 'pembuka');
   eq('pembuka.lihat juga lewat singkatan dalam kurung', by[1].lihat_juga.join(','), '2');
   eq('pembuka.usulan belum berlaku', L.berlaku, 0);
-  eq('pembuka.lembar menunggu TTD', L.menunggu_ttd, 1);
+  eq('pembuka.lembar pranikah lama jadi usulan biasa', L.menunggu_ttd + '|' + L.usulan.length, '0|2');
   var lb = komCall(st, 'u-riki', 'pengesahan.get', { id: 'sah-pra' });
   eq('pembuka.lembar berisi 2 item', lb.items.length, 2);
   eq('pembuka.ikut tampil di lembar', lb.items[1].pembuka, 'Apabila ISC terjadi, maka :');

@@ -85,7 +85,7 @@ export async function idLangganan(endpoint, cryptoImpl) {
 }
 
 // kirim ke semua perangkat user; perangkat yang sudah mati (404/410) dihapus
-async function kirimKe(cfg, push, subs, notif) {
+export async function kirimKe(cfg, push, subs, notif) {
   const ok = [], gagal = [], hapus = [], err = [];
   for (const s of subs) {
     const r = await push.kirim({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, notif);

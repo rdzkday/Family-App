@@ -5,7 +5,7 @@
  */
 import KantongCore from './core.mjs';
 import { createStore, rpc } from './store.mjs';
-import { aksiPush, jalankanCron } from './push.mjs';
+import { aksiPush, jalankanCron, kirimKe } from './push.mjs';
 import { cekHargaEmas, hargaEmasTerakhir } from './emas.mjs';
 
 const TZ_OFFSET_MIN = 7 * 60;   // Asia/Jakarta, tanpa DST
@@ -215,7 +215,21 @@ export async function handleRequest(rawBody, deps) {
 
   try { await store.flush(); }
   catch (e) { return { ok: false, error: 'Gagal menyimpan ke database: ' + e.message }; }
+  if (data && data.notif) {   // notifikasi HP ke pasangan (mis. Komitmen dicabut). Gagal kirim tidak menggagalkan aksi.
+    const n = data.notif; delete data.notif;
+    data.notif_terkirim = await kirimNotifKe(cfg, deps, n).catch(() => 0);
+  }
   return { ok: true, data };
+}
+async function kirimNotifKe(cfg, deps, n) {
+  const push = await ambilPush(deps);
+  if (!push || !Array.isArray(n.ke) || !n.ke.length) return 0;
+  let jml = 0;
+  for (const uid of n.ke) {
+    const subs = (await rpc(cfg, 'kantong_push_milik', { p_user: uid })) || [];
+    if (subs.length) jml += (await kirimKe(cfg, push, subs, { title: n.title, body: n.body, tag: n.tag, url: n.url })).ok;
+  }
+  return jml;
 }
 
 // Pengaturan > Agenda > Google Calendar: lihat / bagikan / cabut akses kalender "Rumah Kita" per email.
