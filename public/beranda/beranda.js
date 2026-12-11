@@ -28,18 +28,6 @@ function brTanggal(t) {
   var d = dateObj(t.tanggal);
   return HARI_P[d.getDay()] + ', ' + d.getDate() + ' ' + BULAN[d.getMonth()].slice(0, 3) + (t.jam ? ' · ' + t.jam.replace(':', '.') : ' · seharian');
 }
-function brSyncLine() {
-  if (!Fitur.aktif('agenda')) return S.outbox.length && !S.syncing && S.lastError ? '<button type="button" class="br-sync wait" data-act="sync"><span>Offline · ' + S.outbox.length + ' perubahan menunggu koneksi</span></button>' : '';
-  var timed = todos().filter(function (t) { return C.todoPerluEvent(t); });
-  var gagal = timed.filter(function (t) { return !t._pending && t.gcal_status === 'gagal'; });
-  var ic = '<span class="br-sync-ic">' + ICON.cal + '</span>', cls = '', txt;
-  if (S.conn && S.conn.mode === 'demo') return '';   // sudah ada bar demo di atas
-  else if (S.outbox.length) { txt = S.syncing || !S.lastError ? 'Menyinkronkan ' + S.outbox.length + ' perubahan…' : 'Offline · ' + S.outbox.length + ' perubahan menunggu koneksi'; cls = ' wait'; }
-  else if (gagal.length && /belum disiapkan/i.test(gagal[0].gcal_error || '')) { txt = 'Google Calendar belum disiapkan'; cls = ' bad'; }
-  else if (gagal.length) { txt = gagal.length + ' to-do gagal masuk Google Calendar'; cls = ' bad'; }
-  else txt = 'Tersinkron ke Google Calendar' + (S.lastSync ? ' · ' + agoLabel(S.lastSync) : '');
-  return '<button type="button" class="br-sync' + cls + '" data-act="sync" aria-label="' + esc(txt) + '. Ketuk untuk sinkron sekarang">' + ic + '<span>' + esc(txt) + '</span></button>';
-}
 function openTxBaru() {
   openSheet('Catat transaksi', function (sh) { txForm(sh.el, null, { onDone: function () { sh.close(); } }); });
 }
@@ -60,7 +48,6 @@ var BerandaView = {
       (S.conn.mode === 'demo' ? '<div class="br-who" role="group" aria-label="Lihat sebagai (mode demo)">' + db().Users.map(function (u) {
         return '<button type="button" data-who="' + esc(u.id) + '" aria-pressed="' + (u.id === user.id) + '" aria-label="Lihat sebagai ' + esc(u.nama) + '">' + esc(u.nama.charAt(0)) + '</button>';
       }).join('') + '</div>' : '') + '<a class="br-gear" href="' + ROOT + 'pengaturan/" aria-label="Pengaturan">' + ICON.gear + '</a></header>' +
-      '<div id="br-sync"></div>' +
       (aktif.length > 1 ? '<nav class="br-short" aria-label="Pintasan" style="--n:' + aktif.length + '">' + aktif.map(function (f) {
         return '<a href="' + Fitur.url(f.id) + '" style="--c:var(' + f.warna + ');--cb:var(' + f.bg + ')"><span class="ic">' + Fitur.IKON[f.id] + '</span><span>' + f.nama + '</span></a>';
       }).join('') + '</nav>' : '') +
@@ -77,7 +64,6 @@ var BerandaView = {
   },
   update: function (el) {
     if (!$('.br-wrap', el)) return this.render(el);
-    $('#br-sync', el).innerHTML = brSyncLine();
     if ($('#br-kantong', el)) this.renderKantong($('#br-kantong', el));
     if ($('#br-todo', el)) {
       var ev = this.evalHtml(), slot = window.matchMedia && matchMedia('(min-width: 900px)').matches ? 'd' : 'm';

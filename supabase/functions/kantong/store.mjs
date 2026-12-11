@@ -18,7 +18,7 @@ export const TABEL = {
   BrangkasAset: 'brangkas_aset', BrangkasRiwayat: 'brangkas_riwayat'
 };
 const KOLOM_TANGGAL = { tanggal: 1, per_tanggal: 1, mulai: 1, akhir: 1, sampai: 1, jatuh_tempo: 1 };
-const KOLOM_BOOL = { hitung: 1, aktif: 1, reimburse: 1, selesai: 1, terkunci: 1, abaikan_jarak: 1, bagikan_jadwal: 1, bagikan_catatan: 1, tampil: 1, tutup: 1 };
+const KOLOM_BOOL = { hitung: 1, aktif: 1, reimburse: 1, selesai: 1, terkunci: 1, abaikan_jarak: 1, bagikan_jadwal: 1, bagikan_catatan: 1, tampil: 1, tutup: 1, ke_gcal: 1 };
 const KOLOM_ANGKA = { nominal: 1, penghasilan: 1, saldo_awal: 1, limit: 1, urutan: 1, durasi: 1, versi: 1, versi_teks: 1, budget: 1, modal_keluar: 1 };
 // angka pecahan (tidak dibulatkan): gram emas, unit reksa dana, koin
 const KOLOM_DESIMAL = { unit: 1 };

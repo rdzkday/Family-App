@@ -405,6 +405,29 @@ function todoById(store, id) { return C.byId(store.all('Todo'))[id]; }
   eq('todo.jam kosong tidak menghasilkan mulai', evb.mulai, undefined);
 })();
 
+// ---------------------------------------------------------------- agenda: opsi masuk Google Calendar (ke_gcal)
+(function () {
+  var st = todoStore();
+  var r = todoCall(st, 'u-riki', 'todo.save', { id: 'kg1', judul: 'Arisan', tanggal: '2026-11-22', jam: '10:00', ke_gcal: false });
+  eq('ke_gcal mati: tidak ada event', Object.keys(st.calendar.events).length, 0);
+  eq('ke_gcal mati: status kosong', r.todo.gcal_status, '');
+  eq('ke_gcal mati: tersimpan false', r.todo.ke_gcal, false);
+  eq('ke_gcal mati: todoPerluEvent false', C.todoPerluEvent(r.todo), false);
+  r = todoCall(st, 'u-riki', 'todo.save', { id: 'kg1', judul: 'Arisan', tanggal: '2026-11-22', jam: '10:00', ke_gcal: true });
+  eq('ke_gcal nyala lagi: event dibuat', r.todo.gcal_status, 'ok');
+  eq('ke_gcal nyala: 1 event', Object.keys(st.calendar.events).length, 1);
+  r = todoCall(st, 'u-riki', 'todo.save', { id: 'kg1', judul: 'Arisan', tanggal: '2026-11-22', jam: '10:00', ke_gcal: false });
+  eq('ke_gcal dimatikan: event dihapus', Object.keys(st.calendar.events).length, 0);
+  eq('ke_gcal dimatikan: id event kosong', r.todo.gcal_event_id, '');
+  r = todoCall(st, 'u-riki', 'todo.save', { id: 'kg2', judul: 'Tanpa opsi', tanggal: '2026-11-23' });
+  eq('ke_gcal bawaan: ya', r.todo.ke_gcal, true);
+  eq('ke_gcal bawaan: event dibuat', r.todo.gcal_status, 'ok');
+  eq('baris lama tanpa kolom = ya', C.todoKeGcal({ tanggal: '2026-11-23' }), true);
+  r = todoCall(st, 'u-riki', 'todo.save', { id: 'kg3', judul: 'Dokter', tanggal: '2026-11-24', ke_gcal: false });
+  r = todoCall(st, 'u-riki', 'todo.save', { id: 'kg3', judul: 'Dokter 2', tanggal: '2026-11-24' });
+  eq('ke_gcal tanpa input saat ubah: ikut data lama', r.todo.ke_gcal, false);
+})();
+
 // ---------------------------------------------------------------- todo: ubah waktu, hapus waktu, hapus to-do
 (function () {
   var st = todoStore();

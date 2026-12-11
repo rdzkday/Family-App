@@ -18,7 +18,7 @@ var KantongCore = (function () {
     Transaksi: ['id', 'tanggal', 'tipe', 'nominal', 'buku', 'kategori', 'kantong', 'kantong_tujuan',
       'keterangan', 'reimburse', 'oleh', 'sumber', 'dibuat', 'diubah', 'dihapus', 'terbayar', 'tx_balik'],
     Todo: ['id', 'judul', 'pemilik', 'tanggal', 'jam', 'durasi', 'selesai', 'selesai_oleh',
-      'gcal_event_id', 'gcal_status', 'gcal_error', 'oleh', 'dibuat', 'diubah', 'dihapus', 'tipe', 'isi'],
+      'gcal_event_id', 'gcal_status', 'gcal_error', 'oleh', 'dibuat', 'diubah', 'dihapus', 'tipe', 'isi', 'ke_gcal'],
     // ---- Komitmen (claude/komitmen-brief.md §10) ----
     KomitmenBab: ['id', 'nomor', 'judul', 'urutan', 'dibuat_at', 'dihapus'],
     KomitmenPasal: ['id', 'nomor', 'bab_id', 'tipe', 'judul', 'kata_kunci', 'sumber_asal', 'rujukan_asli', 'terkunci',
@@ -603,7 +603,9 @@ var KantongCore = (function () {
       tanggal: String(input.tanggal || ''),
       jam: String(input.jam || ''),
       durasi: (input.durasi === undefined || input.durasi === null || input.durasi === '')
-        ? (existing && num(existing.durasi) ? num(existing.durasi) : TODO_DURASI) : Math.round(num(input.durasi))
+        ? (existing && num(existing.durasi) ? num(existing.durasi) : TODO_DURASI) : Math.round(num(input.durasi)),
+      // masuk Google Calendar atau hanya di app. Bawaan: ya (baris lama tanpa kolom ini = ya)
+      ke_gcal: input.ke_gcal === undefined ? (existing ? todoKeGcal(existing) : true) : todoKeGcal(input)
     };
     if (!t.id || t.id.length > 64) throw err('ID to-do tidak valid');
     if (tipe === 'catatan') {
@@ -663,8 +665,9 @@ var KantongCore = (function () {
     if (!spec.seharian) { spec.mulai = t.tanggal + 'T' + t.jam; spec.akhir = addMinutes(t.tanggal, t.jam, spec.durasi); }
     return spec;
   }
+  function todoKeGcal(t) { return !(t.ke_gcal === false || t.ke_gcal === 'false' || t.ke_gcal === 'FALSE' || t.ke_gcal === 0); }
   function todoPerluEvent(t) {
-    if (t.dihapus || !t.tanggal || todoTipe(t) === 'catatan') return false;
+    if (t.dihapus || !t.tanggal || todoTipe(t) === 'catatan' || !todoKeGcal(t)) return false;
     if (bool(t.selesai) && TODO_SELESAI_EVENT === 'hapus') return false;
     return true;
   }
@@ -703,7 +706,8 @@ var KantongCore = (function () {
   }
   function todoEventSama(a, b) {
     return !!a && !!b && a.judul === b.judul && todoTipe(a) === todoTipe(b) && a.pemilik === b.pemilik && a.tanggal === b.tanggal &&
-      a.jam === b.jam && num(a.durasi) === num(b.durasi) && bool(a.selesai) === bool(b.selesai) && !a.dihapus === !b.dihapus;
+      a.jam === b.jam && num(a.durasi) === num(b.durasi) && bool(a.selesai) === bool(b.selesai) && !a.dihapus === !b.dihapus &&
+      todoKeGcal(a) === todoKeGcal(b);
   }
   function liveTodo(db, today) {
     var batas = addDays(today, -TODO_SIMPAN_SELESAI_HARI);
@@ -3110,7 +3114,7 @@ var KantongCore = (function () {
     TEMPLATE_KATEGORI: TEMPLATE_KATEGORI, TEMPLATE_LEVEL: TEMPLATE_LEVEL, POS: POS, POS_NAMA: POS_NAMA, RASIO_BAKU: RASIO_BAKU,
     templateDaftar: templateDaftar, jenisTemplate: jenisTemplate, bolehAturRencana: bolehAturRencana, bukuKosong: bukuKosong,
     bagiRencana: bagiRencana, indukRencana: indukRencana, parseRasio: parseRasio, normNama: normNama, isSistem: isSistem, indukDari: indukDari,
-    cleanTodo: cleanTodo, canWriteTodo: canWriteTodo, todoEventSpec: todoEventSpec, todoPerluEvent: todoPerluEvent,
+    cleanTodo: cleanTodo, canWriteTodo: canWriteTodo, todoEventSpec: todoEventSpec, todoPerluEvent: todoPerluEvent, todoKeGcal: todoKeGcal,
     todoSudahLewat: todoSudahLewat, todoSyncMassal: todoSyncMassal, todoTidakDikirimLewat: todoTidakDikirimLewat,
     komitmenView: komitmenView, cariKomitmen: cariKomitmen, hashLembar: hashLembar, lembarItems: lembarItems, nomorDariKueri: nomorDariKueri, normCari: normCari,
     ayatDari: ayatDari, pembukaDari: pembukaDari, slotTtd: slotTtd,
