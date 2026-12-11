@@ -35,6 +35,11 @@ Data keuangan pribadi tidak disertakan di repo ini.
 - **Ke dompet hanya 2 jalur:** topup/setor = Transfer "Ke Kantong Mini: <nama>" / "Ke Brangkas", kembali/cair = Transfer "Dari …". Bukan pengeluaran, tidak memotong budget. Untung cair & kupon = Pemasukan kategori sistem **Hasil investasi**. Transaksi dompet ini terkunci di Riwayat (ubah lewat fiturnya).
 - **Nyalakan:** Panel Admin › Fitur (Kantong Mini, Brangkas). Mati kalau Kantong mati. Saat menyala, muncul 2 tombol di tab Catat di bawah jatah bulan ini.
 - Backend: migrasi `20261205000000_kantong_mini_brangkas.sql` (6 tabel baru per rumah tangga + `public.harga_emas`, hanya menambah), Edge Function + `emas.mjs`. Tes baru `test_km_brangkas.js`. Cache SW `kantong-v39-km-brangkas`.
+- **Update 11 Des 2026:**
+  - **Kartu Kantong Mini di Beranda**: tiap Kantong Mini yang belum Selesai tampil sebagai kartu (nama, tanggal rencana, saldo, pemasukan, pengeluaran, budget) dengan latar ilustrasi sesuai nama (liburan / rumah / acara / alam). Tombol **Tambah catatan** membuka form catat langsung di Beranda; ketuk judul = buka detail. Hilang setelah Kantong Mini ditutup (Selesai & arsipkan).
+  - **Brangkas: semua isian opsional.** Aset bisa ditambah tanpa modal / jumlah (lengkapi nanti). Emas tanpa modal (mis. hadiah) tetap dinilai dari gram × harga buyback. Setor boleh hanya jumlah (gram/unit). Wajib modal/nominal hanya kalau dananya dari dompet.
+  - **Harga emas diperbaiki**: logammulia.com menolak server (403) & API komunitas mati (404), jadi tidak pernah dapat harga. Sumber baru: **galeri24.co.id** (tabel ANTAM) lalu **anekalogam.co.id**; logammulia.com tetap dicoba pertama.
+  - Sheet catat Kantong Mini: tap Simpan setelah isi nominal tidak lagi hilang. Cache SW `kantong-v40-km-beranda`.
 
 ### Yang baru (v1.14.0 · 4 Des 2026) — mode lihat, checklist, deskripsi to-do
 - **Catatan dibuka dalam mode lihat dulu, layar penuh** (judul tebal, isi rapi, tombol Ubah menempel di bawah). Tombol **Ubah catatan** → form; **Batal** kembali ke mode lihat.

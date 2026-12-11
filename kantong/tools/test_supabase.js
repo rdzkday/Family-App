@@ -464,12 +464,29 @@ function mockGoogle() {
     assert.strictEqual((await call(R, 'bootstrap', {})).ok, true);
   });
   await t('Kantong Mini & Brangkas: mati bawaan, kolom pecahan, baris dompet, harga emas dari sumber luar', async () => {
-    const { parseHtmlBuyback, parseJsonKomunitas } = await import(path.join(FN, 'emas.mjs'));
+    const { parseHtmlBuyback, parseGaleri24, parseAnekaLogam } = await import(path.join(FN, 'emas.mjs'));
     assert.deepStrictEqual(parseHtmlBuyback('<h2>Harga Buyback</h2><p>Rp 1.785.000</p><small>Perubahan terakhir: 05 Dec 2026 08:30</small>').harga, 1785000);
     assert.strictEqual(parseHtmlBuyback('<p>Harga emas Rp 1.900.000</p>'), null, 'tanpa kata buyback = tidak ditebak');
     assert.strictEqual(parseHtmlBuyback('<p>Buyback Rp 12.000</p>'), null, 'harga tak wajar ditolak');
-    assert.strictEqual(parseJsonKomunitas([[1741853651000, 1563000], [1741939773000, 1591000]]).harga, 1591000);
-    assert.strictEqual(parseJsonKomunitas({ x: 1 }), null);
+    // markup asli galeri24.co.id (11 Des 2026, dipotong): tabel ANTAM, bukan ANTAM MULIA RETRO / Galeri 24
+    const sel = (x) => '<div class="p-3 col-span-2 whitespace-nowrap w-fit">' + x + '</div>';
+    const baris = (b, j, bb) => '<div class="grid grid-cols-5 divide-x"><div class="p-3 col-span-1 whitespace-nowrap w-fit">' + b + '</div>' + sel(j) + sel(bb) + '</div>';
+    const tabel = (nama, rows) => '<div class="text-lg font-semibold mb-4"> Diperbarui Jumat, 11 Desember 2026</div><div class="bg-primary-100"> Harga ' + nama + ' </div>' +
+      '<div class="grid grid-cols-5"><div class="p-3"> Berat </div><div class="p-3"> Harga Jual </div><div class="p-3"> Harga Buyback </div></div><!--[-->' + rows.join('');
+    const g24 = '<html><head><style>.x{color:red}</style><script>var a="Harga ANTAM Berat Harga Jual Harga Buyback 1 Rp9.999.999 Rp9.999.999"</script></head><body>' +
+      tabel('GALERI 24', [baris('1', 'Rp2.348.000', 'Rp2.211.000')]) +
+      tabel('ANTAM', [baris('0.5', 'Rp1.313.000', 'Rp1.093.000'), baris('1', 'Rp2.523.000', 'Rp2.187.000'), baris('10', 'Rp24.711.000', 'Rp21.870.000')]) +
+      tabel('ANTAM MULIA RETRO', [baris('1', 'Rp2.400.000', 'Rp2.100.000')]) + '</body></html>';
+    assert.deepStrictEqual(parseGaleri24(g24), { harga: 2187000, tanggal_sumber: '11 Desember 2026' });
+    assert.strictEqual(parseGaleri24(tabel('ANTAM MULIA RETRO', [baris('1', 'Rp2.400.000', 'Rp2.100.000')])), null, 'hanya tabel ANTAM');
+    assert.strictEqual(parseGaleri24('<p>Access Denied</p>'), null);
+    // markup asli anekalogam.co.id (dipotong): 0.5gram tidak boleh terbaca sebagai 1 gram
+    const al = '<p class="update-note"> Terakhir Diperbarui: <strong>11 Desember 2026 &nbsp;&nbsp;&nbsp;<span class="far fa-clock"></span>16.35</strong></p>' +
+      '<table><thead><tr><th>Emas LM</th><th>Harga kami jual</th><th>Harga kami beli</th></tr></thead><tbody>' +
+      '<tr><td>0.5gram</td><td>Rp 1.280.000</td><td>Rp 1.025.000</td></tr><tr><td>1gram</td><td>Rp 2.465.000</td><td>Rp 2.200.000</td></tr>' +
+      '<tr><td>10gram</td><td>Rp 24.150.000</td><td>Rp 22.000.000</td></tr></tbody></table>';
+    assert.deepStrictEqual(parseAnekaLogam(al), { harga: 2200000, tanggal_sumber: '11 Desember 2026 16.35' });
+    assert.strictEqual(parseAnekaLogam('<p>Harga kami jual Harga kami beli</p>'), null);
     // fitur mati (bawaan): ditolak server
     const mati = await call(R, 'brangkas.list', {});
     assert.strictEqual(mati.ok, false); assert.match(mati.error, /tidak aktif/);
@@ -479,16 +496,22 @@ function mockGoogle() {
     assert.strictEqual(db.tabel.brangkas_riwayat[0].unit, 2.5);
     const tx = db.tabel.transaksi.find((x) => x.sumber === 'brangkas');
     assert.deepStrictEqual([tx.tipe, tx.kantong_tujuan, tx.keterangan], ['Transfer', 'brangkas', 'Ke Brangkas']);
-    // cek harga: sumber resmi gagal -> komunitas -> disimpan & dipakai menilai aset
-    const luar = async (url) => url.includes('logammulia.com') ? { ok: false, status: 503, text: async () => '' }
-      : { ok: true, status: 200, text: async () => JSON.stringify([[1764900000000, 1800000]]) };
+    // cek harga: logammulia.com ditolak (403 Akamai, kondisi nyata) -> galeri24 -> disimpan & dipakai menilai aset
+    const g18 = tabel('ANTAM', [baris('1', 'Rp2.100.000', 'Rp1.800.000')]);
+    const luar = async (url) => url.includes('logammulia.com') ? { ok: false, status: 403, text: async () => 'Access Denied' }
+      : url.includes('galeri24') ? { ok: true, status: 200, text: async () => g18 } : { ok: false, status: 500, text: async () => '' };
     const h = ok(await call(R, 'brangkas.harga_emas', {}, { ...deps, fetchLuar: luar }));
-    assert.strictEqual(h.baru, true); assert.strictEqual(h.emas.harga, 1800000); assert.strictEqual(h.catatan.length, 1);
+    assert.strictEqual(h.baru, true); assert.strictEqual(h.emas.harga, 1800000); assert.deepStrictEqual(h.catatan, ['logammulia.com: HTTP 403']);
+    assert.match(h.emas.sumber, /^galeri24\.co\.id · 11 Desember 2026$/);
+    // galeri24 juga gagal -> anekalogam
+    const h2 = ok(await call(R, 'brangkas.harga_emas', {}, { ...deps, fetchLuar: async (url) => url.includes('anekalogam') ? { ok: true, status: 200, text: async () => al } : { ok: false, status: 404, text: async () => '' } }));
+    assert.strictEqual(h2.emas.harga, 2200000); assert.strictEqual(h2.catatan.length, 2);
+    db.tabel.emas.pop();
     const v = ok(await call(R, 'brangkas.list', {}));
     assert.strictEqual(v.aset[0].hitung.nilai, 4500000);   // 2,5 g x 1,8 jt
     // semua sumber gagal: harga terakhir tetap dikirim, baru = false
     const gagal = ok(await call(R, 'brangkas.harga_emas', {}, { ...deps, fetchLuar: async () => { throw new Error('offline'); } }));
-    assert.strictEqual(gagal.baru, false); assert.strictEqual(gagal.emas.harga, 1800000); assert.strictEqual(gagal.catatan.length, 2);
+    assert.strictEqual(gagal.baru, false); assert.strictEqual(gagal.emas.harga, 1800000); assert.strictEqual(gagal.catatan.length, 3);
     // Brangkas Sendiri Riki tidak terlihat Febie
     assert.strictEqual(ok(await call(I, 'brangkas.list', {})).aset.length, 0);
     // baris dompet tidak bisa dihapus dari Kantong

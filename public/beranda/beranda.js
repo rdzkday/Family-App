@@ -79,6 +79,7 @@ var BerandaView = {
     if (!$('.br-wrap', el)) return this.render(el);
     $('#br-sync', el).innerHTML = brSyncLine();
     if ($('#br-kantong', el)) this.renderKantong($('#br-kantong', el));
+    if ($('#br-km', el)) this.renderKm($('#br-km', el));
     if ($('#br-todo', el)) {
       var ev = this.evalHtml(), slot = window.matchMedia && matchMedia('(min-width: 900px)').matches ? 'd' : 'm';
       var em = $('#br-eval-m', el), ed = $('#br-eval-d', el);
@@ -121,6 +122,18 @@ var BerandaView = {
       '<button type="button" class="br-btn primary" id="br-catat">' + ICON.plus + 'Catat transaksi</button>';
     $('#br-catat', box).addEventListener('click', openTxBaru);
     $$('[data-tx]', box).forEach(function (b) { b.addEventListener('click', function () { openTxSheet(findTx(b.getAttribute('data-tx'))); }); });
+  },
+  // Kantong Mini yang belum ditutup (status bukan "selesai") tampil sebagai kartu akses cepat.
+  // Data dari server (km.list, perlu online), disimpan di HP supaya kartu langsung muncul saat dibuka lagi.
+  renderKm: function (box) {
+    if (!kmBerandaAktif()) { box.hidden = true; box.innerHTML = ''; return; }
+    kmBerandaMuat(false);
+    var list = kmBerandaList().filter(function (k) { return k.status !== 'selesai'; });
+    box.hidden = !list.length;
+    if (!list.length) { box.innerHTML = ''; return; }
+    box.innerHTML = '<div class="br-card-h"><h2 id="br-km-h">' + Fitur.ikonHtml('kantong') + 'Kantong Mini</h2><a class="br-lnk" href="' + ROOT + 'kantong/mini/">Semua</a></div>' +
+      '<div class="br-km-row' + (list.length > 1 ? ' banyak' : '') + '">' + list.map(kmBerandaKartu).join('') + '</div>';
+    $$('[data-kmcatat]', box).forEach(function (b) { b.addEventListener('click', function () { kmBerandaCatat(b); }); });
   },
   evalHtml: function () {
     var p = C.evaluasiPengingat(todos(), nowLocal());
@@ -232,6 +245,8 @@ var BerandaView = {
 // Kartu Beranda per fitur. kolom: main (kiri / atas di HP) atau side (kanan di desktop). Urutan = urutan tampil.
 var BERANDA_KARTU = [
   { fitur: 'kantong', kolom: 'main', html: '<section class="br-card br-kantong" id="br-kantong" aria-labelledby="br-kantong-h"></section>' },
+  // Kantong Mini (fitur tambahan Kantong): disembunyikan sendiri kalau fitur mati / belum ada yang berjalan
+  { fitur: 'kantong', kolom: 'main', html: '<section class="br-km" id="br-km" aria-labelledby="br-km-h" hidden></section>' },
   { fitur: 'agenda', kolom: 'main', html: '<div id="br-eval-m" class="br-eval-slot m"></div>' +
       '<section class="br-card" id="br-agenda" aria-labelledby="br-agenda-h"></section>' +
       '<section class="br-card" id="br-todo" aria-labelledby="br-todo-h"></section>' +
@@ -267,3 +282,100 @@ function brNoteRow(t) {
     (clHitung(t.isi).total ? '<span class="br-when">' + ICON.check + clHitung(t.isi).done + '/' + clHitung(t.isi).total + '</span>' : '') + '</span></button></div>';
 }
 var ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
+
+// ================= Kantong Mini di Beranda =================
+// Kartu per Kantong Mini yang belum ditutup. Form catat memakai sheet dari kantong/mini.js (dimuat di index.html).
+var KMB = { muat: false, at: 0 };
+function kmBerandaAktif() { return !!S.boot && C.fiturAktif(S.boot.fitur || null, 'kantong_mini') && typeof kmTxSheet === 'function'; }
+function kmBerandaList() { var c = LS.get('k_km_beranda', null); return c && c.user === me().id ? c.list || [] : []; }
+// paksa = langsung ambil (setelah mencatat); biasa = paling sering 1x per menit, ikut sync Beranda
+function kmBerandaMuat(paksa) {
+  if (KMB.muat || (!paksa && Date.now() - KMB.at < 60000)) return;
+  KMB.muat = true; KMB.at = Date.now();
+  var uid0 = me().id;
+  rpc('km.list', {}).then(function (d) {
+    if (me().id === uid0) LS.set('k_km_beranda', { user: uid0, list: d.kantong_mini || [] });
+  }, function () { /* offline: pakai simpanan */ }).then(function () {
+    KMB.muat = false;
+    var box = $('#br-km'); if (box && view === BerandaView) BerandaView.renderKm(box);
+  });
+}
+// setelah mencatat lewat sheet Kantong Mini (mini.js), kartu Beranda ikut diperbarui
+if (typeof KM !== 'undefined') KM.onUbah = function () { kmBerandaMuat(true); };
+
+function kmBerandaTanggal(k) {
+  var a = k.mulai, b = k.jenis === 'panjang' ? '' : k.sampai;
+  if (!a && !b) return k.jenis === 'panjang' ? 'Jangka panjang' : 'Tanggal belum diatur';
+  if (!b) return (k.jenis === 'panjang' ? 'Mulai ' : '') + tbTanggal(a);
+  if (!a) return 'Sampai ' + tbTanggal(b);
+  if (a === b) return tbTanggal(a);
+  var pa = a.split('-'), pb = b.split('-');
+  if (pa[0] === pb[0] && pa[1] === pb[1]) return (+pa[2]) + '–' + tbTanggal(b);
+  if (pa[0] === pb[0]) return tbTanggal(a).replace(' ' + pa[0], '') + ' – ' + tbTanggal(b);
+  return tbTanggal(a) + ' – ' + tbTanggal(b);
+}
+// tema ilustrasi dari nama (liburan, rumah, acara, alam); selain itu tetap per id supaya tidak berganti-ganti
+var KMB_TEMA = [
+  ['pantai', /liburan|libur|trip|bali|lombok|pantai|pulau|laut|mudik|travel|jalan|wisata|staycation|holiday/i, '--br-agenda', '--br-agenda-bg'],
+  ['rumah', /rumah|bangun|renov|kos|kontrak|apartemen|dapur|kamar|furnitur|perabot/i, '--br-kantong', '--br-kantong-bg'],
+  ['pesta', /nikah|kawin|acara|pesta|ultah|ulang tahun|arisan|lebaran|syukuran|aqiqah|kado|hadiah|reuni|party|natal|ramadan/i, '--br-catat', '--br-catat-bg'],
+  ['gunung', /gunung|camping|kemah|hiking|naik|alam|outbound|piknik/i, '--br-komit', '--br-komit-bg']
+];
+function kmBerandaTema(k) {
+  var t = KMB_TEMA.filter(function (x) { return x[1].test(k.nama || ''); })[0];
+  if (t) return t;
+  var h = 0; String(k.id).split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) % 997; });
+  return KMB_TEMA[h % KMB_TEMA.length];
+}
+// ilustrasi flat 160x120, satu warna (currentColor = aksen tema) dengan lapisan opacity: aman di tema gelap & terang
+var KMB_IL = {
+  pantai: '<circle cx="122" cy="30" r="15" opacity=".5"/><circle cx="122" cy="30" r="24" opacity=".12"/>' +
+    '<path d="M86 22c5-3 10-3 15 0M96 16c4-2 8-2 12 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".35"/>' +
+    '<path d="M54 104c1-20 5-38 15-52" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" opacity=".5"/>' +
+    '<path d="M69 52c-10-8-24-8-32 0 10-2 20 0 32 0zM69 52c4-12 16-18 28-14-10 2-20 6-28 14zM69 52c10-6 24-2 30 8-10-6-20-8-30-8zM69 52c-6-10-4-22 6-28-4 10-6 18-6 28z" opacity=".55"/>' +
+    '<path d="M0 98c13-7 27-7 40 0s27 7 40 0 27-7 40 0 27 7 40 0v22H0z" opacity=".28"/>' +
+    '<path d="M0 108c13-6 27-6 40 0s27 6 40 0 27-6 40 0 27 6 40 0v12H0z" opacity=".5"/>',
+  rumah: '<circle cx="34" cy="28" r="12" opacity=".4"/>' +
+    '<path d="M0 104c26-16 52-18 80-8s52 6 80-6v30H0z" opacity=".25"/>' +
+    '<path d="M70 62l30-24 30 24v42H70z" opacity=".55"/><path d="M64 64l36-30 36 30" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>' +
+    '<rect x="116" y="38" width="8" height="16" rx="1" opacity=".55"/>' +
+    '<rect x="92" y="78" width="16" height="26" rx="2" fill="var(--kb)" opacity=".9"/><rect x="77" y="68" width="10" height="10" rx="2" fill="var(--kb)" opacity=".9"/><rect x="113" y="68" width="10" height="10" rx="2" fill="var(--kb)" opacity=".9"/>' +
+    '<g opacity=".7"><ellipse cx="146" cy="104" rx="10" ry="3.5"/><ellipse cx="146" cy="99" rx="10" ry="3.5" opacity=".8"/><ellipse cx="146" cy="94" rx="10" ry="3.5" opacity=".6"/></g>',
+  pesta: '<path d="M0 10q80 34 160 0" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".5"/>' +
+    '<path d="M18 15l7 14 6-12zM46 22l6 14 7-12zM74 25l6 14 7-13zM104 23l5 14 8-12zM132 16l5 14 8-11z" opacity=".55"/>' +
+    '<g opacity=".45"><rect x="30" y="52" width="5" height="9" rx="1" transform="rotate(25 32 56)"/><rect x="58" y="70" width="5" height="9" rx="1" transform="rotate(-30 60 74)"/><circle cx="48" cy="90" r="3"/><circle cx="20" cy="76" r="2.5"/><rect x="146" y="46" width="5" height="9" rx="1" transform="rotate(40 148 50)"/><circle cx="150" cy="70" r="2.5"/></g>' +
+    '<rect x="88" y="66" width="46" height="38" rx="4" opacity=".55"/><rect x="84" y="56" width="54" height="13" rx="3" opacity=".75"/>' +
+    '<rect x="107" y="56" width="8" height="48" fill="var(--kb)" opacity=".75"/><path d="M111 56c-10-14-22-8-14 0zM111 56c10-14 22-8 14 0z" opacity=".8"/>',
+  gunung: '<circle cx="118" cy="26" r="13" opacity=".5"/>' +
+    '<path d="M22 32h22a7 7 0 0 0-11-6 8 8 0 0 0-11 6z" opacity=".3"/>' +
+    '<path d="M6 108L58 40l52 68z" opacity=".45"/><path d="M58 40l-13 17 8-3 5 6 6-6 7 3z" fill="var(--kb)" opacity=".8"/>' +
+    '<path d="M64 108l40-46 56 46z" opacity=".65"/>' +
+    '<path d="M0 104c30-6 60-4 90 2s50 4 70-2v16H0z" opacity=".35"/>'
+};
+function kmBerandaKartu(k) {
+  var t = kmBerandaTema(k), hitung = k.status === 'hitung';
+  var pct = k.budget ? Math.min(100, Math.round(k.keluar / k.budget * 100)) : 0;
+  return '<article class="br-kmc" aria-labelledby="kmc-' + esc(k.id) + '" style="--kc:var(' + t[2] + ');--kb:var(' + t[3] + ')">' +
+    '<svg class="br-kmc-il" viewBox="0 0 160 120" fill="currentColor" aria-hidden="true" focusable="false">' + KMB_IL[t[0]] + '</svg>' +
+    '<a class="br-kmc-top" href="' + ROOT + 'kantong/mini/?km=' + encodeURIComponent(k.id) + '">' +
+      '<span class="br-kmc-tag">' + (k.jenis === 'panjang' ? 'Jangka panjang' : 'Sekali pakai') + (hitung ? ' · Dihitung' : '') + ' · ' + k.member + ' orang</span>' +
+      '<h3 id="kmc-' + esc(k.id) + '">' + esc(k.nama) + '</h3>' +
+      '<span class="br-kmc-date">' + ICON.cal + esc(kmBerandaTanggal(k)) + '</span></a>' +
+    '<div class="br-kmc-saldo"><span class="br-lbl">Saldo</span><span class="num">' + rp(k.saldo) + '</span></div>' +
+    (k.budget ? '<div class="br-bar' + (k.keluar > k.budget ? ' over' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="Budget terpakai ' + pct + ' persen"><i style="width:' + pct + '%"></i></div>' : '') +
+    '<div class="br-kmc-stats"><div><span class="br-lbl">Pemasukan</span><span class="num in">+' + rp(k.masuk || 0) + '</span></div>' +
+      '<div><span class="br-lbl">Pengeluaran' + (k.budget ? ' · ' + pct + '%' : '') + '</span><span class="num">−' + rp(k.keluar).replace('−', '') + '</span></div></div>' +
+    '<button type="button" class="br-btn primary" data-kmcatat="' + esc(k.id) + '"' + (hitung ? ' disabled' : '') + '>' + (hitung ? ICON.lock + 'Sedang dihitung' : ICON.plus + 'Tambah catatan') + '</button>' +
+  '</article>';
+}
+// buka form catat Kantong Mini (sheet yang sama dengan halaman Kantong Mini) langsung dari Beranda
+function kmBerandaCatat(btn) {
+  var id = btn.getAttribute('data-kmcatat'), teks = btn.innerHTML;
+  btn.disabled = true; btn.textContent = 'Membuka…';
+  rpc('km.get', { id: id }).then(function (v) {
+    btn.disabled = false; btn.innerHTML = teks;
+    if (!kmSaya(v)) { toast('Kamu bukan member Kantong Mini ini', true); return; }
+    if (v.km.status !== 'berjalan') { toast('Kantong Mini sedang dihitung, input dikunci', true); kmBerandaMuat(true); return; }
+    kmTxSheet(v, { tipe: 'keluar' });
+  }, function (e) { btn.disabled = false; btn.innerHTML = teks; toast(tbErr(e), true); });
+}

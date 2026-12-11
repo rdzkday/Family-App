@@ -2139,13 +2139,14 @@ var KantongCore = (function () {
     var ids = members.map(function (m) { return m.id; });
     var per = {};
     members.forEach(function (m) { per[m.id] = { masuk: 0, kembali: 0, pakai: 0, bayar: 0, terima: 0, net: 0 }; });
-    var saldo = 0, keluar = 0, perTahap = {}, perKat = {};
+    var saldo = 0, keluar = 0, masuk = 0, perTahap = {}, perKat = {};
     txs.forEach(function (t) {
       var n = num(t.nominal);
-      if (t.tipe === 'topup') { saldo += n; if (per[t.member]) per[t.member].masuk += n; }
+      if (t.tipe === 'topup') { saldo += n; masuk += n; if (per[t.member]) per[t.member].masuk += n; }
       else if (t.tipe === 'keluar') {
         keluar += n;
-        if (t.dibayar && per[t.dibayar]) per[t.dibayar].masuk += n; else saldo -= n;
+        // ditalangi member = dihitung topup member itu (pemasukan kas) + pengeluaran
+        if (t.dibayar && per[t.dibayar]) { per[t.dibayar].masuk += n; masuk += n; } else saldo -= n;
         var bag = kmBagi(n, t.bagi, ids);
         Object.keys(bag).forEach(function (id) { if (per[id]) per[id].pakai += bag[id]; });
         if (t.tahap) perTahap[t.tahap] = (perTahap[t.tahap] || 0) + n;
@@ -2170,13 +2171,13 @@ var KantongCore = (function () {
       return { id: x.id, jenis: x.jenis, induk: x.induk, nama: x.nama, budget: num(x.budget),
         terpakai: x.jenis === 'tahap' ? (perTahap[x.id] || 0) : (perKat[x.id] || 0) };
     });
-    return { saldo: saldo, keluar: keluar, budget: budget, sisa_budget: budget - keluar, per: per, pos: pos,
+    return { saldo: saldo, keluar: keluar, masuk: masuk, budget: budget, sisa_budget: budget - keluar, per: per, pos: pos,
       rencana: kmRencana(net), lunas: !kmRencana(net).length };
   }
   function kmRingkas(db, user, km) {
     var h = kmHitung(km, kmMember(db, km.id), kmTahap(db, km.id), kmTx(db, km.id));
     return { id: km.id, nama: km.nama, jenis: km.jenis, status: km.status, mulai: km.mulai, sampai: km.sampai,
-      pemilik: km.pemilik, milikku: km.pemilik === user.id, saldo: h.saldo, keluar: h.keluar, budget: h.budget,
+      pemilik: km.pemilik, milikku: km.pemilik === user.id, saldo: h.saldo, keluar: h.keluar, masuk: h.masuk, budget: h.budget,
       member: kmMember(db, km.id).length, lunas: h.lunas, dibuat: km.dibuat };
   }
   function kmView(db, user, km) {
@@ -2584,12 +2585,15 @@ var KantongCore = (function () {
         jatuh_tempo: p.jatuh_tempo ? String(p.jatuh_tempo) : '', tampil: p.tampil === undefined ? (ex ? bool(ex.tampil) : true) : bool(p.tampil),
         oleh: ex ? ex.oleh : user.id, dibuat: ex ? ex.dibuat : nowIso, diubah: nowIso, dihapus: '' };
       if (a.jatuh_tempo && !isDate(a.jatuh_tempo)) throw err('Tanggal jatuh tempo tidak valid');
+      var modal0 = Math.max(0, Math.round(num(p.modal))), unit0 = Math.max(0, num(p.unit));
+      if (!ex && p.dompet_kantong && !(modal0 > 0)) throw err('Isi modal kalau dananya dari dompet');
       store.upsert('BrangkasAset', a);
       db.BrangkasAset = store.all('BrangkasAset');
-      // aset baru: setoran awal (modal) dari dompet atau aset yang sudah dimiliki (tanpa dompet)
-      if (!ex && p.modal) {
-        var r0 = { id: id + '-awal', aset_id: id, tanggal: tanggalSah(p.tanggal, today), tipe: 'setor', nominal: nominalSah(p.modal, 'Modal'),
-          unit: Math.max(0, num(p.unit)), modal_keluar: 0, tutup: false, dompet_kantong: '', tx_dompet: '', keterangan: 'Modal awal', oleh: user.id, dibuat: nowIso, dihapus: '' };
+      // aset baru: setoran awal (modal) dari dompet atau aset yang sudah dimiliki (tanpa dompet).
+      // Semua isian opsional: modal kosong tapi jumlah (gram/unit) diisi tetap dicatat (modal 0).
+      if (!ex && (modal0 > 0 || unit0 > 0)) {
+        var r0 = { id: id + '-awal', aset_id: id, tanggal: tanggalSah(p.tanggal, today), tipe: 'setor', nominal: modal0 > 0 ? nominalSah(modal0, 'Modal') : 0,
+          unit: unit0, modal_keluar: 0, tutup: false, dompet_kantong: '', tx_dompet: '', keterangan: 'Modal awal', oleh: user.id, dibuat: nowIso, dihapus: '' };
         if (p.dompet_kantong) { r0.dompet_kantong = String(p.dompet_kantong); r0.tx_dompet = brTulisDompet(store, db, user, a, r0, r0.dompet_kantong, nowIso); }
         store.upsert('BrangkasRiwayat', r0);
       }
@@ -2639,6 +2643,8 @@ var KantongCore = (function () {
           if (r.modal_keluar < 0 || r.modal_keluar > pos.modal) throw err('Modal yang dicairkan melebihi modal aset');
           if (!(r.nominal > 0)) throw err('Isi nominal yang diterima');
         }
+      } else if (tipe === 'setor' && !(Math.round(num(p.nominal)) > 0) && r.unit > 0 && !p.dompet_kantong) {
+        r.nominal = 0;   // tambah jumlah tanpa nominal (mis. hadiah emas): opsional
       } else {
         r.nominal = nominalSah(p.nominal);
       }

@@ -98,6 +98,11 @@ eq('talangan = setoran Febie', v.hitung.per[mF].masuk, 600000);
 eq('dompet Febie turun', saldo(s)['bca-febie'], saldoAwal['bca-febie'] - 600000);
 eq('realisasi per kategori', v.hitung.pos.map(function (p) { return [p.nama, p.terpakai]; }), [['Hotel', 3000001], ['Makan', 600000]]);
 eq('sisa budget total', v.hitung.sisa_budget, 6000000 - 3600001);
+// ringkasan kartu Beranda: pemasukan = topup + talangan; saldo = pemasukan - pengeluaran
+eq('pemasukan KM = topup + talangan', v.hitung.masuk, 3000000 + 1500000 + 600000);
+eq('saldo = pemasukan - pengeluaran', v.hitung.saldo, v.hitung.masuk - v.hitung.keluar);
+var kl = h(s, RIKI, 'km.list').kantong_mini[0];
+eq('km.list membawa data kartu Beranda', [kl.nama, kl.mulai, kl.sampai, kl.saldo, kl.masuk, kl.keluar, kl.status], ['Bali', '2026-12-10', '2026-12-14', 1499999, 5100000, 3600001, 'berjalan']);
 lempar('nominal per orang harus pas', function () { h(s, RIKI, 'km.tx.save', { id: 'kt06', km_id: 'bali01', tipe: 'keluar', nominal: 100, bagi: { cara: 'nominal', ke: (function () { var o = {}; o[mR] = 50; return o; })() } }); }, 'harus sama');
 lempar('belanja dari saldo melebihi saldo ditolak', function () { h(s, RIKI, 'km.tx.save', { id: 'kt06', km_id: 'bali01', tipe: 'keluar', nominal: 99999999 }); }, 'tidak cukup');
 
@@ -259,6 +264,25 @@ eq('proyeksi 10% 2 tahun', C.Brangkas.proyeksi(1000000, 10, 2).akhir, 1210000);
 var b7 = baru();
 h(b7, RIKI, 'brangkas.save', { id: 'p2p01', jenis: 'p2p', pemilik: 'saya', detail: { bunga: 12, tenor: 12, mulai: '2026-06-05', gagal_bayar: true }, modal: 1000000 });
 eq('p2p gagal bayar: nilai 0 sampai diisi', h(b7, RIKI, 'brangkas.list').aset[0].hitung.nilai, 0);
+
+// isian opsional (permintaan Riki 11 Des 2026): tambah aset tanpa modal / tanpa apa pun
+var b8 = baru(), awal8 = saldo(b8);
+var v8 = h(b8, RIKI, 'brangkas.save', { id: 'kosong01', jenis: 'reksa_dana', pemilik: 'saya' });
+eq('aset tanpa isian apa pun tersimpan', [v8.aset[0].aset.nama, v8.aset[0].hitung.modal, v8.aset[0].hitung.nilai], ['Reksa dana', 0, 0]);
+eq('aset kosong tanpa riwayat', v8.riwayat.length, 0);
+v8 = h(b8, RIKI, 'brangkas.save', { id: 'hadiah01', jenis: 'emas_fisik', pemilik: 'saya', unit: 5 });
+var e8 = v8.aset.filter(function (x) { return x.aset.id === 'hadiah01'; })[0].hitung;
+eq('emas tanpa modal: gram tetap tercatat', [e8.unit, e8.modal], [5, 0]);
+b8.hargaEmas = { harga: 2187000, tanggal: '2026-12-11T09:00:00+07:00', sumber: 'galeri24.co.id' };
+e8 = h(b8, RIKI, 'brangkas.list').aset.filter(function (x) { return x.aset.id === 'hadiah01'; })[0].hitung;
+eq('emas tanpa modal dinilai dari harga buyback', [e8.nilai, e8.untung], [10935000, 10935000]);
+lempar('dari dompet tetap wajib modal', function () { h(b8, RIKI, 'brangkas.save', { id: 'x0001', jenis: 'emas_fisik', pemilik: 'saya', unit: 1, dompet_kantong: 'bca-riki' }); }, 'Isi modal');
+eq('aset ditolak tidak tersimpan setengah', h(b8, RIKI, 'brangkas.list').aset.some(function (x) { return x.aset.id === 'x0001'; }), false);
+h(b8, RIKI, 'brangkas.setor', { id: 's-hadiah2', aset_id: 'hadiah01', unit: 1 });
+eq('setor jumlah tanpa nominal (opsional)', h(b8, RIKI, 'brangkas.list').aset.filter(function (x) { return x.aset.id === 'hadiah01'; })[0].hitung.unit, 6);
+lempar('setor tanpa nominal & tanpa jumlah ditolak', function () { h(b8, RIKI, 'brangkas.setor', { id: 's-kosong', aset_id: 'hadiah01' }); }, 'Nominal');
+lempar('setor dari dompet tetap wajib nominal', function () { h(b8, RIKI, 'brangkas.setor', { id: 's-dompet', aset_id: 'hadiah01', unit: 1, dompet_kantong: 'bca-riki' }); }, 'Nominal');
+eq('aset tanpa modal tidak menyentuh dompet', saldo(b8), awal8);
 
 // ---------------- tidak mengubah perilaku lama ----------------
 console.log('Perilaku lama');
