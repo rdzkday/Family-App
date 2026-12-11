@@ -687,6 +687,10 @@ function komCall(st, uid, action, payload) {
   eq('komitmen.lihat juga definisi Selingkuh', by[16].lihat_juga.join(','), '4');
   eq('komitmen.lihat juga definisi Lawan jenis (ayat + keterangan)', by[17].lihat_juga.join(','), '3,4');
   eq('komitmen.lihat juga hanya untuk definisi', by[4].lihat_juga.length, 0);
+  // bahasan terkait: dua arah (definisi <-> bahasan yang memakainya)
+  eq('komitmen.terkait: bahasan 4 menunjuk definisi yang dipakai', by[4].terkait.indexOf(16) >= 0 && by[4].terkait.indexOf(17) >= 0, true);
+  eq('komitmen.terkait: definisi Selingkuh menunjuk bahasan 4', by[16].terkait.indexOf(4), by[16].terkait.indexOf(4) >= 0 ? by[16].terkait.indexOf(4) : -2);
+  eq('komitmen.terkait: tidak menunjuk diri sendiri', by[4].terkait.indexOf(4), -1);
   // tidak menyentuh kalender
   eq('komitmen.tidak membuat event kalender', Object.keys(st.calendar.events).length, 0);
   // riwayat

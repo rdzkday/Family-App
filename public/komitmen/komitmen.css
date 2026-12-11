@@ -176,3 +176,4 @@ mark { background: var(--km); color: var(--ink); border-radius: 4px; padding: 0 
 
 /* garis tipis seragam dengan kartu fitur lain */
 .back, .rows, .km-note, .km-empty, .pasal { border: 1px solid var(--line); }
+.info-doc { font-size: 13px; font-weight: 700; color: var(--text-2); background: var(--surface-2); border-radius: 14px; padding: 10px 12px; margin: 0 0 14px; }
