@@ -200,7 +200,7 @@
     }).join('');
   }
   function extraTagEditor(p){
-    const list = (p.extraTags||[]).map((t,i) => '<button type="button" class="chip" data-rmtag="'+i+'" aria-label="Hapus '+esc(t)+'" aria-pressed="true">'+esc(t)+' ×</button>').join('');
+    const list = (p.extraTags||[]).map((t,i) => '<button type="button" class="chip" data-rmtag="'+i+'" aria-label="Hapus '+esc(t)+'" aria-pressed="true">'+esc(t)+'<svg class="ik" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="width:14px;height:14px;margin-left:6px;vertical-align:-2px"><path d="M6 6l12 12M18 6L6 18"/></svg></button>').join('');
     return '<div class="card"><h3>Ada hal lain yang sering memengaruhi?</h3><div class="chips">'+(list||'<span class="small muted">Belum ada.</span>')+'</div><div class="row"><input type="text" id="newTag" placeholder="Contoh: Hobi, Ibadah, Hewan peliharaan" style="flex:1;min-width:160px"><button type="button" class="btn sm" data-act="add-tag">Tambah</button></div></div>';
   }
 
