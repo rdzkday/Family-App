@@ -16,20 +16,17 @@ Pemilik: Riki (UI/UX designer). Jawab singkat, padat, pakai poin, bahasa Indones
 - Web memilih backend dari domain (`public/shared/env.js`). Domain production baru wajib ditambahkan ke `PRODUKSI` di sana.
 - Siapkan / tambah akun tes: `select kantong_staging_siapkan();` (idempoten; password sementara wajib diganti saat masuk).
 
-## Branch
+## Branch (aturan Riki, 11 Des 2026)
 
-- `main` = production. **Jangan pernah push / merge langsung ke `main`** tanpa persetujuan eksplisit Riki setelah ia mencoba di staging.
-- `staging` = tempat Riki mencoba. Semua perubahan masuk sini dulu.
-- Branch kerja dari `staging`, satu branch = satu fitur / satu perbaikan. Nama: `<jenis>/<fitur>-<ringkas>`
-  - jenis: `fitur` (fitur baru), `perbaikan` (bug), `desain` (UI saja), `infra` (deploy, CI, tooling), `refactor`
-  - fitur: `kantong`, `agenda`, `komitmen`, `daily-mood`, `siklus`, `beranda`, `pengaturan`, `admin`, `shared` (dipakai semua fitur)
-  - contoh: `perbaikan/daily-mood-sync-aman`, `fitur/agenda-riwayat`, `desain/kantong-budget-sheet`, `infra/staging`
-- Kalau sesi diberi nama branch otomatis (`claude/...`), tetap buat branch bernama sesuai aturan ini untuk pekerjaannya.
+- **Jangan buat branch baru.** Semua pekerjaan (fitur baru, perbaikan, desain, infra) langsung di branch `staging`.
+- Kalau sesi diberi nama branch otomatis (`claude/...`), abaikan: checkout `staging`, commit & push ke `staging`.
+- `main` = production. **Jangan pernah push / merge ke `main`** sebelum Riki mencoba di staging dan menyetujui secara eksplisit.
+- Setelah disetujui: merge `staging` → `main`.
 
 ## Alur rilis
 
-1. Branch kerja dari `staging` → commit → jalankan semua tes lokal (daftar di `.github/workflows/tes.yml`).
-2. Merge ke `staging` (PR hanya kalau Riki minta). CI menjalankan tes **semua fitur** di setiap push ke `staging`/`main`;
+1. Kerja langsung di `staging` → jalankan semua tes lokal (daftar di `.github/workflows/tes.yml`) → commit.
+2. Push ke `staging` (PR hanya kalau Riki minta). CI menjalankan tes **semua fitur** di setiap push ke `staging`/`main`;
    kalau merah, perbaiki dulu sebelum lanjut.
 3. Vercel deploy web staging otomatis dari branch `staging`.
    Kalau Edge Function berubah: `node kantong/tools/deploy_supabase.js serskylzlevhjidqrvjm --staging`.
@@ -49,7 +46,7 @@ Pemilik: Riki (UI/UX designer). Jawab singkat, padat, pakai poin, bahasa Indones
 
 - Ubah hanya file milik fitur itu (`public/<fitur>/`, bagian fiturnya di `core.js`). Jangan rapikan / ubah fitur lain "sekalian".
 - File bersama (`public/shared/*`, `supabase/functions/kantong/{api,store,index}`, `sw.js`) hanya diubah kalau memang perlu,
-  di branch `…/shared-…` tersendiri, dan sebutkan ke Riki fitur mana saja yang ikut terdampak untuk dicoba di staging.
+  dan sebutkan ke Riki fitur mana saja yang ikut terdampak untuk dicoba di staging.
 - `supabase/functions/kantong/core.mjs` dibuat otomatis: edit `public/shared/core.js` lalu `node kantong/tools/build_core.js`.
 - Setiap bug yang diperbaiki dapat tes. Tes per fitur ada di `kantong/tools/test_*.js` / `test_sql.sh`.
 - Ubah cache `CACHE` di `public/sw.js` setiap kali file web berubah.
