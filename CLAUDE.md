@@ -30,7 +30,8 @@ Pemilik: Riki (UI/UX designer). Jawab singkat, padat, pakai poin, bahasa Indones
    kalau merah, perbaiki dulu sebelum lanjut.
 3. Vercel deploy web staging otomatis dari branch `staging`.
    Kalau Edge Function berubah: `node kantong/tools/deploy_supabase.js serskylzlevhjidqrvjm --staging`.
-4. Beri tahu Riki apa yang perlu dicoba (poin singkat + akun tes). Tunggu persetujuannya.
+4. **Setiap update fitur, wajib kirim link staging untuk dicoba**: https://dompet-app-git-staging-membersamai.vercel.app
+   + path halaman yang berubah (mis. `/kantong/mini/`), poin singkat apa yang dicoba, akun tes. Tunggu persetujuannya.
 5. Setelah disetujui: merge `staging` → `main`. Kalau Edge Function berubah:
    `node kantong/tools/deploy_supabase.js serskylzlevhjidqrvjm --production` (hanya dari kode `main`).
 6. Catat rilis di README (versi + poin perubahan).
