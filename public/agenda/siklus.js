@@ -36,7 +36,7 @@ function siklusApplyLocal(op) {
   } else if (op.action === 'siklus.delete') {
     v.siklus = v.siklus.filter(function (r) { return r.id !== p.id; });
   } else if (op.action === 'siklus.hapus_semua') {
-    v.siklus = []; v.aktif = false; v.versi_teks = 0; v.bagikan_jadwal = true; v.bagikan_catatan = false;
+    v.siklus = []; v.aktif = false; v.versi_teks = 0; v.bagikan_jadwal = true; v.bagikan_catatan = true;
   }
 }
 function skKirim(action, payload, pesan) { enqueue(action, payload); if (pesan) toast(pesan); }
@@ -80,7 +80,7 @@ function siklusKartuHtml(ringkas) {
     if (ringkas || !skTampil() || LS.get('k_sk_tawar', 0)) return '';
     var ulang = v.versi_teks > 0 && v.versi_teks < v.versi_wajib;
     return '<section class="sk-card" aria-label="Siklus"><div class="sk-top"><span class="sk-ic" aria-hidden="true">' + ICON.drop + '</span><div><b>' + (ulang ? 'Teks privasi Siklus diperbarui' : 'Baru: catat haid di kalender') + '</b>' +
-      '<span class="sk-sub">' + (ulang ? 'Baca dan setujui lagi untuk melanjutkan.' : 'Catat tanggal haid, lihat perkiraan berikutnya. Kamu yang pilih apa yang dibagikan ke ' + esc(skNamaPasangan()) + '.') + '</span></div></div>' +
+      '<span class="sk-sub">' + (ulang ? 'Baca dan setujui lagi untuk melanjutkan.' : 'Catat tanggal haid, lihat perkiraan berikutnya. Seluruh siklus bisa dilihat ' + esc(skNamaPasangan()) + ' (atur di Pengaturan).') + '</span></div></div>' +
       '<div class="sk-act"><button type="button" class="br-btn primary small sk-solid" data-skc="aktifkan">' + (ulang ? 'Baca & setujui' : 'Aktifkan') + '</button>' +
       (ulang ? '' : '<button type="button" class="br-btn small" data-skc="nanti">Nanti</button>') + '</div></section>';
   }
@@ -175,7 +175,7 @@ function bukaHarianSiklus(row, d, onUbah) {
     sh.el.innerHTML = '<div class="field" style="margin-top:4px"><span class="lbl">Aliran darah <span class="faint">(pilih satu)</span></span>' + chips(SKK.ALIRAN, 'data-ska', function (id) { return f.a === id; }) + '</div>' +
       '<div class="field"><span class="lbl">Gejala <span class="faint">(boleh lebih dari satu)</span></span>' + chips(SKK.GEJALA, 'data-skg', function (id) { return f.g.indexOf(id) >= 0; }) + '</div>' +
       '<div class="field"><span class="lbl">Mood <span class="faint">(pilih satu)</span></span>' + chips(SKK.MOOD, 'data-skm', function (id) { return f.m === id; }) + '</div>' +
-      '<p class="hint">Hanya kamu yang melihat, kecuali catatan dibagikan ke ' + esc(skNamaPasangan()) + ' di Pengaturan › Siklus. Ketuk lagi pilihan untuk membatalkan.</p>' +
+      '<p class="hint">Hanya kamu yang melihat, kecuali Siklus dibagikan ke ' + esc(skNamaPasangan()) + ' di Pengaturan › Siklus (bawaan: dibagikan). Ketuk lagi pilihan untuk membatalkan.</p>' +
       '<div class="err" id="skh-err" role="alert"></div><button type="button" class="btn" id="skh-save">Simpan</button>';
     $$('[data-ska]', sh.el).forEach(function (b) { b.addEventListener('click', function () { var id = b.getAttribute('data-ska'); f.a = f.a === id ? '' : id;
       $$('[data-ska]', sh.el).forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-ska') === f.a)); }); }); });
@@ -218,7 +218,7 @@ function bukaCatatanSiklus(r) {
     sh.el.innerHTML = '<div class="field row2" style="margin-top:4px"><div><label for="sk-m">Mulai</label><input id="sk-m" class="input" type="date" max="' + today + '" value="' + esc(f.mulai) + '"></div>' +
       '<div><label for="sk-s">Selesai</label><input id="sk-s" class="input" type="date" max="' + today + '" value="' + esc(f.akhir) + '"></div></div>' +
       '<p class="hint">Selesai boleh kosong. Kalau kosong, dianggap ' + SKC.ringkas(skRows()).durasi + ' hari (rata-rata catatanmu).</p>' +
-      '<div class="field"><label for="sk-c">Catatan <span class="faint">(opsional, ' + (v.bagikan_jadwal && v.bagikan_catatan ? 'terlihat juga oleh ' + esc(skNamaPasangan()) : 'hanya kamu') + ')</span></label>' +
+      '<div class="field"><label for="sk-c">Catatan <span class="faint">(opsional, ' + (v.bagikan_jadwal ? 'terlihat juga oleh ' + esc(skNamaPasangan()) : 'hanya kamu') + ')</span></label>' +
       '<textarea id="sk-c" class="input" maxlength="' + SKK.CATATAN_MAKS + '" rows="2" placeholder="mis. kram hari pertama">' + esc(f.catatan) + '</textarea></div>' +
       '<div class="err" id="sk-err" role="alert"></div><button type="button" class="btn" id="sk-save">Simpan</button>' +
       (baru ? '' : '<button type="button" class="btn danger" id="sk-del">Hapus catatan ini</button>');
@@ -266,27 +266,22 @@ function bukaRiwayatSiklus() {
 // ---------- aktivasi + privasi ----------
 function bukaAktivasiSiklus(onUbah) {
   var v = skV(); if (!v) return;
-  var pas = skNamaPasangan(), f = { setuju: false, jadwal: v.bagikan_jadwal !== false, catatan: !!v.bagikan_catatan };
+  var pas = skNamaPasangan(), f = { setuju: false };
   openSheet('Aktifkan Siklus', function (sh) {
     function draw() {
       sh.el.innerHTML = '<p class="sk-p">Catat tanggal haid di kalender Agenda dan lihat perkiraan berikutnya (rentang ±' + SKK.RENTANG + ' hari).</p>' +
         '<div class="atur-lbl">Siapa yang bisa melihat?</div><ul class="sk-list">' +
         '<li>Disimpan di database Family App (Supabase), di tabel terpisah dari keuangan. Aturan siapa boleh melihat dijalankan di server.</li>' +
         '<li>' + esc(pas) + ' adalah pemilik project Supabase, jadi secara teknis bisa membuka tabelnya lewat dashboard.</li>' +
-        '<li><b>Jadwal</b> (tanggal & perkiraan) hanya terlihat oleh ' + esc(pas) + ' kalau kamu bagikan.</li>' +
-        '<li><b>Catatan</b> (teks, aliran, gejala, dan mood harian) hanya terlihat olehmu, kecuali kamu bagikan juga.</li>' +
+        '<li>Kalau <b>Bagikan ke ' + esc(pas) + '</b> nyala (bawaan), seluruh Siklus terlihat oleh ' + esc(pas) + ': tanggal, perkiraan, catatan, aliran, gejala, dan mood. Kalau mati, tidak ada yang terlihat. Atur di Pengaturan › Siklus.</li>' +
         '<li>Tidak pernah masuk Google Calendar.</li>' +
         '<li>Kamu bisa mematikan atau menghapus semuanya kapan saja di Pengaturan › Siklus.</li></ul>' +
         '<div class="sk-warn">' + SK_DISCLAIMER + '</div>' +
-        toggleHtml('ska-jadwal', 'Bagikan jadwal ke ' + esc(pas), 'Tanggal & perkiraan muncul di kalender ' + esc(pas), f.jadwal) +
-        toggleHtml('ska-cat', 'Bagikan catatan ke ' + esc(pas), f.jadwal ? 'Default: tidak' : 'Nyalakan bagikan jadwal dulu', f.jadwal && f.catatan).replace('<button ', f.jadwal ? '<button ' : '<button disabled ') +
         '<label class="sk-cek"><input type="checkbox" id="ska-setuju"' + (f.setuju ? ' checked' : '') + '><span>Aku paham dan setuju</span></label>' +
         '<button type="button" class="btn" id="ska-ok"' + (f.setuju ? '' : ' disabled') + '>Aktifkan Siklus</button>';
-      $('#ska-jadwal', sh.el).addEventListener('click', function () { f.jadwal = !f.jadwal; if (!f.jadwal) f.catatan = false; draw(); });
-      $('#ska-cat', sh.el).addEventListener('click', function () { f.catatan = !f.catatan; draw(); });
       $('#ska-setuju', sh.el).addEventListener('change', function (e) { f.setuju = e.target.checked; $('#ska-ok', sh.el).disabled = !f.setuju; });
       $('#ska-ok', sh.el).addEventListener('click', function () {
-        skKirim('siklus.atur', { setuju: v.versi_wajib, aktif: true, tampil: true, bagikan_jadwal: f.jadwal, bagikan_catatan: f.jadwal && f.catatan }, 'Siklus aktif. Tap tanggal di kalender untuk mencatat.');
+        skKirim('siklus.atur', { setuju: v.versi_wajib, aktif: true, tampil: true }, 'Siklus aktif. Tap tanggal di kalender untuk mencatat.');
         sh.close(); if (onUbah) onUbah(); else refresh();
       });
     }
@@ -309,14 +304,13 @@ var AturSiklus = {
     var pas = skNamaPasangan(), h;
     if (skPemilik()) {
       if (!v.aktif) {
-        h = '<p class="br-help">Catat tanggal haid di kalender Agenda dan lihat perkiraan berikutnya. Mati secara default; kamu yang pilih apa yang dibagikan ke ' + esc(pas) + '.</p>' +
+        h = '<p class="br-help">Catat tanggal haid di kalender Agenda dan lihat perkiraan berikutnya. Mati secara default. Setelah aktif, seluruh siklus bisa dilihat ' + esc(pas) + ' (bisa dimatikan di sini).</p>' +
           aturBaris(v.versi_teks > 0 && v.versi_teks < v.versi_wajib ? 'Baca & setujui teks privasi baru' : 'Aktifkan Siklus', 'Lihat dulu siapa yang bisa melihat', '', ' data-sks="aktifkan"') +
           (skRows().length ? aturBaris('Riwayat catatan', skRows().length + ' catatan tersimpan', '', ' data-sks="riwayat"') +
             aturBaris('<span style="color:var(--over)">Hapus semua catatan</span>', 'Tidak bisa dikembalikan', '', ' data-sks="hapus"') : '');
       } else {
         h = toggleHtml('sks-tampil', 'Tampilkan di kalender & Berandaku', 'Mati = disembunyikan dari tampilanmu; data tetap tersimpan', v.tampil !== false) +
-          toggleHtml('sks-jadwal', 'Bagikan jadwal ke ' + esc(pas), 'Tanggal & perkiraan di kalender ' + esc(pas) + ' (' + esc(pas) + ' bisa menyembunyikannya sendiri)', !!v.bagikan_jadwal) +
-          toggleHtml('sks-cat', 'Bagikan catatan ke ' + esc(pas), v.bagikan_jadwal ? 'Isi kolom catatan, mis. "kram hari pertama"' : 'Nyalakan bagikan jadwal dulu', v.bagikan_jadwal && v.bagikan_catatan).replace('<button ', v.bagikan_jadwal ? '<button ' : '<button disabled ') +
+          toggleHtml('sks-jadwal', 'Bagikan Siklus ke ' + esc(pas), v.bagikan_jadwal ? 'Seluruh siklus terlihat: tanggal, perkiraan, catatan, aliran, gejala, mood' : 'Mati: ' + esc(pas) + ' tidak melihat apa pun dari Siklus', !!v.bagikan_jadwal) +
           aturBaris('Riwayat catatan', skRows().length + ' catatan', '', ' data-sks="riwayat"') +
           aturBaris('Tambah catatan lama', 'Isi beberapa catatan supaya perkiraan memakai rata-ratamu', '', ' data-sks="tambah"') +
           aturBaris('Unduh cadangan (JSON)', 'Salinan catatan ke HP', '', ' data-sks="unduh"') +
@@ -325,8 +319,8 @@ var AturSiklus = {
           '<p class="br-help" style="margin-top:8px">' + SK_DISCLAIMER + '</p>';
       }
     } else {
-      var status = !v.dibagikan ? esc(skNamaPemilik()) + ' belum membagikan jadwal Siklus.'
-        : 'Jadwal dibagikan oleh ' + esc(skNamaPemilik()) + (v.catatan_dibagikan ? ', termasuk catatan.' : '. Catatan tidak dibagikan.');
+      var status = !v.dibagikan ? esc(skNamaPemilik()) + ' belum membagikan Siklus.'
+        : 'Siklus dibagikan oleh ' + esc(skNamaPemilik()) + ', termasuk catatan.';
       h = '<p class="br-help">' + status + ' Hanya ' + esc(skNamaPemilik()) + ' yang bisa mencatat dan mengatur apa yang dibagikan.</p>' +
         toggleHtml('sks-tampil', 'Tampilkan Siklus di kalender & Berandaku', 'Pilihanmu sendiri; tidak mengubah apa pun di HP ' + esc(skNamaPemilik()), v.tampil !== false);
     }
@@ -336,9 +330,8 @@ var AturSiklus = {
     var jd = $('#sks-jadwal', el);
     if (jd) jd.addEventListener('click', function () {
       var on = !v.bagikan_jadwal;
-      skKirim('siklus.atur', on ? { bagikan_jadwal: true } : { bagikan_jadwal: false, bagikan_catatan: false }, on ? 'Jadwal dibagikan ke ' + pas : 'Jadwal tidak dibagikan lagi'); self.render(el);
+      skKirim('siklus.atur', { bagikan_jadwal: on }, on ? 'Siklus dibagikan ke ' + pas : 'Siklus tidak dibagikan lagi'); self.render(el);
     });
-    var ct = $('#sks-cat', el);
     if (ct) ct.addEventListener('click', function () { var on = !v.bagikan_catatan; skKirim('siklus.atur', { bagikan_catatan: on }, on ? 'Catatan dibagikan ke ' + pas : 'Catatan tidak dibagikan lagi'); self.render(el); });
     $$('[data-sks]', el).forEach(function (b) { b.addEventListener('click', function () {
       var a = b.getAttribute('data-sks');

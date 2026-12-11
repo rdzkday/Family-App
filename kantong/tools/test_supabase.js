@@ -349,7 +349,7 @@ function mockGoogle() {
     delete db.tabel.fitur;
     ok(await call(R, 'todo.list', {}));
   });
-  await t('siklus lewat Edge Function: tanggal & boolean benar, suami hanya lihat jadwal yang dibagikan', async () => {
+  await t('siklus lewat Edge Function: tanggal & boolean benar, suami melihat seluruh siklus selama dibagikan', async () => {
     const d0 = { ...deps, calendar: null };
     assert.strictEqual((await call(I, 'siklus.save', { id: 'sk-1', mulai: '2026-11-01' }, d0)).ok, false, 'belum aktif');
     ok(await call(I, 'siklus.atur', { aktif: true, setuju: 1 }, d0));
@@ -361,7 +361,7 @@ function mockGoogle() {
     const atur = db.tabel.siklus_atur.find((x) => x.id === 'istri');
     assert.strictEqual(atur.aktif, true); assert.strictEqual(atur.versi_teks, 1); assert.strictEqual(atur.tampil, true);
     const vr = ok(await call(R, 'siklus.list', {}, d0));
-    assert.strictEqual(vr.dibagikan, true); assert.deepStrictEqual(vr.siklus.map((x) => [x.mulai, x.akhir, x.catatan]), [['2026-10-05', '2026-10-09', ''], ['2026-11-02', '', '']]);
+    assert.strictEqual(vr.dibagikan, true); assert.deepStrictEqual(vr.siklus.map((x) => [x.mulai, x.akhir, x.catatan]), [['2026-10-05', '2026-10-09', 'pusing'], ['2026-11-02', '', '']]);
     assert.strictEqual((await call(R, 'siklus.save', { id: 'sk-3', mulai: '2026-11-03' }, d0)).ok, false, 'suami tidak bisa mencatat');
     ok(await call(R, 'siklus.atur', { tampil: false }, d0));
     assert.strictEqual(db.tabel.siklus_atur.find((x) => x.id === 'riki').tampil, false);

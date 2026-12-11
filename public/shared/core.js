@@ -1201,7 +1201,7 @@ var KantongCore = (function () {
   // ---------- Siklus (catatan haid) ----------
   // Pemilik = user 'istri' (rumah tangga 1); rumah tangga lain: anggota pertama (bukan master). Aturan baca/tulis dijalankan di sini (server), bukan hanya di tampilan:
   //  * pemilik : baca + tulis semua catatannya.
-  //  * pasangan: baca JADWAL hanya kalau Siklus aktif & jadwal dibagikan; catatan hanya kalau catatan juga dibagikan.
+  //  * pasangan: baca SELURUH Siklus (jadwal, perkiraan, catatan, aliran, gejala, mood) hanya kalau Siklus aktif & "bagikan" nyala (bawaan nyala); mati = tidak melihat apa pun.
   //  * tiap user memilih sendiri Siklus ditampilkan atau tidak di app-nya (tampil).
   var SIKLUS_PEMILIK = 'istri';
   function siklusPemilik(db) {
@@ -1332,14 +1332,14 @@ var KantongCore = (function () {
     var ap = siklusAturDari(db, pemilik), aku = siklusAturDari(db, user.id);
     var u = (db.Users || []).filter(function (x) { return x.id === pemilik; })[0];
     var aktif = ap.aktif && ap.versi_teks >= SIKLUS_VERSI_TEKS;
-    var jadwal = milikku || (aktif && ap.bagikan_jadwal), catatan = milikku || (jadwal && ap.bagikan_catatan);
+    var jadwal = milikku || (aktif && ap.bagikan_jadwal), catatan = jadwal;   // satu saklar: dibagikan = semuanya terlihat
     var rows = !jadwal ? [] : skUrut((db.Siklus || []).filter(function (r) { return r.pemilik === pemilik; })).map(function (r) {
       return { id: r.id, mulai: r.mulai, akhir: r.akhir || '', abaikan_jarak: bool(r.abaikan_jarak), catatan: catatan ? (r.catatan || '') : '', harian: catatan ? skBacaHarian(r.harian) : {} };
     });
     var v = { peran: milikku ? 'pemilik' : 'pembaca', pemilik: { id: pemilik, nama: u ? u.nama : 'Istri', ada: !!u }, tampil: aku.tampil, versi_wajib: SIKLUS_VERSI_TEKS, siklus: rows };
     if (milikku) {
-      v.aktif = aktif; v.bagikan_jadwal = ap.bagikan_jadwal; v.bagikan_catatan = ap.bagikan_catatan; v.setuju_at = ap.setuju_at; v.versi_teks = ap.versi_teks;
-    } else { v.dibagikan = !!jadwal; v.catatan_dibagikan = !!(jadwal && ap.bagikan_catatan); }
+      v.aktif = aktif; v.bagikan_jadwal = ap.bagikan_jadwal; v.bagikan_catatan = ap.bagikan_jadwal; v.setuju_at = ap.setuju_at; v.versi_teks = ap.versi_teks;
+    } else { v.dibagikan = !!jadwal; v.catatan_dibagikan = !!jadwal; }
     return v;
   }
   function siklusSimpanAtur(store, db, uid, ubah, nowIso) {
@@ -1362,7 +1362,7 @@ var KantongCore = (function () {
       if ('tampil' in payload) ubah.tampil = bool(payload.tampil);
       ['aktif', 'bagikan_jadwal', 'bagikan_catatan', 'setuju'].forEach(function (k) { if (k in payload) hanyaPemilik(); });
       if ('bagikan_jadwal' in payload) ubah.bagikan_jadwal = bool(payload.bagikan_jadwal);
-      if ('bagikan_catatan' in payload) ubah.bagikan_catatan = bool(payload.bagikan_catatan);
+      if ('bagikan_jadwal' in payload) ubah.bagikan_catatan = bool(payload.bagikan_jadwal);   // kolom lama dipertahankan, ikut saklar bagikan
       if (payload.setuju) {
         if (num(payload.setuju) < SIKLUS_VERSI_TEKS) throw err('Teks privasi sudah diperbarui. Baca dan setujui lagi.');
         ubah.setuju_at = nowIso; ubah.versi_teks = num(payload.setuju);
