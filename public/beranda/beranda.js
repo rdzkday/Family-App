@@ -340,17 +340,20 @@ var KMB_IL = {
 };
 function kmBerandaKartu(k) {
   var t = kmBerandaTema(k), hitung = k.status === 'hitung';
-  var pct = k.budget ? Math.min(100, Math.round(k.keluar / k.budget * 100)) : 0;
+  var pct = k.budget ? Math.round(k.keluar / k.budget * 100) : 0;
+  // segmen meta tidak dipotong di tengah; status "dihitung" sudah terbaca dari tombol
+  var meta = '<span>' + esc(kmBerandaTanggal(k)) + ' ·</span> <span>' + k.member + ' orang</span>';
   return '<article class="br-kmc" aria-labelledby="kmc-' + esc(k.id) + '" style="--kc:var(' + t[2] + ');--kb:var(' + t[3] + ')">' +
     '<svg class="br-kmc-il" viewBox="0 0 160 120" fill="currentColor" aria-hidden="true" focusable="false">' + KMB_IL[t[0]] + '</svg>' +
     '<a class="br-kmc-top" href="' + ROOT + 'kantong/mini/?km=' + encodeURIComponent(k.id) + '">' +
-      '<span class="br-kmc-tag">' + (k.jenis === 'panjang' ? 'Jangka panjang' : 'Sekali pakai') + (hitung ? ' · Dihitung' : '') + ' · ' + k.member + ' orang</span>' +
       '<h3 id="kmc-' + esc(k.id) + '">' + esc(k.nama) + '</h3>' +
-      '<span class="br-kmc-date">' + ICON.cal + esc(kmBerandaTanggal(k)) + '</span></a>' +
-    '<div class="br-kmc-saldo"><span class="br-lbl">Saldo</span><span class="num">' + rp(k.saldo) + '</span></div>' +
-    (k.budget ? '<div class="br-bar' + (k.keluar > k.budget ? ' over' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="Budget terpakai ' + pct + ' persen"><i style="width:' + pct + '%"></i></div>' : '') +
-    '<div class="br-kmc-stats"><div><span class="br-lbl">Pemasukan</span><span class="num in">+' + rp(k.masuk || 0) + '</span></div>' +
-      '<div><span class="br-lbl">Pengeluaran' + (k.budget ? ' · ' + pct + '%' : '') + '</span><span class="num">−' + rp(k.keluar).replace('−', '') + '</span></div></div>' +
+      '<span class="br-kmc-meta">' + ICON.cal + '<span>' + meta + '</span></span></a>' +
+    '<div class="br-kmc-saldo"><span class="br-kmc-lbl">Saldo</span><span class="num">' + rp(k.saldo) + '</span></div>' +
+    '<dl class="br-kmc-flow">' +
+      '<div><dt class="br-kmc-lbl">Pemasukan</dt><dd class="num">+' + rp(k.masuk || 0) + '</dd></div>' +
+      '<div><dt class="br-kmc-lbl">Pengeluaran</dt><dd class="num">−' + rp(k.keluar).replace('−', '') + '</dd></div></dl>' +
+    (k.budget ? '<div class="br-kmc-budget"><div class="br-bar' + (k.keluar > k.budget ? ' over' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.min(pct, 100) + '" aria-label="Budget terpakai ' + pct + ' persen"><i style="width:' + Math.min(pct, 100) + '%"></i></div>' +
+      '<span class="br-kmc-lbl">' + pct + '% dari budget ' + rp(k.budget) + '</span></div>' : '') +
     '<button type="button" class="br-btn primary" data-kmcatat="' + esc(k.id) + '"' + (hitung ? ' disabled' : '') + '>' + (hitung ? ICON.lock + 'Sedang dihitung' : ICON.plus + 'Tambah catatan') + '</button>' +
   '</article>';
 }
