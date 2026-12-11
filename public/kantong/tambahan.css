@@ -13,6 +13,8 @@
 .br-aset { cursor: pointer; }
 .br-aset .amt { text-align: right; font-weight: 800; }
 .br-aset.redup .main, .br-aset.redup .amt { opacity: .45; }
-.br-mata { width: 36px; height: 36px; flex: none; font-size: 16px; }
+.br-mata { width: 36px; height: 36px; flex: none; color: var(--text-2); }
+.br-mata svg { width: 20px; height: 20px; }
+.br-mata[aria-pressed="false"] { color: var(--text-3); }
 .tb-page .wallet .main > .t1, .tb-page .wallet .main > .t2 { display: block; }
 .tb-page .wallet .main > .t1 { font-weight: 700; }

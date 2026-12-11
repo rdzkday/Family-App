@@ -53,7 +53,6 @@ function menungguTemplateHtml() {
 function manajerHtml(b) {
   var us = db().Users;
   return '<div class="card tpl">' +
-    '<div class="tpl-step">Sekali saja</div>' +
     '<h2 class="tpl-title">Siapa manajer keuangan ' + esc(b.nama.toLowerCase()) + '?</h2>' +
     '<p class="tpl-lead">Manajer memilih template kategori dan mengatur budget 40:30:20:10 untuk buku ' + esc(b.nama) + '. Semua anggota tetap bisa mencatat transaksi.</p>' +
     '<div class="tpl-pilih">' + us.map(function (u) {
@@ -88,7 +87,8 @@ function tplInduk(st) {   // induk Pengeluaran dari template (kunci = nama) untu
 }
 function wizardHtml() {
   var st = S.tpl, b = bukuById(st.buku);
-  var head = '<div class="tpl-step">Langkah ' + st.step + ' dari 4 · ' + esc(bukuSistemNama(b)) + '</div>';
+  var head = '<div class="tpl-prog" role="progressbar" aria-valuemin="1" aria-valuemax="4" aria-valuenow="' + st.step + '" aria-label="Langkah ' + st.step + ' dari 4, buku ' + esc(bukuSistemNama(b)) + '">' +
+    [1, 2, 3, 4].map(function (i) { return '<i' + (i <= st.step ? ' class="on"' : '') + '></i>'; }).join('') + '<span class="num">' + st.step + '/4</span></div>';
   var body = '';
   if (st.step === 1) {
     var satu = tplSatuLevel(b);
@@ -279,7 +279,7 @@ function bindManajerAtur(el) {
     var b = bukuById(btn.getAttribute('data-gm'));
     openSheet('Ganti manajer keuangan', function (sh) {
       sh.el.innerHTML = '<p class="faint" style="font-size:13px;margin:0 0 12px">Manajer memilih template & mengatur budget otomatis ' + esc(b.nama) + '.</p><div class="tpl-pilih">' + db().Users.map(function (u) {
-        return '<button type="button" class="tpl-user" data-mj="' + esc(u.id) + '"' + (u.id === b.manajer ? ' aria-current="true"' : '') + '><span class="av">' + esc(String(u.nama).charAt(0).toUpperCase()) + '</span><span class="main"><span class="t1">' + esc(u.nama) + '</span></span>' + (u.id === b.manajer ? '<span class="chk">✓</span>' : '') + '</button>';
+        return '<button type="button" class="tpl-user" data-mj="' + esc(u.id) + '"' + (u.id === b.manajer ? ' aria-current="true"' : '') + '><span class="av">' + esc(String(u.nama).charAt(0).toUpperCase()) + '</span><span class="main"><span class="t1">' + esc(u.nama) + '</span></span>' + (u.id === b.manajer ? '<span class="chk">' + ICON.tick + '</span>' : '') + '</button>';
       }).join('') + '</div><div class="err" id="gm-err"></div>';
       $$('[data-mj]', sh.el).forEach(function (x) { x.addEventListener('click', function () {
         var uid = x.getAttribute('data-mj'); if (uid === b.manajer) { sh.close(); return; }

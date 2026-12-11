@@ -291,5 +291,16 @@ eq('bootstrap tetap jalan dengan tabel baru kosong', typeof h(lama, RIKI, 'boots
 eq('transaksi lama tetap bisa diubah', h(lama, RIKI, 'tx.save', { id: 'tx1', tanggal: '2026-12-01', tipe: 'Pengeluaran', nominal: 60000, buku: 'riki', kategori: 'makan', kantong: 'bca-riki' }).tx.nominal, 60000);
 ok('kantong virtual dikenali', C.isVirtual('km:abc') && C.isVirtual('brangkas') && !C.isVirtual('bca-riki'));
 
+// ---------------- tampilan (Impeccable polish) ----------------
+console.log('Tampilan');
+var fsT = require('fs'), pathT = require('path'), WEB = pathT.join(__dirname, '../../public/');
+var css = fsT.readFileSync(WEB + 'shared/styles.css', 'utf8');
+ok('.row2 pakai minmax(0) supaya input tanggal Mulai/Selesai Kantong Mini tidak meluber', /\.row2\s*\{[^}]*minmax\(0,\s*1fr\)\s+minmax\(0,\s*1fr\)/.test(css));
+var EMOJI = /[\u{1F300}-\u{1FAFF}☀-⛿✅❌✔✕✖]/u;
+['kantong/mini.js', 'kantong/brangkas.js', 'kantong/template.js', 'kantong/transaksi.js', 'shared/ui.js', 'daily-mood/berdua.js', 'admin/index.html'].forEach(function (f) {
+  var baris = fsT.readFileSync(WEB + f, 'utf8').split('\n').filter(function (l) { return EMOJI.test(l) && !/^\s*\/\//.test(l); });
+  ok(f + ': tanpa emoji/glyph sebagai ikon', !baris.length, baris[0]);
+});
+
 console.log('\n' + lulus + ' cek lulus, ' + gagal + ' gagal.');
 if (gagal) process.exit(1);

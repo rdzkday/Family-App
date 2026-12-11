@@ -119,7 +119,7 @@ var KmView = {
       '<div class="list">' + (rencana.length ? rencana.map(function (r, i) {
         return '<div class="wallet"><span class="main"><span class="t1">' + esc(kmNama(v, r.dari)) + ' → ' + esc(kmNama(v, r.ke)) + '</span><span class="t2">' + (r.dari === C.KM.KAS ? 'Kembalikan sisa saldo' : 'Bayar langsung') + '</span></span>' +
           '<span class="amt num">' + rp(r.nominal) + '</span>' + (saya && v.km.status !== 'selesai' ? '<button class="chip" data-lunas="' + i + '" style="margin-left:8px">Tandai lunas</button>' : '') + '</div>';
-      }).join('') : '<div class="empty">Semua sudah lunas ✅</div>') + '</div>' +
+      }).join('') : '<div class="empty">Semua sudah lunas.</div>') + '</div>' +
       '<p class="faint" style="font-size:12px">Jumlah transfer dibuat sesedikit mungkin. Selisih + = harus menerima, − = harus membayar.</p></section>';
       $$('[data-lunas]', box).forEach(function (b) { b.onclick = function () {
         var r = rencana[+b.getAttribute('data-lunas')];
@@ -190,7 +190,7 @@ function kmFormSheet(v) {
         '<div class="field"><span class="lbl">Member (pemilik otomatis ikut)</span><div class="chips wrap">' +
           chipHtml('data-x', '', u.nama + ' (kamu)', true) + lain.map(function (x) { return chipHtml('data-kfuser', x.id, x.nama, f.users.indexOf(x.id) >= 0); }).join('') + '</div>' +
           '<p class="faint" style="font-size:12px;margin:6px 0 0">Pasangan tidak otomatis ikut. Member user app bisa mencatat; orang luar cukup nama (tanpa akun).</p></div>' +
-        f.luar.map(function (m, i) { return '<div class="field" style="display:flex;gap:8px"><input id="kl-' + i + '" class="input" placeholder="Nama orang luar" value="' + esc(m.nama) + '"><button type="button" class="iconbtn" data-klhapus="' + i + '" aria-label="Hapus">✕</button></div>'; }).join('') +
+        f.luar.map(function (m, i) { return '<div class="field" style="display:flex;gap:8px"><input id="kl-' + i + '" class="input" placeholder="Nama orang luar" value="' + esc(m.nama) + '"><button type="button" class="iconbtn" data-klhapus="' + i + '" aria-label="Hapus">' + ICON.x + '</button></div>'; }).join('') +
         '<button type="button" class="btn ghost" id="kf-luar">+ Orang luar</button>' +
         '<div class="field" style="margin-top:16px"><span class="lbl">Budget</span>' + segHtml('data-kfmode', [['total', 'Total + kategori'], ['tahap', 'Per tahap']], f.mode_budget) + '</div>' +
         (f.mode_budget === 'total' ? rpField('kf-budget', 'Budget total', f.budget) : '<p class="faint" style="font-size:12px">Budget total = jumlah budget semua tahap.</p>') +
@@ -198,7 +198,7 @@ function kmFormSheet(v) {
           var isTahap = p.jenis === 'tahap';
           return '<div class="card km-pos' + (isTahap ? '' : ' kat') + '"><div style="display:flex;gap:8px;align-items:center"><span class="tag">' + (isTahap ? 'Tahap' : 'Kategori') + '</span>' +
             '<input id="kp-n' + i + '" class="input" placeholder="' + (isTahap ? 'mis. Pondasi' : 'mis. Hotel') + '" value="' + esc(p.nama) + '" style="flex:1">' +
-            '<button type="button" class="iconbtn" data-kphapus="' + i + '" aria-label="Hapus">✕</button></div>' +
+            '<button type="button" class="iconbtn" data-kphapus="' + i + '" aria-label="Hapus">' + ICON.x + '</button></div>' +
             '<div style="display:flex;gap:8px;margin-top:8px"><input id="kp-b' + i + '" class="input num" inputmode="numeric" placeholder="Budget (opsional)" value="' + (p.budget ? fmt(p.budget) : '') + '" data-rp style="flex:1">' +
             (!isTahap && f.mode_budget === 'tahap' ? '<select id="kp-i' + i + '" class="input" style="flex:1"><option value="">Tanpa tahap</option>' + tahap.map(function (t) { return '<option value="' + esc(t.id) + '"' + (p.induk === t.id ? ' selected' : '') + '>' + esc(t.nama || 'Tahap') + '</option>'; }).join('') + '</select>' : '') + '</div></div>';
         }).join('') +

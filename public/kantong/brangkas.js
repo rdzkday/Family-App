@@ -147,7 +147,7 @@ function brBaris(x) {
     '<span class="main"><span class="t1">' + esc(a.nama) + (h.terkunci ? ' ' + ICON.lock.replace('width="18" height="18"', 'width="13" height="13"') : '') + (h.perlu_update ? ' <span class="tag wait">update</span>' : '') + '</span>' +
     '<span class="t2">' + esc(sub.join(' · ')) + '</span></span>' +
     '<span class="amt num">' + rp(h.nilai) + (h.status !== 'cair' ? '<small class="' + (h.untung < 0 ? 'over' : 'in') + '" style="display:block;font-size:11px;font-weight:600">' + brPersen(h.untung, h.modal) + '</small>' : '') + '</span>' +
-    (h.status !== 'cair' ? '<button class="iconbtn br-mata" data-brmata="' + esc(a.id) + '" aria-label="' + (tampil ? 'Sembunyikan dari total' : 'Hitung di total') + '" aria-pressed="' + tampil + '">' + (tampil ? '👁' : '◌') + '</button>' : '') + '</div>';
+    (h.status !== 'cair' ? '<button class="iconbtn br-mata" data-brmata="' + esc(a.id) + '" aria-label="' + (tampil ? 'Sembunyikan dari total' : 'Hitung di total') + '" aria-pressed="' + tampil + '">' + (tampil ? ICON.eye : ICON.eyeoff) + '</button>' : '') + '</div>';
 }
 function brEmasHtml(e) {
   return '<div class="card br-emas"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><div><div class="muted" style="font-size:13px">Harga buyback emas Antam / gram</div>' +
