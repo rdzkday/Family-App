@@ -14,7 +14,7 @@
 }
 @media (prefers-color-scheme: light) {
   :root { --bg: #F6F7F9; --surface: #FFFFFF; --inset: #F1F3F6; --border: #E2E5EA; --text: #14171C; --muted: #5B6472;
-    --accent: #1F9D63; --accent-ink: #FFFFFF; --bad: #D93636; --warn: #A86B00; --info: #2563EB; }
+    --accent: #1E7F55; --accent-ink: #FFFFFF; --bad: #D93636; --warn: #A86B00; --info: #2563EB; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 'Plus Jakarta Sans', system-ui, sans-serif; }
@@ -322,7 +322,7 @@ function renderDaftar() {
   $('#app').innerHTML = '<div class="top"><div><h1>Panel Admin</h1><p class="muted" style="margin:0">Family App · ' +
       S.rt.length + ' rumah tangga · ' + S.akun.length + ' akun</p></div>' +
     '<div class="act"><button class="btn" id="ubahpw">Ubah password saya</button><button class="btn" id="keluar">Keluar</button></div></div>' +
-    '<p class="privasi"><span aria-hidden="true">🔒</span><span>Tiap rumah tangga punya database terpisah. Panel ini hanya mengelola <b>akun & setelan</b>; isi data (keuangan, agenda, jurnal, komitmen) tidak bisa dibuka dari sini.</span></p>' +
+    '<p class="privasi"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" style="flex:none;margin-top:1px"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Tiap rumah tangga punya database terpisah. Panel ini hanya mengelola <b>akun & setelan</b>; isi data (keuangan, agenda, jurnal, komitmen) tidak bisa dibuka dari sini.</span></p>' +
     '<div class="top" style="margin-bottom:10px"><h2 class="sec" style="margin:0">Rumah tangga</h2><button class="btn primary" id="tambah">+ Tambah akun</button></div>' +
     '<div class="rt-bar" role="group" aria-label="Pilih rumah tangga">' + chips + '</div>' +
     (!r ? '<div class="card" style="margin-top:12px"><p class="muted" style="margin:0">Belum ada rumah tangga. Tambah akun dan pilih "Rumah tangga baru".</p></div>' :

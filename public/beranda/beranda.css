@@ -337,7 +337,10 @@ body.br-page:has(.agenda-dock) .toast, body.br-page:has(.agenda-fab) .toast { bo
 .td-jam-btn, .td-jam-x { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 48px; border: 0; background: transparent;
   color: var(--br-muted); border-radius: var(--br-r-in); }
 .td-jam-btn svg { width: 22px; height: 22px; }
-.td-jam-x { width: 32px; font-size: 14px; }
+.td-jam-x { width: 32px; }
+.td-jam-x svg { width: 16px; height: 16px; }
+.chip-x { display: inline-flex; margin-left: 6px; }
+.chip-x svg { width: 14px; height: 14px; }
 .td-jam-in { width: 128px; min-height: 40px; padding: 0 6px 0 10px; border: 1px solid var(--br-border); border-radius: 10px; background: var(--br-bg);
   color: var(--br-text); font: inherit; font-weight: 700; color-scheme: dark light; }
 .td-jam-btn[hidden], .td-jam-in[hidden], .td-jam-x[hidden] { display: none; }

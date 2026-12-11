@@ -461,7 +461,7 @@ var TodoView = {
       '<div class="agenda-dock todo-add"><input id="td-new" class="input" type="text" maxlength="120" placeholder="Tulis to-do, lalu Enter" autocomplete="off" enterkeyhint="done" aria-label="To-do baru">' +
       '<div class="td-jam-dock"><button type="button" class="td-jam-btn" id="td-jam-tg" aria-label="Tambah jam (opsional)">' + ICON.clock + '</button>' +
       '<input id="td-jam-new" class="td-jam-in" type="time" step="300" aria-label="Jam to-do (opsional)" hidden>' +
-      '<button type="button" class="td-jam-x" id="td-jam-x" aria-label="Hapus jam" hidden>✕</button></div>' +
+      '<button type="button" class="td-jam-x" id="td-jam-x" aria-label="Hapus jam" hidden>' + ICON.x + '</button></div>' +
       '<button type="button" class="btn small" id="td-kirim" aria-label="Simpan to-do">' + ICON.plus + '</button></div>';
     $$('[data-tf]', el).forEach(function (b) { b.addEventListener('click', function () {
       S.prefs.todoFilter = b.getAttribute('data-tf'); persist();
