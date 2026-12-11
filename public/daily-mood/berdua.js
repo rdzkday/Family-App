@@ -11,6 +11,7 @@
 
   // ================= util =================
   var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  var PLUS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" style="vertical-align:-3px;margin-right:4px"><path d="M12 5v14M5 12h14"/></svg>';
   var HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   function pad(n) { return String(n).padStart(2, '0'); }
   function isoLokal(d) { d = d || new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -32,17 +33,42 @@
     var el = document.getElementById('toast'); if (!el) return;
     el.textContent = msg; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove('show'); }, 2200);
   }
-  var MOON = { 4: '🌕', 3: '🌔', 2: '🌓', 1: '🌒', 0: '🌑' };
-  var KEJ = { ya: '✓', tidak: '✕', belum: '–' };
+  // Ikon SVG (satu gaya garis), menggantikan emoji/glyph (Impeccable craft-floor).
+  var SV = '<svg class="ik" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+  var IK = {
+    tick: SV + '<path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    x: SV + '<path d="M6 6l12 12M18 6L6 18"/></svg>',
+    dash: SV + '<path d="M6 12h12"/></svg>',
+    lock: SV + '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+    flag: SV + '<path d="M5 21V4M5 4h13l-3 4.5 3 4.5H5"/></svg>',
+    pen: SV + '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
+    daun: SV + '<path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14"/><path d="M5 19l7-7"/></svg>',
+    cabang: SV + '<path d="M12 21V9M12 14l-5-4M12 11l4-4"/><circle cx="7" cy="9" r="1.5"/><circle cx="16.5" cy="6.5" r="1.5"/></svg>',
+    bunga: SV + '<ellipse cx="12" cy="6.8" rx="2.4" ry="3.3" transform="rotate(0 12 12)"/><ellipse cx="12" cy="6.8" rx="2.4" ry="3.3" transform="rotate(72 12 12)"/><ellipse cx="12" cy="6.8" rx="2.4" ry="3.3" transform="rotate(144 12 12)"/><ellipse cx="12" cy="6.8" rx="2.4" ry="3.3" transform="rotate(216 12 12)"/><ellipse cx="12" cy="6.8" rx="2.4" ry="3.3" transform="rotate(288 12 12)"/><circle cx="12" cy="12" r="1.8"/></svg>',
+    dengar: SV + '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.5h5"/></svg>',
+    tuntas: SV + '<rect x="3" y="5" width="18" height="16" rx="4"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/></svg>',
+    cermin: SV + '<ellipse cx="12" cy="9.5" rx="6" ry="7"/><path d="M12 16.5V21M9 21h6M9.5 7.5a3 3 0 0 1 2.5-1.5"/></svg>'
+  };
+  // Fase bulan 0 (gelap) … 4 (purnama) untuk skala frekuensi.
+  var BULAN_D = { 1: 'M12 3a9 9 0 0 1 0 18a4.5 9 0 0 0 0-18z', 2: 'M12 3a9 9 0 0 1 0 18z', 3: 'M12 3a9 9 0 0 1 0 18a4.5 9 0 0 1 0-18z' };
+  function bulanIk(v) {
+    return '<svg class="ik bulan" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="' + (v === 4 ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.9"/>' +
+      (BULAN_D[v] ? '<path d="' + BULAN_D[v] + '" fill="currentColor"/>' : '') + '</svg>';
+  }
+  var MOON = { 4: bulanIk(4), 3: bulanIk(3), 2: bulanIk(2), 1: bulanIk(1), 0: bulanIk(0) };
+  var KEJ = { ya: IK.tick, tidak: IK.x, belum: IK.dash };
   var MOOD_LABEL = ['', 'Berat', 'Kurang', 'Biasa', 'Baik', 'Sangat baik'];
 
   // ================= koneksi =================
   var CONN = ls('k_conn', null), BOOT = ls('k_boot', null);
   var REMOTE = !!(CONN && CONN.mode === 'remote' && BOOT && BOOT.user && BOOT.user.id);
-  var DEMO_KEY = 'k_cj_demo', DEMO_AS = 'k_cj_demo_as';
+  var DEMO_KEY = 'k_cj_demo2', DEMO_AS = 'k_cj_demo_as';   // demo2 = langsung berisi contoh (shared/demo.js)
   function demoUser() {
     var as = ls(DEMO_AS, 'riki');
     return as === 'istri' ? { id: 'istri', nama: 'Febie', buku: 'istri' } : { id: 'riki', nama: 'Riki', buku: 'riki' };
+  }
+  function demoContoh() {   // sudah aktif, fondasi & target terisi, isian 6 hari: persiapan dilewati untuk kedua user demo
+    try { var d = window.DemoIsi.cj(C); lsSet('cj-onb-riki', true); lsSet('cj-onb-istri', true); return d; } catch (e) { return {}; }
   }
   function rpc(action, payload) {
     if (REMOTE) {
@@ -51,7 +77,7 @@
         .then(function (j) { if (!j.ok) { var e = new Error(j.error || 'Gagal'); e.server = true; throw e; } return j.data; });
     }
     return Promise.resolve().then(function () {
-      var seed = ls(DEMO_KEY, null) || {};
+      var seed = ls(DEMO_KEY, null) || (window.DemoIsi ? demoContoh() : {});
       seed.Users = [{ id: 'riki', nama: 'Riki', buku: 'riki' }, { id: 'istri', nama: 'Febie', buku: 'istri' }];
       var st = C.memoryStore(seed);
       var hasil = C.handle(st, demoUser(), action, payload || {}, nowIso());
@@ -218,10 +244,10 @@
       bln = J.bulanGeser(bln, -1);
     }
     return [
-      { id: 'pendengar', nama: 'Pendengar Baik', ket: '5 kali merangkum ulang', n: rangkum, target: 5, ikon: '👂' },
-      { id: 'tuntas', nama: 'Tuntas', ket: '4 check-in berturut-turut', n: maxRun, target: 4, ikon: '🤝' },
-      { id: 'jujur', nama: 'Jujur pada Diri', ket: '10 refleksi personal', n: refleksi, target: 10, ikon: '🪞' },
-      { id: 'selaras', nama: 'Selaras', ket: 'Target personal selaras 2 bulan', n: maxSel, target: 2, ikon: '🌿' }
+      { id: 'pendengar', nama: 'Pendengar Baik', ket: '5 kali merangkum ulang', n: rangkum, target: 5, ikon: IK.dengar },
+      { id: 'tuntas', nama: 'Tuntas', ket: '4 check-in berturut-turut', n: maxRun, target: 4, ikon: IK.tuntas },
+      { id: 'jujur', nama: 'Jujur pada Diri', ket: '10 refleksi personal', n: refleksi, target: 10, ikon: IK.cermin },
+      { id: 'selaras', nama: 'Selaras', ket: 'Target personal selaras 2 bulan', n: maxSel, target: 2, ikon: IK.daun }
     ];
   }
 
@@ -293,7 +319,7 @@
     var b = [];
     if (q.wajib) b.push('<span class="cj-badge">Wajib</span>');
     b.push('<span class="cj-badge soft">' + (q.jenis === 'bersama' ? 'Bersama' : 'Personal') + '</span>');
-    if (q.privat) b.push('<span class="cj-badge lock">🔒 Privat</span>');
+    if (q.privat) b.push('<span class="cj-badge lock">' + IK.lock + 'Privat</span>');
     return b.join('');
   }
   // satu kartu pertanyaan. grup = 'jawaban' | 'observer'
@@ -309,7 +335,7 @@
         '<textarea id="cj-c-' + grup + q.id + '" class="cj-note" data-cj-note="' + q.id + '" data-cj-grup="' + grup + '" maxlength="' + J.CATATAN_MAKS + '" placeholder="Contoh: rencana mudik akhir tahun">' + esc(a.c || '') + '</textarea>' + hitung(a.c);
     } else if (q.catatan) {
       if (buka) h += '<textarea id="cj-c-' + grup + q.id + '" class="cj-note" aria-label="Catatan untuk ' + esc(teks) + '" data-cj-note="' + q.id + '" data-cj-grup="' + grup + '" maxlength="' + J.CATATAN_MAKS + '" placeholder="Catatan singkat (opsional)">' + esc(a.c || '') + '</textarea>' + hitung(a.c);
-      else h += '<button type="button" class="cj-link" data-cj="buka-catatan" data-cj-q="' + q.id + '" data-cj-grup="' + grup + '">+ Catatan</button>';
+      else h += '<button type="button" class="cj-link" data-cj="buka-catatan" data-cj-q="' + q.id + '" data-cj-grup="' + grup + '">' + PLUS + 'Catatan</button>';
     }
     return h + '</div>';
   }
@@ -375,7 +401,7 @@
         '<div class="card"><label for="cj-tujuan"><h3>Tujuan</h3></label><input type="text" id="cj-tujuan" maxlength="200" value="' + esc(f.tujuan) + '" placeholder="Contoh: tenang dan damai menjalani hidup masing-masing">' +
         '<label for="cj-visi"><h3>Visi</h3></label><input type="text" id="cj-visi" maxlength="200" value="' + esc(f.visi) + '" placeholder="Contoh: keluarga samawa">' +
         '<h3>Misi</h3>' + misi.map(function (x, i) { return '<input type="text" class="cj-misi" aria-label="Misi ' + (i + 1) + '" maxlength="200" value="' + esc(x) + '" placeholder="' + ['Domain keahlian untuk bertumbuh & saling menginspirasi', 'Komunikasi terbuka yang rutin', 'Peran yang saling melengkapi & berkeadilan'][i % 3] + '">'; }).join('') +
-        '<button type="button" class="cj-link" data-cj="tambah-misi">+ Misi</button></div>' +
+        '<button type="button" class="cj-link" data-cj="tambah-misi">' + PLUS + 'Misi</button></div>' +
         '<div class="row"><button type="button" class="btn ghost" data-cj="onb-lewat">Lewati</button><button type="button" class="btn" style="flex:1" data-cj="onb-fondasi">Simpan & lanjut</button></div>';
     }
     if (step === 1) {
@@ -403,26 +429,26 @@
     var h = '';
     if (V.draft && V.draft.oleh !== me().id && V.draft.perlu_setuju && !V.draft.setuju_oleh)
       h += '<button type="button" class="card cj-alert" data-cj="ke" data-cj-v="atur"><b>' + esc(ps().nama) + ' mengusulkan perubahan pertanyaan</b><span class="small muted">Lihat preview lalu setujui atau diskusikan dulu ›</span></button>';
-    if (pi && pi.terisi && !(mi && mi.terisi)) h += '<div class="card cj-nudge">' + pohon(g, 'cj-mini') + '<p><b>Pasanganmu sudah mengisi.</b> Giliranmu melengkapi pohon kalian 🌳</p></div>';
-    h += '<div class="card cj-treecard">' + pohon(g) + '<div class="row between"><span class="small muted">🍃 ' + g.daun + ' daun · 🌿 ' + g.cabang + ' cabang · 🌸 ' + g.bunga + ' bunga</span>' +
+    if (pi && pi.terisi && !(mi && mi.terisi)) h += '<div class="card cj-nudge">' + pohon(g, 'cj-mini') + '<p><b>Pasanganmu sudah mengisi.</b> Giliranmu melengkapi pohon kalian.</p></div>';
+    h += '<div class="card cj-treecard">' + pohon(g) + '<div class="row between"><span class="small muted cj-hitung"><span>' + IK.daun + g.daun + ' daun</span><span>' + IK.cabang + g.cabang + ' cabang</span><span>' + IK.bunga + g.bunga + ' bunga</span></span>' +
       '<span class="cj-streak small">' + (sk ? sk + ' minggu berturut-turut' : 'Mulai minggu ini') + '</span></div>' +
       '<p class="small muted">Daun tumbuh saat kalian berdua mengisi harian, cabang dari check-in mingguan, bunga dari review bulanan. Terlewat sehari tidak mereset apa pun.</p></div>';
     // harian
     h += '<div class="card"><div class="row between"><h3>Evaluasi harian</h3><span class="small muted">±30 detik</span></div>' +
-      '<p class="small">' + (mi && mi.terisi ? '✓ Sudah diisi' + (mi.antre ? ' · menunggu koneksi' : '') : 'Belum diisi malam ini') + ' · ' + esc(ps().nama) + ': ' + (pi && pi.terisi ? 'sudah mengisi' : 'belum') + '</p>' +
+      '<p class="small">' + (mi && mi.terisi ? IK.tick + 'Sudah diisi' + (mi.antre ? ' · menunggu koneksi' : '') : 'Belum diisi malam ini') + ' · ' + esc(ps().nama) + ': ' + (pi && pi.terisi ? 'sudah mengisi' : 'belum') + '</p>' +
       '<button type="button" class="btn ' + (mi && mi.terisi ? 'ghost ' : '') + 'wide" data-cj="buka-harian">' + (mi && mi.terisi ? 'Ubah isian hari ini' : 'Isi sekarang') + '</button></div>';
     // mingguan
     var s = sesi(w), q = antrianTopik(w);
     h += '<div class="card"><div class="row between"><h3>Check-in mingguan</h3><span class="small muted">' + HARI[V.hari] + ' · 30 menit</span></div>' +
-      '<p class="small">' + (s && s.selesai_at ? '✓ Terlaksana minggu ini (' + s.durasi + ' menit)' : s ? 'Sedang berjalan' : (new Date().getDay() === V.hari ? 'Hari ini jadwalnya' : 'Jadwal: ' + HARI[V.hari])) + ' · ' + q.length + ' topik di antrian</p>' +
+      '<p class="small">' + (s && s.selesai_at ? IK.tick + 'Terlaksana minggu ini (' + s.durasi + ' menit)' : s ? 'Sedang berjalan' : (new Date().getDay() === V.hari ? 'Hari ini jadwalnya' : 'Jadwal: ' + HARI[V.hari])) + ' · ' + q.length + ' topik di antrian</p>' +
       (q.length ? '<ul class="cj-topiklist small">' + q.slice(0, 3).map(function (t) { return '<li>' + esc(t.judul) + '</li>'; }).join('') + (q.length > 3 ? '<li class="muted">+' + (q.length - 3) + ' lagi</li>' : '') + '</ul>' : '') +
       '<div class="row"><button type="button" class="btn ' + (s && s.selesai_at ? 'ghost ' : '') + '" style="flex:1" data-cj="buka-mingguan">' + (s && s.selesai_at ? 'Lihat ringkasan' : s ? 'Lanjutkan' : 'Mulai check-in') + '</button>' +
-      '<button type="button" class="btn ghost" data-cj="tambah-topik-home">+ Topik</button></div>' +
+      '<button type="button" class="btn ghost" data-cj="tambah-topik-home">' + PLUS + 'Topik</button></div>' +
       (S.topikBaru ? formTopikBaru() : '') + '</div>';
     // bulanan
     var mb = bulanTarget(), rb = (V.bulanan || []).filter(function (b) { return b.bulan === mb; })[0];
     h += '<div class="card"><div class="row between"><h3>Review bulanan</h3><span class="small muted">±60 menit</span></div>' +
-      '<p class="small">' + fmtBulan(mb) + ': ' + (rb && rb.selesai_at ? '✓ Selesai' : 'belum') + '</p>' +
+      '<p class="small">' + fmtBulan(mb) + ': ' + (rb && rb.selesai_at ? IK.tick + 'Selesai' : 'belum') + '</p>' +
       '<button type="button" class="btn ghost wide" data-cj="buka-bulanan">' + (rb && rb.selesai_at ? 'Lihat hasil' : 'Mulai review ' + BULAN[+mb.slice(5) - 1]) + '</button></div>';
     h += kartuTren();
     h += '<div class="card"><h3>Lencana proses</h3><div class="cj-badgegrid">' + lencana().map(function (b) {
@@ -456,7 +482,7 @@
     if (!ada) return '<div class="card"><h3>Tren mingguan</h3><p class="small muted">Muncul setelah evaluasi mingguan pertama. Harian tidak ditampilkan sebagai skor, hanya jadi bahan check-in.</p></div>';
     var set = setAktif('mingguan', mingguIni()), qs = ((set && set.pertanyaan) || []).filter(function (q) { return q.periode === 'mingguan' && q.tampil && q.jenis === 'bersama' && q.skala === 'frekuensi'; });
     var berat = minggu.map(function (w) { var a = isian(me().id, 'M:' + w), b = isian(ps().id, 'M:' + w); return !!((a && a.berat) || (b && b.berat)); });
-    var kepala = '<div class="cj-trow head"><span></span>' + minggu.map(function (w, i) { return '<span title="' + fmtMinggu(w) + '">' + (berat[i] ? '⚑' : fmtPendek(J.senin(w)).split(' ')[0]) + '</span>'; }).join('') + '</div>';
+    var kepala = '<div class="cj-trow head"><span></span>' + minggu.map(function (w, i) { return '<span title="' + fmtMinggu(w) + '">' + (berat[i] ? IK.flag : fmtPendek(J.senin(w)).split(' ')[0]) + '</span>'; }).join('') + '</div>';
     var baris = qs.map(function (q) {
       return '<div class="cj-trow"><span class="small">' + esc(q.teks) + '</span>' + minggu.map(function (w) {
         var a = isian(me().id, 'M:' + w), b = isian(ps().id, 'M:' + w), na = a && a.jawaban && a.jawaban[q.id], nb = b && b.jawaban && b.jawaban[q.id];
@@ -464,7 +490,7 @@
         return '<span class="cj-cell" title="' + esc(fmtMinggu(w) + ' · ' + lbl) + '" aria-label="' + esc(fmtMinggu(w) + ' · ' + lbl) + '"><i style="--lv:' + (na ? na.n : -1) + '"></i><i style="--lv:' + (nb ? nb.n : -1) + '"></i></span>';
       }).join('') + '</div>';
     }).join('');
-    return '<div class="card"><h3>Tren mingguan</h3><p class="small muted">Tiap kotak: kiri ' + esc(me().nama) + ', kanan ' + esc(ps().nama) + '. Makin pekat = makin sering dilakukan. ⚑ = minggu dengan kondisi berat (baca dalam konteks).</p>' +
+    return '<div class="card"><h3>Tren mingguan</h3><p class="small muted">Tiap kotak: kiri ' + esc(me().nama) + ', kanan ' + esc(ps().nama) + '. Makin pekat = makin sering dilakukan. ' + IK.flag + ' = minggu dengan kondisi berat (baca dalam konteks).</p>' +
       '<div class="cj-tren">' + kepala + baris + '</div><div class="cj-legend small muted">' + [0, 1, 2, 3, 4].map(function (v) { return '<span><i style="--lv:' + v + '"></i>' + J.SKALA.frekuensi[4 - v].label + '</span>'; }).join('') + '</div></div>';
   }
 
@@ -484,7 +510,7 @@
     d.items.forEach(function (q) {
       if (q.sumber === 'mood') {
         var md = moodHariIni(nilai);
-        h += '<div class="card cj-q"><div class="cj-qh"><h3>' + esc(q.teks) + '</h3><div class="cj-badges"><span class="cj-badge soft">Otomatis</span>' + (me().bagikan_mood ? '' : '<span class="cj-badge lock">🔒 Privat</span>') + '</div></div>' +
+        h += '<div class="card cj-q"><div class="cj-qh"><h3>' + esc(q.teks) + '</h3><div class="cj-badges"><span class="cj-badge soft">Otomatis</span>' + (me().bagikan_mood ? '' : '<span class="cj-badge lock">' + IK.lock + 'Privat</span>') + '</div></div>' +
           '<p class="small">' + (md ? 'Dari Daily Mood: <b>' + MOOD_LABEL[md] + '</b>' : 'Belum ada mood di Daily Mood hari ini (opsional, isi di tab Hari ini).') + '</p>' +
           '<p class="small muted">' + (me().bagikan_mood ? 'Dibagikan ke ' + esc(ps().nama) + ' bersama isian harianmu.' : 'Hanya kamu yang melihat. Ubah di Privasi & data.') + '</p></div>';
         return;
@@ -520,7 +546,7 @@
   function layarHarian() {
     var nilai = S.tgl || hariIni(), f = siapkanForm('H:' + nilai, 'harian'), ex = isian(me().id, 'H:' + nilai);
     var pil = '<div class="chips">' + [0, 1, 2].map(function (n) { var d = isoLokal(new Date(Date.now() - n * 864e5)); var x = isian(me().id, 'H:' + d);
-      return '<button type="button" class="chip" data-cj="tgl" data-cj-v="' + d + '" aria-pressed="' + (d === nilai) + '">' + (n === 0 ? 'Hari ini' : n === 1 ? 'Kemarin' : fmtPendek(d)) + (x && x.terisi ? ' ✓' : '') + '</button>'; }).join('') + '</div>';
+      return '<button type="button" class="chip" data-cj="tgl" data-cj-v="' + d + '" aria-pressed="' + (d === nilai) + '">' + (n === 0 ? 'Hari ini' : n === 1 ? 'Kemarin' : fmtPendek(d)) + (x && x.terisi ? ' ' + IK.tick : '') + '</button>'; }).join('') + '</div>';
     return judulLayar('Evaluasi harian', fmtTgl(nilai) + ' · ±30 detik · privat sampai kamu bagikan saat check-in') + pil +
       isiFormHtml('harian', nilai, f) +
       '<button type="button" class="btn wide" data-cj="simpan-harian">' + (ex && ex.terisi ? 'Simpan perubahan' : 'Simpan') + '</button>';
@@ -569,7 +595,7 @@
     var h = '';
     if (!t) {
       h += '<div class="card"><h3>' + (q.length ? 'Sisa topik ditunda ke minggu depan' : dibahas.length ? 'Semua topik minggu ini tuntas' : 'Antrian topik kosong') + '</h3><p class="small muted">' + (dibahas.length ? dibahas.length + ' topik dibahas.' : 'Tambahkan topik kalau ada yang ingin dibicarakan, atau lanjut ke evaluasi.') + '</p>' +
-        '<button type="button" class="btn ghost sm" data-cj="tambah-topik-m">+ Tambah topik</button>' + (S.topikBaru ? formTopikBaru() : '') + '</div>';
+        '<button type="button" class="btn ghost sm" data-cj="tambah-topik-m">' + PLUS + 'Tambah topik</button>' + (S.topikBaru ? formTopikBaru() : '') + '</div>';
       return h + '<button type="button" class="btn wide" data-cj="m-step" data-cj-v="Evaluasi">Lanjut ke evaluasi</button>';
     }
     var sub = S.tSub || 1, dari = t.sumber === 'selisih' ? 'Otomatis · persepsi diri vs pasangan berbeda ≥2 tingkat' : t.sumber === 'harian' ? 'Dari isian harian ' + esc(namaDari(t.dari)) + (t.tanggal ? ' · ' + fmtPendek(t.tanggal) : '') : 'Ditambahkan ' + esc(namaDari(t.dari));
@@ -614,7 +640,7 @@
       : '<p class="small muted">' + (!(a && a.terisi) ? 'Selesaikan evaluasimu dulu.' : 'Menunggu ' + esc(ps().nama) + ' menyelesaikan evaluasinya.') + '</p><button type="button" class="btn ghost sm" data-cj="muat">Muat ulang</button>') + '</div>';
     h += '<div class="card"><h3>Tindak lanjut minggu ini</h3>' + (dibahas.length ? '<ul class="cj-list small">' + dibahas.map(function (t) {
       return '<li><b>' + esc(t.tindakan) + '</b> · PIC ' + esc(namaDari(t.pic)) + (t.tenggat ? ' · ' + fmtPendek(t.tenggat) : '') + '<br><span class="muted">' + esc(t.judul) + '</span></li>'; }).join('') + '</ul>' : '<p class="small muted">Belum ada topik yang dibahas.</p>') + '</div>';
-    if (s && s.selesai_at) return h + '<p class="small muted">✓ Check-in tercatat · ' + s.durasi + ' menit.</p>';
+    if (s && s.selesai_at) return h + '<p class="small muted">' + IK.tick + 'Check-in tercatat · ' + s.durasi + ' menit.</p>';
     return h + '<button type="button" class="btn wide" data-cj="m-selesai" data-cj-v="' + w + '">Selesaikan check-in</button>';
   }
 
@@ -638,7 +664,7 @@
     var dib = (V.topik || []).filter(function (t) { return t.status === 'dibahas' && t.dibahas_minggu && J.bulanDariMinggu(t.dibahas_minggu) === m; }).length;
     var h = '<div class="card"><div class="stats"><div class="stat"><span class="small muted">Check-in</span><b>' + sesiOk + '/' + ws.length + '</b><span class="small muted">minggu</span></div>' +
       '<div class="stat"><span class="small muted">Topik dibahas</span><b>' + dib + '</b></div><div class="stat"><span class="small muted">Minggu berat</span><b>' + berat.length + '</b></div></div>' +
-      (berat.length ? '<p class="small muted">⚑ ' + berat.map(fmtMinggu).join(', ') + ': ada kondisi berat, baca angka minggu itu dalam konteks.</p>' : '') + '</div>';
+      (berat.length ? '<p class="small muted">' + IK.flag + ' ' + berat.map(fmtMinggu).join(', ') + ': ada kondisi berat, baca angka minggu itu dalam konteks.</p>' : '') + '</div>';
     h += '<div class="card"><h3>Rekap target personal</h3>' + (rek.length ? kartuBanding(rek) : '<p class="small muted">Belum ada pasangan penilaian diri + observer bulan ini.</p>') + '</div>';
     var ids = Object.keys(tren);
     h += '<div class="card"><h3>Tren kategori (berdua)</h3>' + (ids.length ? ids.map(function (id) {
@@ -688,7 +714,7 @@
     // status draft
     if (d) {
       var st = !d.perlu_setuju ? 'Item personal milik ' + esc(namaDari(d.oleh)) + ': bisa langsung terbit oleh pemiliknya.'
-        : d.setuju_oleh ? '✓ Disetujui ' + esc(namaDari(d.setuju_oleh)) + '. Siap terbit.'
+        : d.setuju_oleh ? IK.tick + 'Disetujui ' + esc(namaDari(d.setuju_oleh)) + '. Siap terbit.'
           : d.oleh === me().id ? 'Menunggu persetujuan ' + esc(ps().nama) + ' (item Bersama).' : esc(ps().nama) + ' meminta persetujuanmu.';
       h += '<div class="card cj-draft"><div class="row between"><b>Draft oleh ' + esc(namaDari(d.oleh)) + '</b><span class="small muted">belum tampil di check-in</span></div><p class="small">' + st + '</p>' +
         '<div class="row"><button type="button" class="btn ghost sm" data-cj="preview">Preview</button>' +
@@ -700,7 +726,7 @@
     var list = S.ed.filter(function (q) { return q.periode === p; });
     h += '<div class="card cj-edlist">' + (list.length ? list.map(function (q) { return barisEditor(q); }).join('') : '<p class="small muted">Belum ada pertanyaan ' + p + '.</p>') + '</div>';
     if (S.edBuka === 'baru') h += formEditor(S.ef, true);
-    h += '<div class="row"><button type="button" class="btn ghost sm" data-cj="ed-baru">+ Buat pertanyaan</button><button type="button" class="btn ghost sm" data-cj="ed-tpl">Tambah dari template</button></div>';
+    h += '<div class="row"><button type="button" class="btn ghost sm" data-cj="ed-baru">' + PLUS + 'Buat pertanyaan</button><button type="button" class="btn ghost sm" data-cj="ed-tpl">Tambah dari template</button></div>';
     if (S.edTpl) h += '<div class="card"><h3>Template ' + p + '</h3>' + J.TEMPLATE_TAMBAHAN.filter(function (t) { return t.periode === p; }).map(function (t, i) {
       var ada = S.ed.some(function (q) { return q.teks === t.teks; });
       return '<div class="li"><span class="small">' + esc(t.teks) + '<br><span class="muted">' + (t.jenis === 'bersama' ? 'Bersama' : 'Personal') + ' · ' + t.skala + '</span></span>' +
@@ -719,14 +745,14 @@
     var milikLain = q.milik !== 'bersama' && q.milik !== me().id;
     var idx = S.ed.indexOf(q), sama = S.ed.filter(function (x) { return x.periode === q.periode; }), pos = sama.indexOf(q);
     var info = [q.jenis === 'bersama' ? 'Bersama' : 'Personal', q.skala === 'otomatis' ? 'Otomatis' : q.skala === 'frekuensi' ? 'Frekuensi' : 'Kejadian'];
-    if (q.wajib) info.unshift('Wajib'); if (q.privat) info.push('🔒 privat'); if (q.observer) info.push('diri + pasangan');
+    if (q.wajib) info.unshift('Wajib'); if (q.privat) info.push(IK.lock + 'privat'); if (q.observer) info.push('diri + pasangan');
     if (q.milik === me().id) info.push('hanya kamu'); if (milikLain) info.push('milik ' + namaDari(q.milik));
     if (q.sumber === 'target2') info.push('muncul kalau ada target kedua');
     var h = '<div class="cj-edrow' + (q.tampil ? '' : ' off') + '"><button type="button" class="cj-sw" role="switch" aria-checked="' + q.tampil + '" aria-label="Tampilkan ' + esc(q.teks) + '" data-cj="ed-tampil" data-cj-v="' + idx + '"' + (milikLain ? ' disabled' : '') + '><i></i></button>' +
       '<span class="cj-edtx"><b class="small">' + esc(q.teks) + '</b><span class="small muted">' + info.join(' · ') + '</span></span>' +
       '<span class="cj-edbtn">' + (pos > 0 ? '<button type="button" class="iconbtn sm" aria-label="Naikkan" data-cj="ed-naik" data-cj-v="' + idx + '">↑</button>' : '') +
       (pos < sama.length - 1 ? '<button type="button" class="iconbtn sm" aria-label="Turunkan" data-cj="ed-turun" data-cj-v="' + idx + '">↓</button>' : '') +
-      (!milikLain ? '<button type="button" class="iconbtn sm" aria-label="Ubah" data-cj="ed-ubah" data-cj-v="' + idx + '">✎</button>' : '') + '</span></div>';
+      (!milikLain ? '<button type="button" class="iconbtn sm" aria-label="Ubah" data-cj="ed-ubah" data-cj-v="' + idx + '">' + IK.pen + '</button>' : '') + '</span></div>';
     if (S.edBuka === idx) h += formEditor(q, false);
     return h;
   }
@@ -772,7 +798,7 @@
       '<div class="card"><label for="cj-tujuan"><h3>Tujuan</h3></label><input type="text" id="cj-tujuan" maxlength="200" value="' + esc(f.tujuan) + '">' +
       '<label for="cj-visi"><h3>Visi</h3></label><input type="text" id="cj-visi" maxlength="200" value="' + esc(f.visi) + '"><h3>Misi</h3>' +
       misi.map(function (x, i) { return '<input type="text" class="cj-misi" aria-label="Misi ' + (i + 1) + '" maxlength="200" value="' + esc(x) + '">'; }).join('') +
-      '<button type="button" class="cj-link" data-cj="tambah-misi">+ Misi</button><button type="button" class="btn sm" data-cj="simpan-fondasi">Simpan fondasi</button></div>' +
+      '<button type="button" class="cj-link" data-cj="tambah-misi">' + PLUS + 'Misi</button><button type="button" class="btn sm" data-cj="simpan-fondasi">Simpan fondasi</button></div>' +
       '<div class="card"><h3>Target pengembangan dirimu</h3><label for="cj-t1" class="small muted">Target 1</label><input type="text" id="cj-t1" maxlength="120" value="' + esc(t.t1 ? t.t1.teks : '') + '">' +
       '<label for="cj-t2" class="small muted">Target 2 (opsional)</label><input type="text" id="cj-t2" maxlength="120" value="' + esc(t.t2 ? t.t2.teks : '') + '">' +
       (t.t1 ? '<p class="small muted">Sejak ' + fmtPendek(t.t1.sejak) + '. Mengganti teks = target baru; yang lama tersimpan di riwayat.</p>' : '') +
@@ -787,7 +813,7 @@
       '<div class="card"><h3>Yang terlihat oleh ' + esc(ps().nama) + '</h3><ul class="cj-list small">' +
       '<li><b>Harian</b>: hanya status sudah/belum mengisi, sampai kamu membagikan isian minggu itu saat check-in.</li>' +
       '<li><b>Mingguan & bulanan</b>: terlihat setelah kamu menekan Selesai.</li>' +
-      '<li><b>Item privat</b> (perawatan diri, kondisi berat) dan catatannya tidak pernah dikirim ke pasangan. Untuk kondisi berat, yang terlihat hanya tanda ⚑ pada minggu itu sebagai konteks.</li>' +
+      '<li><b>Item privat</b> (perawatan diri, kondisi berat) dan catatannya tidak pernah dikirim ke pasangan. Untuk kondisi berat, yang terlihat hanya tanda ' + IK.flag + ' pada minggu itu sebagai konteks.</li>' +
       '<li><b>Topik</b> yang kamu tulis untuk dibahas dan <b>target personal</b> terlihat, karena memang untuk berdua.</li>' +
       '<li>Aturan ini dijalankan di server, bukan hanya disembunyikan di tampilan. Data tersimpan di Supabase lewat koneksi terenkripsi (HTTPS). Pemilik project Supabase secara teknis tetap bisa membuka tabel.</li></ul></div>' +
       '<div class="card"><label class="switch"><input type="checkbox" id="cj-mood"' + (me().bagikan_mood ? ' checked' : '') + '> Bagikan mood Daily Mood (H7) bersama isian harian yang kubagikan</label><p class="small muted">Default mati: mood tetap privat.</p></div>' +
@@ -872,10 +898,10 @@
 
   // ---------- ucapan setelah mengisi ----------
   var PESAN = {
-    daun: { svg: svgDaun, teks: 'Terima kasih sudah jujur hari ini. Satu daun baru tumbuh 🌱' },
-    berat: { svg: svgBulan, teks: 'Hari yang berat tetap layak dicatat. Istirahat ya 🌙' },
-    teh: { svg: svgTeh, teks: 'Kalian meluangkan 30 menit untuk satu sama lain. Itu berarti 🤝' },
-    bunga: { svg: svgPohonBunga, teks: 'Satu bulan bertumbuh bersama. Lihat apa yang membaik ✨' },
+    daun: { svg: svgDaun, teks: 'Terima kasih sudah jujur hari ini. Satu daun baru tumbuh.' },
+    berat: { svg: svgBulan, teks: 'Hari yang berat tetap layak dicatat. Istirahat ya.' },
+    teh: { svg: svgTeh, teks: 'Kalian meluangkan 30 menit untuk satu sama lain. Itu berarti.' },
+    bunga: { svg: svgPohonBunga, teks: 'Satu bulan bertumbuh bersama. Lihat apa yang membaik.' },
     evaluasi: { svg: svgDaun, teks: 'Evaluasi mingguanmu tersimpan. Lanjut ke ringkasan berdua.' }
   };
   function pesanKartu(jenis) { var p = PESAN[jenis]; return '<div class="card cj-msgcard">' + p.svg() + '<p>' + p.teks + '</p></div>'; }

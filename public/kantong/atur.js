@@ -14,7 +14,7 @@ var AturKantong = {
     el.innerHTML = d.Buku.slice().sort(function (a, b) { return a.urutan - b.urutan; }).map(function (b) {
       var ks = d.Kantong.filter(function (k) { return k.buku === b.id; });
       return '<div class="atur-grp"><div class="section-h"><h2 style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:' + bukuColor(b.id) + '"></span>' + esc(b.nama) + '</h2>' +
-        (canWrite(b.id) ? '<button class="btn small ghost" data-addk="' + esc(b.id) + '">+ Tambah</button>' : '<span class="aside">hanya lihat</span>') + '</div><div class="list">' +
+        (canWrite(b.id) ? '<button class="btn small ghost" data-addk="' + esc(b.id) + '">' + ICON.plus.replace('<svg', '<svg width="18" height="18" style="vertical-align:-4px;margin-right:6px"') + 'Tambah</button>' : '<span class="aside">hanya lihat</span>') + '</div><div class="list">' +
         (ks.length ? ks.map(function (k) {
           var v = saldo[k.id] || 0;
           return '<button class="wallet" data-k="' + esc(k.id) + '"' + (C.bool(k.aktif) ? '' : ' style="opacity:.45"') + '><span class="main"><span class="t1" style="display:block">' + esc(k.nama) + '</span><span class="t2">' + k.jenis + (C.bool(k.aktif) ? '' : ', nonaktif') + '</span></span><span class="amt num' + (v < 0 ? ' neg' : '') + '">' + rp(v) + '</span></button>';
@@ -69,7 +69,7 @@ var AturKategori = {
             (k.pos ? '<span class="tag pos-' + esc(k.pos) + '">' + esc(C.POS_NAMA[k.pos] || k.pos) + '</span>' : '')) +
           (C.bool(k.hitung) ? '' : '<span class="tag">tidak dihitung</span>') + (C.bool(k.aktif) ? '' : '<span class="tag">nonaktif</span>') + '</span></span>' + ICON.right.replace('<svg', '<svg width="18" height="18" style="color:var(--text-3)"') + '</button>';
       }).join('') + '</div>' +
-      '<button class="btn ghost" id="add-cat">+ Tambah kategori ' + S.catTab.toLowerCase() + '</button>' +
+      '<button class="btn ghost" id="add-cat">' + ICON.plus.replace('<svg', '<svg width="18" height="18" style="vertical-align:-4px;margin-right:6px"') + 'Tambah kategori ' + S.catTab.toLowerCase() + '</button>' +
       '<button class="btn ghost" id="tpl-cat" style="margin-top:8px">Tambah dari template</button>';
     var self = this;
     $$('[data-ct]', el).forEach(function (b) { b.addEventListener('click', function () { S.catTab = b.getAttribute('data-ct'); self.render(el); }); });

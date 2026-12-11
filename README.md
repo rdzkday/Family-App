@@ -29,6 +29,26 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
+### Staging (v1.15.0 · belum rilis) — Kantong Mini & Brangkas (fitur tambahan Kantong, bawaan MATI)
+- **Kantong Mini** (`/kantong/mini/`): dompet acara/proyek, sekali pakai atau jangka panjang. Member = user app atau orang luar (nama saja). Topup / pengeluaran (dari saldo atau "dibayar oleh" = talangan) / pengembalian / settle. Bagi rata, nominal, porsi, 1 orang. Budget total + kategori atau per tahap. Settle-up transfer paling sedikit, tandai lunas. Bagikan ringkasan WA & unduh CSV. Status Berjalan → Dihitung → Selesai (arsip).
+- **Brangkas** (`/kantong/brangkas/`): investasi Sendiri (tidak terlihat pasangan, dijaga server) / Bersama. Total aset = cash dompet + Brangkas (Kantong Mini tidak dihitung). Modal vs nilai sekarang, donut per jenis, bisa dicairkan vs terkunci, show/hide per aset, simulasi proyeksi (tidak disimpan). Harga buyback emas hanya lewat tombol **Cek harga terbaru**; gagal = harga terakhir "per tanggal X" + isi manual.
+- **Ke dompet hanya 2 jalur:** topup/setor = Transfer "Ke Kantong Mini: <nama>" / "Ke Brangkas", kembali/cair = Transfer "Dari …". Bukan pengeluaran, tidak memotong budget. Untung cair & kupon = Pemasukan kategori sistem **Hasil investasi**. Transaksi dompet ini terkunci di Riwayat (ubah lewat fiturnya).
+- **Nyalakan:** Panel Admin › Fitur (Kantong Mini, Brangkas). Mati kalau Kantong mati. Saat menyala, muncul 2 tombol di tab Catat di bawah jatah bulan ini.
+- Backend: migrasi `20261205000000_kantong_mini_brangkas.sql` (6 tabel baru per rumah tangga + `public.harga_emas`, hanya menambah), Edge Function + `emas.mjs`. Tes baru `test_km_brangkas.js`. Cache SW `kantong-v39-km-brangkas`.
+- **Update 11 Des 2026:**
+  - **Kartu Kantong Mini di Beranda** (dipoles dengan panduan Impeccable: tanpa label di atas judul, tanpa kotak di dalam kartu, teks sekunder ikut warna kartu dengan kontras ≥ 4.5:1, tombol sejajar di dasar): tiap Kantong Mini yang belum Selesai tampil sebagai kartu (nama, tanggal rencana, saldo, pemasukan, pengeluaran, budget) dengan latar ilustrasi sesuai nama (liburan / rumah / acara / alam). Tombol **Tambah catatan** membuka form catat langsung di Beranda; ketuk judul = buka detail. Hilang setelah Kantong Mini ditutup (Selesai & arsipkan).
+  - **Brangkas: semua isian opsional.** Aset bisa ditambah tanpa modal / jumlah (lengkapi nanti). Emas tanpa modal (mis. hadiah) tetap dinilai dari gram × harga buyback. Setor boleh hanya jumlah (gram/unit). Wajib modal/nominal hanya kalau dananya dari dompet.
+  - **Harga emas diperbaiki**: logammulia.com menolak server (403) & API komunitas mati (404), jadi tidak pernah dapat harga. Sumber baru: **galeri24.co.id** (tabel ANTAM) lalu **anekalogam.co.id**; logammulia.com tetap dicoba pertama.
+  - Sheet catat Kantong Mini: tap Simpan setelah isi nominal tidak lagi hilang. Cache SW `kantong-v47-km-polish`.
+  - **Skill Impeccable dipasang** di `.claude/skills/impeccable/` (v4.13.8, Apache 2.0) + aturan desain di CLAUDE.md. **Polish semua fitur** (cek otomatis kontras semua teks di 9 halaman × tema gelap/terang: 0 di bawah 4.5:1):
+    - Bersama: token `--text-3`, placeholder, label menu bawah (terang) dinaikkan kontrasnya; chip aktif terang pakai teks putih; ikon SVG tutup/centang/mata menggantikan glyph; warna seleksi teks bertema.
+    - Kantong: label "Sekali saja" / "Langkah x dari 4" di atas judul diganti progress bar; pos budget tanpa bilah satu sisi. Kantong Mini: input tanggal Mulai/Selesai tidak meluber; ikon hapus SVG. Brangkas: tombol mata SVG.
+    - Komitmen: keterangan, pernyataan, baris aktif & usulan pakai tint (bukan bilah/ring terpotong).
+    - Daily Mood: emoji (fase bulan, lencana, gembok, bendera, pensil, daun/cabang/bunga) jadi ikon SVG; lencana terkunci tanpa opacity.
+    - Agenda (hapus jam), Pengaturan (hapus tag), Admin (gembok, tombol Masuk terang): ikon SVG / kontras. Cache SW `kantong-v49-impeccable`.
+  - **Form pengeluaran Kantong Mini:** tab "1 orang" dihapus (sama dengan Rata + pilih satu orang; data lama otomatis tampil sebagai Rata), ganti cara bagi = semua member terpilih, input nominal per orang berawalan Rp, Keterangan pindah ke paling bawah. Tombol "Buat Kantong Mini" ikut kolom tengah di desktop; tombol Kantong Mini/Brangkas di tab Catat tanpa garis bawah. Cache SW `kantong-v50-km-form`.
+  - **Audit konsistensi sebelum rilis (Impeccable craft-floor):** kontras 10 halaman × gelap/terang × HP/desktop lolos, 0 error JS. Tanda "+" teks di tombol (Komitmen, Kantong, Kantong Mini, Daily Mood) diganti ikon plus SVG seperti tombol lain; tombol Daily Mood datar tanpa bayangan offset (sama dengan fitur lain); pemberitahuan "Dicabut pasanganmu" di Komitmen pakai tint penuh, bukan bilah satu sisi. Cache SW `kantong-v52-polish-konsisten`.
+
 ### Yang baru (v1.14.0 · 4 Des 2026) — mode lihat, checklist, deskripsi to-do
 - **Catatan dibuka dalam mode lihat dulu, layar penuh** (judul tebal, isi rapi, tombol Ubah menempel di bawah). Tombol **Ubah catatan** → form; **Batal** kembali ke mode lihat.
 - **Checklist di catatan**: tombol **Checklist** di atas kolom tulis menjadikan baris item ☐. Enter di item = item baru; Enter di item kosong = keluar dari checklist. Ketik `[ ]`/`- [ ]`/`[x]` juga otomatis jadi ☐/☑.
@@ -38,6 +58,15 @@ Data keuangan pribadi tidak disertakan di repo ini.
 - Daftar Agenda & Beranda menampilkan ringkasan isi + progres checklist (mis. 2/5).
 - Disimpan sebagai teks biasa di kolom `isi` (☐/☑ di awal baris): **tanpa migrasi, Edge Function tetap v44**. Cache SW `kantong-v37-catatan-full`.
 - Batasan: centang bersamaan dari dua HP = simpanan terakhir yang menang untuk seluruh teks catatan (jarang terjadi; sinkron tiap 15 detik saat dibuka).
+
+### Infra (v1.14.0 · 4 Des 2026) — staging terpisah dari production
+- **Branch:** `main` = production, `staging` = tempat mencoba. Branch kerja diberi nama `<jenis>/<fitur>-<ringkas>` (aturan lengkap di `CLAUDE.md`).
+- **Web staging:** https://dompet-app-git-staging-membersamai.vercel.app (login Vercel), ada label **STAGING** di atas layar.
+- **Backend staging:** Edge Function `kantong-staging` (kode sama dengan `kantong`) + rumah tangga tes bertanda `staging` dengan akun `tes.master` & `tes.anggota`. Akun asli ditolak di staging, akun tes ditolak di production, Panel Admin & cron push mati di staging.
+- Web memilih backend dari domain (`public/shared/env.js`).
+- **CI:** `.github/workflows/tes.yml` menjalankan tes semua fitur (core, Couple Journaling, Siklus, push, Edge Function, SQL, Daily Mood di browser) di setiap push/PR ke `staging` & `main`.
+- `deploy_supabase.js` wajib `--staging` atau `--production`.
+- Backend: migrasi `20261204000000_staging.sql` (kolom `rumah_tangga.staging`, `kantong_sesi` membawa tanda staging, `kantong_staging_siapkan()`).
 
 ### Perbaikan (v1.13.1 · 4 Des 2026) — Daily Mood tidak pernah menghapus catatan di server
 - **Bug:** kalau data Daily Mood di HP terhapus (mis. browser membersihkan penyimpanan) tapi catatan sinkronnya masih ada, app mengirim `jurnal.delete` untuk semua entri ke server. Belum pernah terjadi di data `rt_1` (0 entri terhapus), tapi bisa kapan saja.

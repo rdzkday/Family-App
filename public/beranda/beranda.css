@@ -337,7 +337,10 @@ body.br-page:has(.agenda-dock) .toast, body.br-page:has(.agenda-fab) .toast { bo
 .td-jam-btn, .td-jam-x { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 48px; border: 0; background: transparent;
   color: var(--br-muted); border-radius: var(--br-r-in); }
 .td-jam-btn svg { width: 22px; height: 22px; }
-.td-jam-x { width: 32px; font-size: 14px; }
+.td-jam-x { width: 32px; }
+.td-jam-x svg { width: 16px; height: 16px; }
+.chip-x { display: inline-flex; margin-left: 6px; }
+.chip-x svg { width: 14px; height: 14px; }
 .td-jam-in { width: 128px; min-height: 40px; padding: 0 6px 0 10px; border: 1px solid var(--br-border); border-radius: 10px; background: var(--br-bg);
   color: var(--br-text); font: inherit; font-weight: 700; color-scheme: dark light; }
 .td-jam-btn[hidden], .td-jam-in[hidden], .td-jam-x[hidden] { display: none; }
@@ -346,3 +349,47 @@ body.br-page:has(.agenda-dock) .toast, body.br-page:has(.agenda-fab) .toast { bo
 .td-jam-row .input { flex: 1; min-width: 0; }
 .td-jam-row .btn.small { min-height: auto; }
 .field label .opsional { font-weight: 600; color: var(--br-muted); }
+
+/* Kantong Mini: kartu akses cepat (beranda.js renderKm). Latar = warna tema + ilustrasi flat (KMB_IL), bukan polos.
+   --kc = aksen tema, --kb = latar tema (token --br-*-bg). Teks sekunder di-tint dari aksen, bukan abu-abu (kontras >= 4.5:1). */
+.br-km { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.br-km[hidden] { display: none; }
+.br-km-row { display: grid; gap: 12px; }
+.br-km-row.banyak { grid-auto-flow: column; grid-auto-columns: min(86%, 340px); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+  margin: 0 -16px; padding: 0 16px 2px; scroll-padding: 16px; overscroll-behavior-x: contain; }
+.br-km-row.banyak::-webkit-scrollbar { display: none; }
+.br-kmc { --kt: color-mix(in srgb, var(--br-text) 72%, var(--kc)); position: relative; isolation: isolate; overflow: hidden;
+  display: flex; flex-direction: column; min-width: 0; padding: 18px; border-radius: var(--br-r);
+  border: 1px solid color-mix(in srgb, var(--kc) 28%, var(--br-border));
+  background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--kc) 20%, transparent), transparent 60%), var(--kb); scroll-snap-align: start; }
+.br-kmc-il { position: absolute; z-index: -1; right: -4px; top: 6px; width: 158px; height: auto; color: var(--kc); pointer-events: none;
+  -webkit-mask-image: radial-gradient(120% 115% at 100% 0%, #000 55%, transparent 88%); mask-image: radial-gradient(120% 115% at 100% 0%, #000 55%, transparent 88%); }
+.br-kmc-top { display: flex; flex-direction: column; gap: 6px; min-height: 44px; padding-right: 92px; color: var(--br-text); text-decoration: none; }
+.br-kmc h3 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
+.br-kmc-meta { display: flex; align-items: flex-start; gap: 6px; font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--kt); }
+.br-kmc-meta svg { width: 15px; height: 15px; flex: none; margin-top: 1px; }
+.br-kmc-meta > span > span { white-space: nowrap; }
+.br-kmc-lbl { font-size: 12.5px; font-weight: 600; color: var(--kt); }
+.br-kmc .num { font-variant-numeric: tabular-nums; }
+.br-kmc-saldo { display: flex; flex-direction: column; gap: 2px; margin-top: 28px; }
+.br-kmc-saldo .num { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+.br-kmc-flow { display: grid; grid-template-columns: 1fr 1fr; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--kc) 22%, transparent); }
+.br-kmc-flow > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.br-kmc-flow > div + div { padding-left: 14px; border-left: 1px solid color-mix(in srgb, var(--kc) 22%, transparent); }
+.br-kmc-flow dd { margin: 0; font-size: 15px; font-weight: 800; overflow-wrap: anywhere; }
+.br-kmc-budget { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+.br-kmc .br-bar { height: 6px; background: color-mix(in srgb, var(--kc) 18%, transparent); }
+.br-kmc .br-bar i { background: var(--kc); }
+.br-kmc .br-bar.over i { background: var(--br-bad); }
+.br-kmc > :nth-last-child(2) { margin-bottom: 16px; }   /* tombol selalu di dasar kartu, sejajar antar kartu */
+.br-kmc .br-btn.primary { width: 100%; margin-top: auto; background: var(--kc); border-color: var(--kc); color: var(--br-on-accent);
+  transition: transform .15s cubic-bezier(.2, .8, .2, 1), filter .15s; }
+.br-kmc .br-btn.primary:not([disabled]):hover { filter: brightness(1.06); }
+.br-kmc .br-btn.primary:not([disabled]):active { transform: scale(.98); }
+.br-kmc .br-btn[disabled] { background: transparent; border-color: color-mix(in srgb, var(--kc) 40%, transparent); color: var(--kt); cursor: not-allowed; }
+.br-kmc-top:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, var(--kc) 70%, transparent); }
+.br-kmc-top:focus-visible, .br-kmc .br-btn:focus-visible { outline: 2px solid var(--kc); outline-offset: 3px; border-radius: 10px; }
+@media (min-width: 900px) {
+  .br-km-row.banyak { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); overflow: visible; margin: 0; padding: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .br-kmc .br-btn.primary { transition: none; } }

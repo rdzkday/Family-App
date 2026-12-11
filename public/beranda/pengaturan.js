@@ -219,7 +219,7 @@ var AturKomitmen = {
     var kc = LS.get('k_komitmen', null), d = kc && kc.data;
     el.innerHTML = (d ? '<div class="atur-stats"><div><b class="num">' + (d.berlaku || 0) + '</b><span>kesepakatan aktif</span></div><div><b class="num">' + (d.menunggu_ttd || 0) + '</b><span>menunggu tanda tanganmu</span></div></div>'
         : '<p class="br-help">Data komitmen belum dimuat. Tunggu sinkron atau buka Komitmen.</p>') +
-      aturBaris('Buka Komitmen', 'Baca, cari, dan usulkan pasal', '', ' data-km="buka"');
+      aturBaris('Buka Komitmen', 'Baca, cari, dan usulkan kesepakatan', '', ' data-km="buka"');
     $('[data-km="buka"]', el).addEventListener('click', function () { location.href = Fitur.url('komitmen'); });
   }
 };
@@ -289,7 +289,7 @@ var AturMood = {
         }).join('') + '</div></div>';
       }).join('') +
       '<div class="field"><span class="lbl">Hal lain yang sering memengaruhi</span><div class="chips wrap">' +
-        (p.extraTags.length ? p.extraTags.map(function (t, i) { return '<button type="button" class="chip" data-dm-rmtag="' + i + '" aria-pressed="true" aria-label="Hapus ' + esc(t) + '">' + esc(t) + ' ×</button>'; }).join('') : '<span class="faint" style="font-size:13px">Belum ada.</span>') +
+        (p.extraTags.length ? p.extraTags.map(function (t, i) { return '<button type="button" class="chip" data-dm-rmtag="' + i + '" aria-pressed="true" aria-label="Hapus ' + esc(t) + '">' + esc(t) + '<span class="chip-x">' + ICON.x + '</span></button>'; }).join('') : '<span class="faint" style="font-size:13px">Belum ada.</span>') +
       '</div><div class="atur-add"><input id="dm-tag" class="input" maxlength="30" placeholder="mis. Hobi, Ibadah" aria-label="Tag baru"><button type="button" class="btn small ghost" data-dm="tag">Tambah</button></div></div>' +
       '<div class="atur-lbl">Prompt</div><p class="br-help" style="margin:-4px 0 10px">Muncul berurutan di halaman Hari ini.</p>' +
       '<div class="list atur-prompts">' + (st.custom.length ? st.custom.map(function (x, i) {

@@ -1,0 +1,26 @@
+/* Halaman tambahan Kantong: Kantong Mini (/kantong/mini/) & Brangkas (/kantong/brangkas/). Hanya dimuat di dua halaman itu. */
+.tb-page .in { color: var(--in); }
+.tb-page b.over, .tb-page span.over, .tb-page small.over { color: var(--over); }
+.km-aksi { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.km-aksi .btn { margin: 0; }
+.km-card .t1 { display: flex; align-items: center; gap: 6px; }
+.km-pos { padding: 12px 14px; margin-top: 8px; display: grid; gap: 8px; }
+.km-pos.kat { box-shadow: none; }
+.kat-sub { padding-left: 16px; }
+.br-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 14px; font-size: 12px; font-weight: 700; color: var(--text-2); }
+.br-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.br-emas { margin-top: 12px; }
+.br-aset { cursor: pointer; }
+.br-aset .amt { text-align: right; font-weight: 800; }
+.br-aset.redup .main, .br-aset.redup .amt { opacity: .45; }
+.br-mata { width: 36px; height: 36px; flex: none; color: var(--text-2); }
+.br-mata svg { width: 20px; height: 20px; }
+.br-mata[aria-pressed="false"] { color: var(--text-3); }
+.tb-page .wallet .main > .t1, .tb-page .wallet .main > .t2 { display: block; }
+.tb-page .wallet .main > .t1 { font-weight: 700; }
+/* tombol utama langsung di #view: block supaya ikut kolom 720px di desktop (inline-flex mengabaikan margin auto) */
+.tb-page #view > .btn { display: flex; }
+/* input nominal dengan awalan Rp */
+.rp-in { position: relative; display: inline-flex; align-items: center; }
+.rp-in > span { position: absolute; left: 14px; font-weight: 700; color: var(--text-2); pointer-events: none; }
+.rp-in .input { padding-left: 42px; text-align: right; }

@@ -51,3 +51,11 @@ Pemilik: Riki (UI/UX designer). Jawab singkat, padat, pakai poin, bahasa Indones
 - `supabase/functions/kantong/core.mjs` dibuat otomatis: edit `public/shared/core.js` lalu `node kantong/tools/build_core.js`.
 - Setiap bug yang diperbaiki dapat tes. Tes per fitur ada di `kantong/tools/test_*.js` / `test_sql.sh`.
 - Ubah cache `CACHE` di `public/sw.js` setiap kali file web berubah.
+
+## Desain: skill Impeccable (aturan Riki, 11 Des 2026)
+
+- Semua pekerjaan UI/desain memakai skill proyek `.claude/skills/impeccable/` (otomatis aktif di sesi Claude Code repo ini; panggil `/impeccable`).
+- Mode register: **Operate** (aplikasi alat harian). Perintah utama: `polish` (rapikan tanpa ganti identitas), `audit`, `critique`.
+- Wajib lolos `reference/craft-floor.md`: kontras ≥ 4.5:1, teks sekunder di permukaan berwarna diwarnai dari hue (bukan abu), tanpa eyebrow/kicker di atas judul, tanpa kartu bertumpuk, tanpa glass/blur dekoratif, tanpa border satu sisi, tanpa emoji sebagai ikon, angka `tabular-nums`, state lengkap (hover/focus/active/disabled/loading/kosong/error).
+- Pakai token warna yang sudah ada (`--accent`, `--text`, `--muted`, tema terang/gelap). Jangan ganti font / identitas.
+- Launcher `scripts/impeccable` mengunduh biner: tidak dijalankan di sesi cloud; baca referensinya langsung. Cek hasil dengan screenshot Playwright (mode demo), terang & gelap, HP & desktop.

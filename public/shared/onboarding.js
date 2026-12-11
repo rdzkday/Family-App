@@ -1,4 +1,4 @@
-/* Onboarding: pengenalan fitur, tampil sekali per HP setelah masuk (akun atau demo).
+/* Onboarding: pengenalan fitur, tampil sekali per HP setelah masuk akun (tidak otomatis di mode demo).
    Slide mengikuti fitur aktif dari admin (shared/fitur.js). Buka lagi: Pengaturan › Umum › Panduan aplikasi.
    Butuh: base.js (LS, $), ilustrasi.js (ilus), fitur.js (Fitur). */
 'use strict';
@@ -31,10 +31,10 @@ var Onboarding = (function () {
         'Pemiliknya yang atur: tampil atau sembunyi, dibagikan atau tidak',
         'Tidak pernah masuk Google Calendar'] },
     { il: 'onboarding-04-komitmen', fitur: 'komitmen',
-      judul: 'Kesepakatan berbentuk pasal',
-      poin: ['Tulis kesepakatan & definisi seperti pasal, gampang dicari',
+      judul: 'Kesepakatan per bab',
+      poin: ['Tulis kesepakatan & definisi per topik, gampang dicari',
         'Berlaku setelah ditandatangani berdua',
-        'Riwayat tiap pasal tersimpan, tidak ada yang hilang'] },
+        'Riwayat tiap bahasan tersimpan, tidak ada yang hilang'] },
     { il: 'onboarding-05-daily-mood', fitur: 'mood',
       judul: 'Jurnal mood, hanya untukmu',
       poin: ['Pilih mood harian dan tulis yang kamu rasakan',
@@ -149,6 +149,7 @@ var Onboarding = (function () {
   // Dipanggil renderShell: tampil sekali setelah masuk.
   function otomatis() {
     if (el || !S.conn || LS.get(KEY, 0) >= VERSI) return;
+    if (S.conn.mode === 'demo') return;   // demo langsung ke data contoh; panduan tetap bisa dibuka dari Pengaturan
     buka();
   }
 

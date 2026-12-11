@@ -326,5 +326,58 @@ if q "select kantong_atur_login('hantu','hantu','rahasia123')" >/dev/null 2>&1; 
 if psql -qtA -v ON_ERROR_STOP=1 "$PGURL" -c "set role anon; select kantong_muat('rt_1')" >/dev/null 2>&1; then echo "anon tidak boleh memanggil kantong_muat"; exit 1; fi
 if psql -qtA -v ON_ERROR_STOP=1 "$PGURL" -c "set role service_role; select kantong_buat_rt('x')" >/dev/null 2>&1; then echo "kantong_buat_rt hanya lewat admin"; exit 1; fi
 echo "✓ push per rumah tangga, hapus akun aman, atur_login, kantong_semua_rt, hak akses fungsi"
+
+# staging (20261204000000_staging.sql): rumah tangga tes terpisah, akun tes wajib ganti password, sesi membawa tanda staging
+STG="$(q "select kantong_staging_siapkan()")"
+node -e '
+const s = JSON.parse(process.argv[1]); const a = require("assert");
+a.match(s.rt, /^rt_[0-9]+$/); a.notStrictEqual(s.rt, "rt_1");
+a.deepStrictEqual(s.akun_baru.map((x) => x.username), ["tes.master", "tes.anggota"]);
+s.akun_baru.forEach((x) => a.ok(x.password.length >= 8));
+' "$STG"
+SRT="$(node -e 'console.log(JSON.parse(process.argv[1]).rt)' "$STG")"
+[ "$(q "select kantong_staging_siapkan()->'akun_baru'")" = "[]" ] || { echo "siapkan staging harus idempoten (akun lama tidak dibuat ulang)"; exit 1; }
+[ "$(q "select count(*) from rumah_tangga where staging")" = "1" ] || { echo "hanya satu rumah tangga staging"; exit 1; }
+[ "$(q "select string_agg(id||':'||peran, ',' order by id) from $SRT.users")" = "stg_anggota:anggota,stg_master:master" ] || { echo "user staging salah"; exit 1; }
+[ "$(q "select bool_and(wajib_ganti) and not bool_or(admin) from login where user_id like 'stg_%'")" = "t" ] || { echo "akun tes: wajib ganti password, bukan admin"; exit 1; }
+[ "$(q "select count(*) from rt_1.users where id like 'stg_%'")" = "0" ] || { echo "akun tes tidak boleh masuk rt_1"; exit 1; }
+q "insert into sesi (token_hash, user_id) values ('h-stg', 'stg_master')" >/dev/null
+[ "$(q "select kantong_sesi('h-stg')->>'staging'")$(q "select kantong_sesi('h-stg')->>'rt'")" = "true$SRT" ] || { echo "sesi staging harus membawa staging=true"; exit 1; }
+q "insert into sesi (token_hash, user_id) values ('h-asli', 'riki')" >/dev/null
+[ "$(q "select kantong_sesi('h-asli')->>'staging'")" = "false" ] || { echo "sesi asli harus staging=false"; exit 1; }
+if psql -qtA -v ON_ERROR_STOP=1 "$PGURL" -c "set role anon; select kantong_staging_siapkan()" >/dev/null 2>&1; then echo "anon tidak boleh menyiapkan staging"; exit 1; fi
+echo "✓ staging: rumah tangga & akun tes terpisah, idempoten, sesi membawa tanda staging"
+
+# Kantong Mini & Brangkas (20261205000000_kantong_mini_brangkas.sql): tabel baru di semua rumah tangga + cetakan, data lama utuh
+for sk in rt_1 rt_2 rt_template "$SRT"; do
+  [ "$(q "select count(*) from information_schema.tables where table_schema='$sk' and table_name in ('kantong_mini','km_member','km_tahap','km_transaksi','brangkas_aset','brangkas_riwayat')")" = "6" ] || { echo "tabel baru belum ada di $sk"; exit 1; }
+  [ "$(q "select bool_and(relrowsecurity) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='$sk' and c.relname in ('kantong_mini','km_transaksi','brangkas_aset','brangkas_riwayat')")" = "t" ] || { echo "RLS tabel baru di $sk"; exit 1; }
+done
+KMROWS='[{"tabel":"kantong_mini","baris":{"id":"km1","nama":"Bali","jenis":"sekali","mulai":"2026-12-10","sampai":null,"status":"berjalan","mode_budget":"total","budget":5000000,"pemilik":"riki","catatan":"","dibuat":"","diubah":"","dihapus":""}},{"tabel":"brangkas_riwayat","baris":{"id":"r1","aset_id":"a1","tanggal":"2026-12-05","tipe":"setor","nominal":15000000,"unit":2.5,"modal_keluar":0,"tutup":false,"dompet_kantong":"","tx_dompet":"","keterangan":"","oleh":"riki","dibuat":"","dihapus":""}}]'
+q "select kantong_simpan('rt_1', '$KMROWS')" >/dev/null
+node -e '
+const s = JSON.parse(process.argv[1]); const a = require("assert");
+a.strictEqual(s.kantong_mini[0].nama, "Bali"); a.strictEqual(s.kantong_mini[0].sampai, null);
+a.strictEqual(Number(s.brangkas_riwayat[0].unit), 2.5);
+for (const t of ["km_member", "km_tahap", "km_transaksi", "brangkas_aset"]) a.deepStrictEqual(s[t], []);
+a.ok(s.transaksi.length > 0, "tabel lama tetap dimuat");
+' "$(q "select kantong_muat('rt_1')")"
+[ "$(q "select count(*) from rt_2.kantong_mini")" = "0" ] || { echo "data Kantong Mini bocor ke rumah tangga lain"; exit 1; }
+if q "select kantong_simpan('rt_1', '[{\"tabel\":\"kantong_mini\",\"hapus\":true,\"baris\":{\"id\":\"km1\"}}]')" >/dev/null 2>&1; then echo "Kantong Mini tidak boleh dihapus permanen"; exit 1; fi
+RTB="$(q "select kantong_buat_rt('Baru KM')")"
+[ "$(q "select count(*) from $RTB.brangkas_aset")" = "0" ] || { echo "rumah tangga baru harus punya tabel Brangkas"; exit 1; }
+# fitur: admin menyimpan tanpa kunci baru -> kantong_mini & brangkas MATI, fitur lama tetap nyala
+FB="$(q "select kantong_admin_fitur('$AH', 1, '{\"kantong\": true}')->'fitur'")"
+node -e '
+const f = JSON.parse(process.argv[1]); const a = require("assert");
+a.strictEqual(f.kantong_mini, false); a.strictEqual(f.brangkas, false); a.strictEqual(f.agenda, true);
+' "$FB"
+[ "$(q "select kantong_admin_fitur('$AH', 1, '{\"brangkas\": true}')->'fitur'->>'brangkas'")" = "true" ] || { echo "admin bisa menyalakan Brangkas"; exit 1; }
+# harga emas: simpan + ambil terakhir; harga tak masuk akal ditolak; anon tidak boleh
+q "select kantong_harga_emas_simpan(1800000, '2026-12-05T08:30:00+07:00', 'tes')" >/dev/null
+[ "$(q "select kantong_harga_emas_terakhir()->>'harga'")" = "1800000" ] || { echo "harga emas terakhir"; exit 1; }
+if q "select kantong_harga_emas_simpan(5, '', 'x')" >/dev/null 2>&1; then echo "harga emas tak masuk akal harus ditolak"; exit 1; fi
+if psql -qtA -v ON_ERROR_STOP=1 "$PGURL" -c "set role anon; select kantong_harga_emas_terakhir()" >/dev/null 2>&1; then echo "anon tidak boleh baca harga emas"; exit 1; fi
+echo "✓ Kantong Mini & Brangkas: tabel baru di semua rumah tangga + cetakan, RLS, muat/simpan, fitur bawaan mati, harga emas"
 echo
 echo "semua tes SQL lulus"

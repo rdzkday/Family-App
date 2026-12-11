@@ -30,7 +30,7 @@ function openSheet(title, build) {
   var scrim = document.createElement('div'); scrim.className = 'scrim';
   var sh = document.createElement('div'); sh.className = 'sheet'; sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true');
   sh.innerHTML = '<div class="grab"></div><div class="sheet-h"><h3>' + esc(title) + '</h3>' +
-    '<button class="iconbtn" data-close aria-label="Tutup">✕</button></div><div class="sheet-b"></div>';
+    '<button class="iconbtn" data-close aria-label="Tutup">' + ICON.x + '</button></div><div class="sheet-b"></div>';
   document.body.appendChild(scrim); document.body.appendChild(sh);
   var api = {
     el: $('.sheet-b', sh),
@@ -120,7 +120,7 @@ function monthData(b) { return S.months[b || S.bulan]; }
 function ensureMonth(b) { if (!monthData(b)) sync([b]); return monthData(b); }
 function skeleton(n) { var s = ''; for (var i = 0; i < (n || 4); i++) s += '<div class="skeleton"></div>'; return s; }
 
-function kantongLabel(id) { var k = C.byId(db().Kantong)[id]; return k ? k.nama : id; }
+function kantongLabel(id) { var k = C.byId(db().Kantong)[id]; return k ? k.nama : C.isVirtual && C.isVirtual(id) ? (String(id).indexOf(C.VK_KM) === 0 ? 'Kantong Mini' : 'Brangkas') : id; }
 function kategoriOf(id) { return C.byId(db().Kategori)[id]; }
 // pengeluaran dihitung kecuali reimburse yang sudah terbayar
 function isCounted(t) { return t.tipe === 'Pengeluaran' && !(C.bool(t.reimburse) && t.terbayar); }

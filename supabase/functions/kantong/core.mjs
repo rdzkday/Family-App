@@ -19,7 +19,7 @@ var KantongCore = (function () {
     Transaksi: ['id', 'tanggal', 'tipe', 'nominal', 'buku', 'kategori', 'kantong', 'kantong_tujuan',
       'keterangan', 'reimburse', 'oleh', 'sumber', 'dibuat', 'diubah', 'dihapus', 'terbayar', 'tx_balik'],
     Todo: ['id', 'judul', 'pemilik', 'tanggal', 'jam', 'durasi', 'selesai', 'selesai_oleh',
-      'gcal_event_id', 'gcal_status', 'gcal_error', 'oleh', 'dibuat', 'diubah', 'dihapus', 'tipe', 'isi'],
+      'gcal_event_id', 'gcal_status', 'gcal_error', 'oleh', 'dibuat', 'diubah', 'dihapus', 'tipe', 'isi', 'ke_gcal'],
     // ---- Komitmen (claude/komitmen-brief.md §10) ----
     KomitmenBab: ['id', 'nomor', 'judul', 'urutan', 'dibuat_at', 'dihapus'],
     KomitmenPasal: ['id', 'nomor', 'bab_id', 'tipe', 'judul', 'kata_kunci', 'sumber_asal', 'rujukan_asli', 'terkunci',
@@ -34,13 +34,24 @@ var KantongCore = (function () {
     // Ruang Catat (pribadi): satu baris per hari + satu baris pengaturan per orang. isi = JSON dari app.
     Jurnal: ['id', 'pemilik', 'jenis', 'tanggal', 'isi', 'diubah', 'dihapus'],
     // Siklus (catatan haid istri). Baris dihapus = tombstone: tanggal & catatan dikosongkan.
-    Siklus: ['id', 'pemilik', 'mulai', 'akhir', 'abaikan_jarak', 'catatan', 'dibuat', 'diubah', 'dihapus'],
+    Siklus: ['id', 'pemilik', 'mulai', 'akhir', 'abaikan_jarak', 'catatan', 'dibuat', 'diubah', 'dihapus', 'harian'],
     // pengaturan Siklus per user (id = id user). tampil = pilihan masing-masing; sisanya hanya berarti untuk pemilik.
     SiklusAtur: ['id', 'aktif', 'bagikan_jadwal', 'bagikan_catatan', 'tampil', 'setuju_at', 'versi_teks', 'diubah'],
     // Couple Journaling (sub menu Berdua di Daily Mood). isi = JSON; aturan baca/tulis di cjAksi.
-    JurnalPasangan: ['id', 'jenis', 'pemilik', 'kunci', 'isi', 'dibuat', 'diubah', 'dihapus']
+    JurnalPasangan: ['id', 'jenis', 'pemilik', 'kunci', 'isi', 'dibuat', 'diubah', 'dihapus'],
+    // ---- Kantong Mini (dompet acara / proyek, bisa dengan orang luar). Aturan di kmAksi. ----
+    KantongMini: ['id', 'nama', 'jenis', 'mulai', 'sampai', 'status', 'mode_budget', 'budget', 'pemilik', 'catatan', 'dibuat', 'diubah', 'dihapus'],
+    KmMember: ['id', 'km_id', 'user_id', 'nama', 'dibuat', 'dihapus'],
+    KmTahap: ['id', 'km_id', 'jenis', 'induk', 'nama', 'budget', 'urutan', 'dihapus'],
+    KmTransaksi: ['id', 'km_id', 'tanggal', 'tipe', 'nominal', 'member', 'ke', 'dibayar', 'dompet_kantong', 'tx_dompet', 'tahap', 'kategori',
+      'keterangan', 'bagi', 'oleh', 'dibuat', 'diubah', 'dihapus'],
+    // ---- Brangkas (investasi & total aset). detail = JSON per jenis; modal/nilai dihitung dari riwayat (brHitung). ----
+    BrangkasAset: ['id', 'pemilik', 'jenis', 'nama', 'detail', 'terkunci', 'jatuh_tempo', 'tampil', 'oleh', 'dibuat', 'diubah', 'dihapus'],
+    BrangkasRiwayat: ['id', 'aset_id', 'tanggal', 'tipe', 'nominal', 'unit', 'modal_keluar', 'tutup', 'dompet_kantong', 'tx_dompet',
+      'keterangan', 'oleh', 'dibuat', 'dihapus']
   };
   var KAT_REIMBURSE = 'reimburse-masuk';   // kategori pemasukan otomatis, tidak dihitung sebagai pendapatan
+  var KAT_HASIL_INVESTASI = 'hasil-investasi';   // pemasukan otomatis dari keuntungan pencairan Brangkas (dihitung)
   // Kategori sistem lama untuk setoran pribadi -> dompet bersama. Sejak v1.12 setoran = transfer internal
   // (bukan pengeluaran/pemasukan, tidak memakai budget); id tetap dipakai untuk data & budget lama.
   var KAT_SETORAN = 'setoran-rt';
@@ -71,7 +82,10 @@ var KantongCore = (function () {
     { id: 'kantong', nama: 'Kantong', aksi: ['month', 'tx.', 'budget.', 'kantong.', 'kategori.', 'talangan.', 'buku.'] },
     { id: 'agenda', nama: 'Agenda', aksi: ['todo.', 'kalender.', 'siklus.', 'push.'] },   // push. = notifikasi HP agenda   // Siklus = lapisan di Kalender Agenda
     { id: 'komitmen', nama: 'Komitmen', aksi: ['komitmen.', 'pengesahan.'] },
-    { id: 'mood', nama: 'Daily Mood', aksi: ['jurnal.', 'cj.'] }   // cj. = Couple Journaling
+    { id: 'mood', nama: 'Daily Mood', aksi: ['jurnal.', 'cj.'] },   // cj. = Couple Journaling
+    // fitur tambahan Kantong: mati sampai admin menyalakan (bawaan: false) dan ikut mati kalau Kantong mati (induk)
+    { id: 'kantong_mini', nama: 'Kantong Mini', aksi: ['km.'], bawaan: false, induk: 'kantong' },
+    { id: 'brangkas', nama: 'Brangkas', aksi: ['brangkas.'], bawaan: false, induk: 'kantong' }
   ];
   function fiturDariAksi(action) {
     action = String(action || '');
@@ -84,7 +98,11 @@ var KantongCore = (function () {
     return null;
   }
   // setelan: { kantong: true, ... } atau null (semua aktif). Fitur yang tidak disebut dianggap aktif.
-  function fiturAktif(setelan, id) { return !setelan || setelan[id] !== false; }
+  function fiturAktif(setelan, id) {
+    var f = FITUR.filter(function (x) { return x.id === id; })[0];
+    if (f && f.bawaan === false) return !!setelan && setelan[id] === true && (!f.induk || fiturAktif(setelan, f.induk));
+    return !setelan || setelan[id] !== false;
+  }
   function cekFitur(setelan, action) {
     var f = fiturDariAksi(action);
     if (f && !fiturAktif(setelan, f.id)) throw err('Fitur ' + f.nama + ' tidak aktif');
@@ -311,7 +329,7 @@ var KantongCore = (function () {
   var TEMPLATE_WARNA = ['#FFC2B0', '#B8D4FF', '#A8E0E8', '#C9B8FF', '#FFE29A', '#FFC6DA', '#F4B8B8', '#B8E6CF', '#E3C6F2', '#FFD6A5',
     '#C6EBA8', '#D5DCE6', '#F7D9C4', '#BFE3F5', '#E8E1A6', '#D9C2FF'];
   var WARNA_MASUK = ['#34D399', '#5EEAD4', '#6EE7B7', '#A7F3D0', '#99F6E4', '#86EFAC'];
-  var KAT_SISTEM = [KAT_REIMBURSE, KAT_SETORAN, KAT_SETORAN_MASUK];
+  var KAT_SISTEM = [KAT_REIMBURSE, KAT_SETORAN, KAT_SETORAN_MASUK, KAT_HASIL_INVESTASI];
 
   // nama dibandingkan tanpa beda huruf besar/kecil & spasi (sama dengan index unik di database)
   function normNama(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
@@ -586,7 +604,9 @@ var KantongCore = (function () {
       tanggal: String(input.tanggal || ''),
       jam: String(input.jam || ''),
       durasi: (input.durasi === undefined || input.durasi === null || input.durasi === '')
-        ? (existing && num(existing.durasi) ? num(existing.durasi) : TODO_DURASI) : Math.round(num(input.durasi))
+        ? (existing && num(existing.durasi) ? num(existing.durasi) : TODO_DURASI) : Math.round(num(input.durasi)),
+      // masuk Google Calendar atau hanya di app. Bawaan: ya (baris lama tanpa kolom ini = ya)
+      ke_gcal: input.ke_gcal === undefined ? (existing ? todoKeGcal(existing) : true) : todoKeGcal(input)
     };
     if (!t.id || t.id.length > 64) throw err('ID to-do tidak valid');
     if (tipe === 'catatan') {
@@ -646,8 +666,9 @@ var KantongCore = (function () {
     if (!spec.seharian) { spec.mulai = t.tanggal + 'T' + t.jam; spec.akhir = addMinutes(t.tanggal, t.jam, spec.durasi); }
     return spec;
   }
+  function todoKeGcal(t) { return !(t.ke_gcal === false || t.ke_gcal === 'false' || t.ke_gcal === 'FALSE' || t.ke_gcal === 0); }
   function todoPerluEvent(t) {
-    if (t.dihapus || !t.tanggal || todoTipe(t) === 'catatan') return false;
+    if (t.dihapus || !t.tanggal || todoTipe(t) === 'catatan' || !todoKeGcal(t)) return false;
     if (bool(t.selesai) && TODO_SELESAI_EVENT === 'hapus') return false;
     return true;
   }
@@ -686,7 +707,8 @@ var KantongCore = (function () {
   }
   function todoEventSama(a, b) {
     return !!a && !!b && a.judul === b.judul && todoTipe(a) === todoTipe(b) && a.pemilik === b.pemilik && a.tanggal === b.tanggal &&
-      a.jam === b.jam && num(a.durasi) === num(b.durasi) && bool(a.selesai) === bool(b.selesai) && !a.dihapus === !b.dihapus;
+      a.jam === b.jam && num(a.durasi) === num(b.durasi) && bool(a.selesai) === bool(b.selesai) && !a.dihapus === !b.dihapus &&
+      todoKeGcal(a) === todoKeGcal(b);
   }
   function liveTodo(db, today) {
     var batas = addDays(today, -TODO_SIMPAN_SELESAI_HARI);
@@ -814,7 +836,8 @@ var KantongCore = (function () {
         .sort(function (a, b) { return String(a.berlaku_sejak).localeCompare(String(b.berlaku_sejak)); })
         .map(function (k) {
           if (k.pengesahan_id) dipakai[k.pengesahan_id] = 1;
-          return { id: k.id, isi: String(k.isi || ''), berlaku_sejak: String(k.berlaku_sejak || ''), pengesahan_id: String(k.pengesahan_id || '') };
+          return { id: k.id, isi: String(k.isi || ''), berlaku_sejak: String(k.berlaku_sejak || ''), pengesahan_id: String(k.pengesahan_id || ''),
+            dibuat_oleh: String(k.dibuat_oleh || ''), dibuat_at: String(k.dibuat_at || '') };
         });
       var pid = cur ? String(cur.pengesahan_id || '') : '';
       if (pid && cur.status === 'berlaku') dipakai[pid] = 1;
@@ -825,7 +848,7 @@ var KantongCore = (function () {
         versi: isi ? num(isi.versi) : 0, ayat: isi ? ayatDari(isi.isi_ayat) : [], pembuka: isi ? pembukaDari(isi.isi_ayat) : '', sumber: isi ? String(isi.sumber || '') : '',
         berlaku_sejak: cur && cur.status === 'berlaku' ? String(cur.berlaku_sejak || '') : '',
         pengesahan_id: cur && cur.status === 'berlaku' ? pid : '',
-        dicabut: cabut ? { tanggal: String(cabut.berlaku_sejak || ''), alasan: String(cabut.alasan || '') } : null,
+        dicabut: cabut ? { tanggal: String(cabut.berlaku_sejak || ''), alasan: String(cabut.alasan || ''), oleh: String(cabut.dibuat_oleh || ''), id: String(cabut.id || '') } : null,
         keterangan: ket,
         ada_usulan: vs.some(function (v) { return v.status === 'usulan'; }) || kets.some(function (k) { return k.status === 'usulan'; }),
         // lembar yang sedang menunggu TTD untuk pasal ini, dan usulan yang ditunda ("Diskusikan dulu")
@@ -848,6 +871,17 @@ var KantongCore = (function () {
         if (kataUtuh(teks, istilah) || alias.some(function (a) { return a && kataUtuh(teks, a); })) d.lihat_juga.push(p.nomor);
       });
     });
+    // "Bahasan terkait": definisi yang dipakai di sebuah bahasan, bahasan yang memakai sebuah definisi, dan kata kunci yang sama
+    pasal.forEach(function (p) { p.terkait = []; });
+    var aktif = pasal.filter(function (p) { return p.status !== 'dicabut'; });
+    function kaitkan(a, b) { if (a.id !== b.id && a.terkait.indexOf(b.nomor) < 0) a.terkait.push(b.nomor); }
+    aktif.forEach(function (d) {
+      (d.lihat_juga || []).forEach(function (n) { var t = aktif.filter(function (x) { return x.nomor === n; })[0]; if (t) { kaitkan(d, t); kaitkan(t, d); } });
+      var kk = d.kata_kunci.map(normCari).filter(Boolean);
+      if (!kk.length) return;
+      aktif.forEach(function (x) { if (x.id !== d.id && x.kata_kunci.some(function (k) { return kk.indexOf(normCari(k)) >= 0; })) { kaitkan(d, x); kaitkan(x, d); } });
+    });
+    pasal.forEach(function (p) { p.terkait.sort(function (a, b) { return a - b; }); });
     var slot = slotTtd(user);
     var lembar = {};
     Object.keys(dipakai).forEach(function (id) {
@@ -856,11 +890,14 @@ var KantongCore = (function () {
         ttd_riki: String(s.ttd_riki || ''), ttd_riki_at: String(s.ttd_riki_at || ''),
         ttd_febie: String(s.ttd_febie || ''), ttd_febie_at: String(s.ttd_febie_at || '') };
     });
-    var menunggu = (db.Pengesahan || []).filter(function (s) { return s.status === 'menunggu'; })
+    // Pengesahan sekaligus: lembar 'sesi' yang menunggu TTD. Lembar model lama (per pasal) tidak dipakai lagi: isinya kembali jadi usulan biasa.
+    var menunggu = (db.Pengesahan || []).filter(function (s) { return s.status === 'menunggu' && s.jenis === 'sesi'; })
       .map(function (s) { return lembarView(db, s, user); }).filter(function (l) { return l.items.length; })
       .sort(function (a, b) { return String(a.dibuat_at).localeCompare(String(b.dibuat_at)); });
+    var sesiAda = {}; menunggu.forEach(function (l) { sesiAda[l.id] = 1; });
+    var usulan = usulanItems(db).map(function (it) { it.sesi_id = sesiAda[it.pengesahan_id] ? it.pengesahan_id : ''; return it; });
     return {
-      bab: bab, pasal: pasal, pengesahan: lembar, menunggu: menunggu, slot_saya: slot,
+      bab: bab, pasal: pasal, pengesahan: lembar, menunggu: menunggu, usulan: usulan, slot_saya: slot,
       berlaku: pasal.filter(function (p) { return p.status === 'berlaku'; }).length,
       menunggu_ttd: menunggu.filter(function (l) { return !l['ttd_' + slot]; }).length
     };
@@ -919,43 +956,6 @@ var KantongCore = (function () {
       item.sort(function (a, b) { return kunci(b).localeCompare(kunci(a)) || (num(b.versi) - num(a.versi)); });
       return { pasal_id: id, riwayat: item };
     }
-    // Fase 4b (awal): usul pasal baru di luar evaluasi → status Usulan + Lembar Pengesahan tunggal (brief §6, §8E).
-    if (action === 'komitmen.usul_baru') {
-      var nowU = String(nowIso || new Date().toISOString());
-      var tipe = payload.tipe === 'definisi' ? 'definisi' : 'kesepakatan';
-      var judul = String(payload.judul || '').trim();
-      var ayat = ayatDari(payload.ayat).map(function (a) { return a.trim(); }).filter(Boolean);
-      if (!judul) throw err('Judul wajib diisi');
-      if (judul.length > 120) throw err('Judul maksimal 120 huruf');
-      if (!ayat.length) throw err('Isi minimal satu ayat');
-      var babId = '';
-      if (tipe === 'kesepakatan') {
-        var babs = (db.KomitmenBab || []).filter(function (b) { return !b.dihapus; });
-        var babBaru = String(payload.bab_baru || '').trim();
-        if (babBaru) {
-          var sama = babs.filter(function (b) { return normCari(b.judul) === normCari(babBaru); })[0];
-          if (sama) babId = sama.id;
-          else {
-            var ROM = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'];
-            var urut = babs.reduce(function (m, b) { return Math.max(m, num(b.urutan)); }, 0) + 1;
-            babId = 'b-' + Math.random().toString(36).slice(2, 8);
-            store.upsert('KomitmenBab', { id: babId, nomor: ROM[urut - 1] || String(urut), judul: babBaru, urutan: urut, dibuat_at: nowU, dihapus: '' });
-          }
-        } else {
-          babId = String(payload.bab_id || '');
-          if (!babs.some(function (b) { return b.id === babId; })) throw err('Pilih bab atau tulis bab baru');
-        }
-      }
-      var nomor = (db.KomitmenPasal || []).reduce(function (m, x) { return Math.max(m, num(x.nomor)); }, 0) + 1;   // nomor tidak dipakai ulang
-      var rnd = Math.random().toString(36).slice(2, 8);
-      var pid2 = 'p-' + rnd, sid = 'sah-' + rnd;
-      store.upsert('Pengesahan', { id: sid, judul: 'Usulan Pasal ' + nomor, jenis: 'tunggal', evaluasi_id: '', isi_hash: '', status: 'menunggu', dibuat_at: nowU });
-      store.upsert('KomitmenVersi', { id: pid2 + '-v1', pasal_id: pid2, versi: 1, isi_ayat: JSON.stringify(ayat), alasan: String(payload.alasan || '').trim(),
-        jenis: 'baru', sumber: 'luar_evaluasi', evaluasi_id: '', pengesahan_id: sid, status: 'usulan', berlaku_sejak: '', dibuat_oleh: user.id, dibuat_at: nowU });
-      store.upsert('KomitmenPasal', { id: pid2, nomor: nomor, bab_id: babId, tipe: tipe, judul: judul, kata_kunci: listDari(payload.kata_kunci).join(', '),
-        sumber_asal: 'app', rujukan_asli: '', terkunci: false, status: 'usulan', versi_berlaku_id: '', dibuat_oleh: user.id, dibuat_at: nowU, diubah_at: nowU, dihapus: '' });
-      return { pasal_id: pid2, nomor: nomor, pengesahan_id: sid };
-    }
     // Tarik usulan pasal baru yang belum disahkan (belum pernah berlaku → boleh dihapus dari daftar).
     if (action === 'komitmen.tarik_usulan') {
       var pu = byId(db.KomitmenPasal || [])[String(payload.pasal_id || '')];
@@ -974,12 +974,12 @@ var KantongCore = (function () {
     var pasalMap = byId(db.KomitmenPasal || []);
     function ambilPasal(id) {
       var p = pasalMap[String(id || '')];
-      if (!p || p.dihapus) throw err('Pasal tidak ditemukan');
+      if (!p || p.dihapus) throw err('Bahasan tidak ditemukan');
       return p;
     }
     function cekBelumAdaUsulan(p) {
       var ada = (db.KomitmenVersi || []).some(function (v) { return v.pasal_id === p.id && v.status === 'usulan'; });
-      if (ada) throw err('Pasal ' + p.nomor + ' masih punya usulan yang menunggu tanda tangan');
+      if (ada) throw err('“' + p.judul + '” masih punya usulan yang belum disahkan');
     }
     function lembarBaru(judul) {
       var sid = 'sah-' + Math.random().toString(36).slice(2, 8);
@@ -991,45 +991,185 @@ var KantongCore = (function () {
       return byId(vs)[p.versi_berlaku_id] || terakhir(sortBy(vs, 'versi'), function (v) { return v.status === 'berlaku'; });
     }
     function versiBerikut(p) { return (db.KomitmenVersi || []).filter(function (v) { return v.pasal_id === p.id; }).reduce(function (m, v) { return Math.max(m, num(v.versi)); }, 0) + 1; }
-    function wajibAlasan(a) { a = String(a || '').trim(); if (!a) throw err('Alasan wajib diisi (1 kalimat cukup)'); return a; }
+    // isi bahasan: satu teks (boleh beberapa paragraf) → disimpan sebagai satu elemen; data lama berupa daftar ayat tetap diterima
+    function isiDari(o) {
+      if (o && o.isi != null && String(o.isi).trim()) return [String(o.isi).replace(/\r/g, '').trim()];
+      return ayatDari(o && o.ayat).map(function (a) { return a.trim(); }).filter(Boolean);
+    }
+    function pasalBaru(tipe, judul, isi, babId, kunci, at) {
+      var nomor = (db.KomitmenPasal || []).reduce(function (m, x) { return Math.max(m, num(x.nomor)); }, 0) + 1;   // nomor internal, tidak dipakai ulang
+      var pid = 'p-' + Math.random().toString(36).slice(2, 8);
+      store.upsert('KomitmenVersi', { id: pid + '-v1', pasal_id: pid, versi: 1, isi_ayat: JSON.stringify(isi), alasan: '',
+        jenis: 'baru', sumber: 'luar_evaluasi', evaluasi_id: '', pengesahan_id: '', status: 'usulan', berlaku_sejak: '', dibuat_oleh: user.id, dibuat_at: at });
+      var row = { id: pid, nomor: nomor, bab_id: babId || '', tipe: tipe, judul: judul, kata_kunci: kunci || '',
+        sumber_asal: 'app', rujukan_asli: '', terkunci: false, status: 'usulan', versi_berlaku_id: '', dibuat_oleh: user.id, dibuat_at: at, diubah_at: at, dihapus: '' };
+      store.upsert('KomitmenPasal', row); db.KomitmenPasal = (db.KomitmenPasal || []).concat([row]); pasalMap[pid] = row;
+      return { pasal_id: pid, nomor: nomor };
+    }
+    // definisi (catatan kaki): istilah + arti. Istilah yang sudah ada & artinya beda → usulan perubahan definisi itu.
+    function cekDefinisi(list) {
+      var out = [], lihat = {};
+      [].concat(list || []).forEach(function (d) {
+        var ist = String((d && (d.istilah || d.judul)) || '').trim(), arti = String((d && (d.arti || d.isi)) || '').replace(/\r/g, '').trim();
+        if (!ist && !arti) return;
+        if (!ist) throw err('Istilah definisi wajib diisi');
+        if (!arti) throw err('Arti untuk “' + ist + '” wajib diisi');
+        if (ist.length > 120) throw err('Istilah maksimal 120 huruf');
+        var key = normCari(ist);
+        if (lihat[key]) throw err('Istilah “' + ist + '” ditulis dua kali');
+        lihat[key] = 1;
+        var ada = (db.KomitmenPasal || []).filter(function (p) { return !p.dihapus && p.tipe === 'definisi' && p.status !== 'dicabut' && normCari(p.judul) === key; })[0];
+        if (ada) {
+          if (ada.status === 'usulan') throw err('Definisi “' + ist + '” sudah ada di daftar usulan');
+          if (bool(ada.terkunci)) throw err('“' + ist + '” sudah didefinisikan di perjanjian pranikah');
+          var lamaD = versiBerlaku(ada);
+          if (lamaD && JSON.stringify(ayatDari(lamaD.isi_ayat)) === JSON.stringify([arti])) return;   // sama persis: tidak perlu usulan
+          cekBelumAdaUsulan(ada);
+        }
+        out.push({ istilah: ist, arti: arti, ada: ada || null });
+      });
+      return out;
+    }
+    function usulDefinisi(d, at) {
+      if (!d.ada) return pasalBaru('definisi', d.istilah, [d.arti], '', '', at);
+      var vno = versiBerikut(d.ada);
+      store.upsert('KomitmenVersi', { id: d.ada.id + '-v' + vno, pasal_id: d.ada.id, versi: vno, isi_ayat: JSON.stringify([d.arti]), alasan: '',
+        jenis: 'ubah', sumber: 'luar_evaluasi', evaluasi_id: '', pengesahan_id: '', status: 'usulan', berlaku_sejak: '', dibuat_oleh: user.id, dibuat_at: at });
+      return { pasal_id: d.ada.id, nomor: num(d.ada.nomor) };
+    }
 
+    // Usul bahasan baru: beberapa topik sekaligus (judul + isi) + definisi untuk catatan kaki. Semua berstatus Usulan,
+    // disahkan lewat Pengesahan sekaligus (pengesahan.mulai). Data lama {tipe, judul, ayat} tetap diterima.
+    if (action === 'komitmen.usul_baru') {
+      var nowU = String(nowIso || new Date().toISOString());
+      var topik = payload.topik ? [].concat(payload.topik) : [{ tipe: payload.tipe, judul: payload.judul, isi: payload.isi, ayat: payload.ayat, bab_id: payload.bab_id, kata_kunci: payload.kata_kunci }];
+      var defs = [].concat(payload.definisi || []);
+      topik.forEach(function (t) { [].concat(t.definisi || []).forEach(function (d) { defs.push(d); }); });
+      var siap = topik.map(function (t, i) {
+        var judul = String(t.judul || '').trim(), isi = isiDari(t);
+        var lbl = topik.length > 1 ? 'Topik ' + (i + 1) + ': ' : '';
+        if (!judul) throw err(lbl + 'Judul topik wajib diisi');
+        if (judul.length > 120) throw err(lbl + 'Judul maksimal 120 huruf');
+        if (!isi.length) throw err(lbl + 'Isi bahasan wajib diisi');
+        return { tipe: t.tipe === 'definisi' ? 'definisi' : 'kesepakatan', judul: judul, isi: isi, bab_id: String(t.bab_id || ''), kata_kunci: listDari(t.kata_kunci).join(', ') };
+      });
+      if (!siap.length) throw err('Tambahkan minimal satu topik');
+      var defSiap = cekDefinisi(defs);
+      var hasil = siap.map(function (t) { return pasalBaru(t.tipe, t.judul, t.isi, t.bab_id, t.kata_kunci, nowU); });
+      defSiap.forEach(function (d) { usulDefinisi(d, nowU); });
+      return { pasal_id: hasil[0].pasal_id, nomor: hasil[0].nomor, pasal: hasil, definisi: defSiap.length };
+    }
+    // Cabut: langsung berlaku tanpa TTD, pasangan diberi notifikasi (HP lewat api.mjs + penanda di app).
+    if (action === 'komitmen.cabut') {
+      var pc = ambilPasal(payload.pasal_id);
+      if (bool(pc.terkunci)) throw err('Teks pranikah tidak bisa dicabut');
+      if (pc.status !== 'berlaku') throw err('Hanya bahasan yang berlaku yang bisa dicabut');
+      var lamaC = versiBerlaku(pc), vc = versiBerikut(pc);
+      (db.KomitmenVersi || []).forEach(function (x) {   // usulan perubahan yang masih ada ikut batal
+        if (x.pasal_id === pc.id && (x.status === 'usulan' || x.status === 'ditunda')) { x.status = 'dihapus'; x.pengesahan_id = ''; store.upsert('KomitmenVersi', x); }
+      });
+      if (lamaC) { lamaC.status = 'digantikan'; store.upsert('KomitmenVersi', lamaC); }
+      var idC = pc.id + '-v' + vc;
+      store.upsert('KomitmenVersi', { id: idC, pasal_id: pc.id, versi: vc, isi_ayat: lamaC ? lamaC.isi_ayat : '[]', alasan: String(payload.alasan || '').trim(),
+        jenis: 'cabut', sumber: 'luar_evaluasi', evaluasi_id: '', pengesahan_id: '', status: 'berlaku', berlaku_sejak: now, dibuat_oleh: user.id, dibuat_at: now });
+      pc.status = 'dicabut'; pc.versi_berlaku_id = idC; pc.diubah_at = now; store.upsert('KomitmenPasal', pc);
+      var ke = (db.Users || []).filter(function (x) { return x.id !== user.id; }).map(function (x) { return x.id; });
+      return { pasal_id: pc.id, nomor: num(pc.nomor),
+        notif: { ke: ke, title: (user.nama || 'Pasanganmu') + ' mencabut kesepakatan', body: '“' + pc.judul + '” sudah tidak berlaku.', tag: 'komitmen-cabut-' + pc.id, url: 'komitmen/#p/' + num(pc.nomor) } };
+    }
+    // Kembalikan bahasan yang dicabut (siapa pun dari pasangan) selama belum dihapus dari daftar
+    if (action === 'komitmen.batal_cabut') {
+      var pb = ambilPasal(payload.pasal_id);
+      if (pb.status !== 'dicabut') throw err('Bahasan ini tidak sedang dicabut');
+      var vsB = sortBy((db.KomitmenVersi || []).filter(function (v) { return v.pasal_id === pb.id; }), 'versi');
+      var cab = terakhir(vsB, function (v) { return v.jenis === 'cabut' && v.status === 'berlaku'; });
+      var balik = terakhir(vsB, function (v) { return v.jenis !== 'cabut' && (v.status === 'digantikan' || v.status === 'berlaku'); });
+      if (!balik) throw err('Isi sebelum dicabut tidak ditemukan');
+      if (cab) { cab.status = 'dihapus'; store.upsert('KomitmenVersi', cab); }
+      balik.status = 'berlaku'; store.upsert('KomitmenVersi', balik);
+      pb.status = 'berlaku'; pb.versi_berlaku_id = balik.id; pb.diubah_at = now; store.upsert('KomitmenPasal', pb);
+      return { pasal_id: pb.id, nomor: num(pb.nomor) };
+    }
+    // Hapus dari daftar: hanya yang sudah dicabut. Data tetap di database, tidak tampil di app.
+    if (action === 'komitmen.hapus_dicabut') {
+      var ph2 = ambilPasal(payload.pasal_id);
+      if (ph2.status !== 'dicabut') throw err('Hanya bahasan yang sudah dicabut yang bisa dihapus dari daftar');
+      ph2.dihapus = now; ph2.diubah_at = now; store.upsert('KomitmenPasal', ph2);
+      return { pasal_id: ph2.id };
+    }
     if (action === 'komitmen.usul_ubah' || action === 'komitmen.usul_cabut') {
       var cabutkah = action === 'komitmen.usul_cabut';
       var pp = ambilPasal(payload.pasal_id);
-      if (bool(pp.terkunci)) throw err('Pasal pranikah hanya bisa diberi keterangan');
+      if (bool(pp.terkunci)) throw err('Teks pranikah hanya bisa diberi keterangan');
       if (pp.status !== 'berlaku') throw err(cabutkah ? 'Hanya pasal yang berlaku yang bisa dicabut' : 'Hanya pasal yang berlaku yang bisa diubah');
       cekBelumAdaUsulan(pp);
-      var alasan = wajibAlasan(payload.alasan), lama = versiBerlaku(pp);
-      var ayatU = cabutkah ? ayatDari(lama && lama.isi_ayat) : ayatDari(payload.ayat).map(function (a) { return a.trim(); }).filter(Boolean);
+      var alasan = String(payload.alasan || '').trim(), lama = versiBerlaku(pp);   // alasan opsional
+      var ayatU = cabutkah ? ayatDari(lama && lama.isi_ayat) : isiDari(payload);
+      var defU = cabutkah ? [] : cekDefinisi(payload.definisi);
       if (!cabutkah) {
-        if (!ayatU.length) throw err('Isi minimal satu ayat');
-        if (lama && JSON.stringify(ayatU) === JSON.stringify(ayatDari(lama.isi_ayat))) throw err('Isi ayat belum diubah');
+        if (!ayatU.length) throw err('Isi bahasan wajib diisi');
+        if (lama && JSON.stringify(ayatU) === JSON.stringify(ayatDari(lama.isi_ayat)) && !defU.length) throw err('Isi bahasan belum diubah');
       }
-      var sidU = lembarBaru((cabutkah ? 'Pencabutan Pasal ' : 'Perubahan Pasal ') + pp.nomor);
+      if (!cabutkah && lama && JSON.stringify(ayatU) === JSON.stringify(ayatDari(lama.isi_ayat))) {   // hanya menambah definisi
+        defU.forEach(function (d) { usulDefinisi(d, now); });
+        return { pasal_id: pp.id, nomor: num(pp.nomor), definisi: defU.length };
+      }
       var vno = versiBerikut(pp);
       store.upsert('KomitmenVersi', { id: pp.id + '-v' + vno, pasal_id: pp.id, versi: vno, isi_ayat: JSON.stringify(ayatU), alasan: alasan,
-        jenis: cabutkah ? 'cabut' : 'ubah', sumber: 'luar_evaluasi', evaluasi_id: '', pengesahan_id: sidU, status: 'usulan', berlaku_sejak: '', dibuat_oleh: user.id, dibuat_at: now });
+        jenis: cabutkah ? 'cabut' : 'ubah', sumber: 'luar_evaluasi', evaluasi_id: '', pengesahan_id: '', status: 'usulan', berlaku_sejak: '', dibuat_oleh: user.id, dibuat_at: now });
       pp.diubah_at = now; store.upsert('KomitmenPasal', pp);
-      return { pasal_id: pp.id, nomor: num(pp.nomor), pengesahan_id: sidU };
+      defU.forEach(function (d) { usulDefinisi(d, now); });
+      return { pasal_id: pp.id, nomor: num(pp.nomor), definisi: defU.length };
     }
-    if (action === 'komitmen.usul_keterangan') {
+    // Keterangan: langsung tersimpan tanpa tanda tangan; dicatat siapa & kapan. Siapa pun dari pasangan boleh menulis, mengganti, menghapus.
+    if (action === 'komitmen.keterangan_simpan' || action === 'komitmen.usul_keterangan') {
       var pk = ambilPasal(payload.pasal_id);
-      if (pk.status !== 'berlaku') throw err('Keterangan hanya untuk pasal yang berlaku');
-      var jenisK = ['baru', 'ganti', 'cabut'].indexOf(payload.jenis) >= 0 ? payload.jenis : 'baru';
-      var isiK = String(payload.isi || '').trim(), lamaK = null;
-      if (jenisK !== 'baru') {
-        lamaK = (db.KomitmenKeterangan || []).filter(function (k) { return k.id === String(payload.menggantikan_id || '') && k.pasal_id === pk.id && k.status === 'berlaku'; })[0];
+      if (pk.status !== 'berlaku') throw err('Keterangan hanya untuk bahasan yang sudah berlaku');
+      var gantiId = String(payload.ganti_id || payload.menggantikan_id || ''), lamaK = null;
+      if (gantiId) {
+        lamaK = (db.KomitmenKeterangan || []).filter(function (k) { return k.id === gantiId && k.pasal_id === pk.id && k.status === 'berlaku'; })[0];
         if (!lamaK) throw err('Keterangan yang dimaksud tidak ditemukan');
-        if ((db.KomitmenKeterangan || []).some(function (k) { return k.menggantikan_id === lamaK.id && k.status === 'usulan'; })) throw err('Keterangan ini sudah punya usulan yang menunggu');
       }
-      if (jenisK === 'cabut') isiK = String(lamaK.isi || '');
-      else if (!isiK) throw err('Isi keterangan wajib diisi');
+      if (payload.jenis === 'cabut') {   // kompatibel: usul_keterangan jenis cabut = hapus
+        if (!lamaK) throw err('Keterangan yang dimaksud tidak ditemukan');
+        lamaK.status = 'dicabut'; store.upsert('KomitmenKeterangan', lamaK);
+        return { pasal_id: pk.id, nomor: num(pk.nomor), keterangan_id: lamaK.id };
+      }
+      var isiK = String(payload.isi || '').trim();
+      if (!isiK) throw err('Isi keterangan wajib diisi');
       if (isiK.length > 2000) throw err('Keterangan maksimal 2.000 huruf');
-      var sidK = lembarBaru((jenisK === 'cabut' ? 'Pencabutan keterangan' : 'Keterangan') + ' Pasal ' + pk.nomor);
+      if (lamaK) { lamaK.status = 'digantikan'; store.upsert('KomitmenKeterangan', lamaK); }
       var kid = 'k-' + Math.random().toString(36).slice(2, 8);
-      store.upsert('KomitmenKeterangan', { id: kid, pasal_id: pk.id, isi: isiK, menggantikan_id: lamaK ? lamaK.id : '', jenis: jenisK, evaluasi_id: '',
-        pengesahan_id: sidK, status: 'usulan', berlaku_sejak: '', dibuat_oleh: user.id, dibuat_at: now });
-      return { pasal_id: pk.id, nomor: num(pk.nomor), keterangan_id: kid, pengesahan_id: sidK };
+      store.upsert('KomitmenKeterangan', { id: kid, pasal_id: pk.id, isi: isiK, menggantikan_id: lamaK ? lamaK.id : '', jenis: lamaK ? 'ganti' : 'baru', evaluasi_id: '',
+        pengesahan_id: '', status: 'berlaku', berlaku_sejak: now, dibuat_oleh: user.id, dibuat_at: now });
+      return { pasal_id: pk.id, nomor: num(pk.nomor), keterangan_id: kid };
+    }
+    if (action === 'komitmen.keterangan_hapus') {
+      var kh = (db.KomitmenKeterangan || []).filter(function (k) { return k.id === String(payload.id || '') && k.status === 'berlaku'; })[0];
+      if (!kh) throw err('Keterangan tidak ditemukan');
+      kh.status = 'dicabut'; store.upsert('KomitmenKeterangan', kh);
+      return { id: kh.id, pasal_id: kh.pasal_id };
+    }
+    // Hapus usulan (siapa pun dari pasangan). Bahasan baru ikut hilang; perubahan/pencabutan batal. Kalau ada di lembar yang
+    // sedang menunggu TTD: keluar dari lembar, TTD yang ada tetap sah (isi lembar berkurang).
+    if (action === 'komitmen.hapus_usulan') {
+      var iidH = String(payload.item_id || '');
+      var vh = (db.KomitmenVersi || []).filter(function (v) { return v.id === iidH && (v.status === 'usulan' || v.status === 'ditunda'); })[0];
+      var kuh = vh ? null : (db.KomitmenKeterangan || []).filter(function (k) { return k.id === iidH && (k.status === 'usulan' || k.status === 'ditunda'); })[0];
+      if (!vh && !kuh) throw err('Usulan tidak ditemukan');
+      var sesiH = byId(db.Pengesahan || [])[(vh || kuh).pengesahan_id];
+      var sisaSebelum = sesiH && sesiH.status === 'menunggu' && sesiH.jenis === 'sesi' ? lembarItems(db, sesiH.id) : null;
+      if (vh) {
+        vh.status = 'dihapus'; vh.pengesahan_id = ''; store.upsert('KomitmenVersi', vh);
+        var ph = pasalMap[vh.pasal_id];
+        if (ph && vh.jenis === 'baru' && ph.status === 'usulan') { ph.dihapus = now; ph.diubah_at = now; store.upsert('KomitmenPasal', ph); }
+      } else { kuh.status = 'dicabut'; kuh.pengesahan_id = ''; store.upsert('KomitmenKeterangan', kuh); }
+      if (sisaSebelum) {
+        var sisa = sisaSebelum.filter(function (x) { return x.id !== iidH; });
+        if (!sisa.length) sesiH.status = 'batal'; else if (sesiH.isi_hash) sesiH.isi_hash = hashLembar(sisa);
+        store.upsert('Pengesahan', sesiH);
+      }
+      return { item_id: iidH };
     }
     // usulan yang ditunda ("Diskusikan dulu") diajukan lagi → lembar tunggal baru
     if (action === 'komitmen.ajukan_ulang') {
@@ -1039,7 +1179,7 @@ var KantongCore = (function () {
       if (!vi && !ki) throw err('Usulan yang ditunda tidak ditemukan');
       var pa = ambilPasal((vi || ki).pasal_id);
       if (vi) cekBelumAdaUsulan(pa);
-      var sidA = lembarBaru('Usulan ulang Pasal ' + pa.nomor);
+      var sidA = lembarBaru('Usulan ulang: ' + pa.judul);
       var row = vi || ki; row.status = 'usulan'; row.pengesahan_id = sidA;
       store.upsert(vi ? 'KomitmenVersi' : 'KomitmenKeterangan', row);
       return { pasal_id: pa.id, nomor: num(pa.nomor), pengesahan_id: sidA };
@@ -1049,21 +1189,38 @@ var KantongCore = (function () {
 
   // ---------- Lembar Pengesahan & tanda tangan (brief §6) ----------
   // Item lembar = versi & keterangan berstatus usulan yang menunjuk lembar itu.
-  function lembarItems(db, sid) {
+  function itemsDari(db, fv, fk) {
     var pmap = byId(db.KomitmenPasal || []), kmap = byId(db.KomitmenKeterangan || []);
-    var vs = (db.KomitmenVersi || []).filter(function (v) { return v.pengesahan_id === sid && v.status === 'usulan'; }).map(function (v) {
+    var vs = (db.KomitmenVersi || []).filter(fv).filter(function (v) { var p = pmap[v.pasal_id]; return p && !p.dihapus; }).map(function (v) {
       var p = pmap[v.pasal_id] || {};
       var lama = v.jenis === 'baru' ? null : (db.KomitmenVersi || []).filter(function (x) { return x.pasal_id === v.pasal_id && x.status === 'berlaku'; })[0];
       return { id: v.id, jenis_item: 'versi', jenis: v.jenis, pasal_id: v.pasal_id, nomor: num(p.nomor), judul: String(p.judul || ''), tipe: String(p.tipe || ''),
+        sumber_asal: p.sumber_asal === 'pranikah' ? 'pranikah' : 'app',
         sesudah: v.jenis === 'cabut' ? [] : ayatDari(v.isi_ayat), sebelum: lama ? ayatDari(lama.isi_ayat) : [],
-        pembuka: v.jenis === 'cabut' ? '' : pembukaDari(v.isi_ayat), alasan: String(v.alasan || ''), dibuat_oleh: String(v.dibuat_oleh || '') };
+        pembuka: v.jenis === 'cabut' ? '' : pembukaDari(v.isi_ayat), alasan: String(v.alasan || ''), dibuat_oleh: String(v.dibuat_oleh || ''),
+        dibuat_at: String(v.dibuat_at || ''), pengesahan_id: String(v.pengesahan_id || '') };
     });
-    var ks = (db.KomitmenKeterangan || []).filter(function (k) { return k.pengesahan_id === sid && k.status === 'usulan'; }).map(function (k) {
+    var ks = (db.KomitmenKeterangan || []).filter(fk).map(function (k) {
       var p = pmap[k.pasal_id] || {}, lama = kmap[k.menggantikan_id];
       return { id: k.id, jenis_item: 'keterangan', jenis: k.jenis, pasal_id: k.pasal_id, nomor: num(p.nomor), judul: String(p.judul || ''), tipe: String(p.tipe || ''),
-        sesudah: k.jenis === 'cabut' ? [] : [String(k.isi || '')], sebelum: lama ? [String(lama.isi || '')] : [], alasan: '', dibuat_oleh: String(k.dibuat_oleh || '') };
+        sumber_asal: p.sumber_asal === 'pranikah' ? 'pranikah' : 'app',
+        sesudah: k.jenis === 'cabut' ? [] : [String(k.isi || '')], sebelum: lama ? [String(lama.isi || '')] : [], alasan: '', dibuat_oleh: String(k.dibuat_oleh || ''),
+        dibuat_at: String(k.dibuat_at || ''), pengesahan_id: String(k.pengesahan_id || '') };
     });
     return vs.concat(ks).sort(function (a, b) { return a.nomor - b.nomor; });
+  }
+  // Item lembar = versi & keterangan berstatus usulan yang menunjuk lembar itu.
+  function lembarItems(db, sid) {
+    return itemsDari(db, function (v) { return v.pengesahan_id === sid && v.status === 'usulan'; }, function (k) { return k.pengesahan_id === sid && k.status === 'usulan'; });
+  }
+  // Semua usulan yang belum disahkan (termasuk yang dulu ditunda / ada di lembar model lama)
+  function usulanItems(db) {
+    var aktif = function (r) { return r.status === 'usulan' || r.status === 'ditunda'; };
+    return itemsDari(db, aktif, aktif);
+  }
+  function tglPendek(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')), B = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return m ? (+m[3]) + ' ' + B[+m[2] - 1] + ' ' + m[1] : '';
   }
   // "sidik jari" isi lembar (FNV-1a 32-bit): isi berubah → hash beda → TTD lama batal
   function hashLembar(items) {
@@ -1088,11 +1245,74 @@ var KantongCore = (function () {
   }
   function pengesahanAksi(store, db, user, action, payload, nowIso) {
     var now = String(nowIso || new Date().toISOString());
+    var slotKu = slotTtd(user), slotLain = slotKu === 'riki' ? 'febie' : 'riki';
+    // Pengesahan sekaligus: pilih usulan, langsung TTD → lembar 'sesi' menunggu TTD pasangan.
+    if (action === 'pengesahan.mulai') {
+      var ids = [].concat(payload.item_ids || []).map(String);
+      if (!ids.length) throw err('Pilih minimal satu usulan');
+      var sesiAktif = {}; (db.Pengesahan || []).forEach(function (x) { if (x.status === 'menunggu' && x.jenis === 'sesi') sesiAktif[x.id] = 1; });
+      var pool = byId(usulanItems(db));
+      var pilih = ids.map(function (id) {
+        var it = pool[id];
+        if (!it) throw err('Usulan tidak ditemukan. Muat ulang daftar.');
+        if (sesiAktif[it.pengesahan_id]) throw err('“' + it.judul + '” sudah ada di lembar yang menunggu tanda tangan');
+        return it;
+      });
+      var ttd = cekTtdPath(payload.ttd);
+      var sid = 'sah-' + Math.random().toString(36).slice(2, 8);
+      var vmap = byId(db.KomitmenVersi || []), kmap = byId(db.KomitmenKeterangan || []);
+      pilih.forEach(function (it) {
+        var row = it.jenis_item === 'versi' ? vmap[it.id] : kmap[it.id];
+        row.status = 'usulan'; row.pengesahan_id = sid; store.upsert(it.jenis_item === 'versi' ? 'KomitmenVersi' : 'KomitmenKeterangan', row);
+      });
+      var lembarBaru = { id: sid, judul: 'Pengesahan ' + tglPendek(now), jenis: 'sesi', evaluasi_id: '', isi_hash: '', status: 'menunggu', dibuat_at: now,
+        ttd_riki: '', ttd_riki_at: '', ttd_febie: '', ttd_febie_at: '' };
+      lembarBaru['ttd_' + slotKu] = ttd; lembarBaru['ttd_' + slotKu + '_at'] = now;
+      lembarBaru.isi_hash = hashLembar(lembarItems(db, sid));
+      store.upsert('Pengesahan', lembarBaru);
+      return { id: sid, status: 'menunggu', sah: false, jumlah: pilih.length };
+    }
     var s = byId(db.Pengesahan || [])[String(payload.id || '')];
     if (!s) throw err('Lembar pengesahan tidak ditemukan');
     if (action === 'pengesahan.get') return lembarView(db, s, user);
     if (s.status !== 'menunggu') throw err(s.status === 'sah' ? 'Lembar ini sudah sah' : 'Lembar ini sudah dibatalkan');
     var items = lembarItems(db, s.id), hash = hashLembar(items);
+    // Kurangi isi lembar: yang tidak dipilih keluar ke lembar baru yang membawa TTD yang sudah ada (cukup TTD pasangan nanti).
+    // TTD di lembar ini tetap sah karena isinya hanya berkurang. Menambah isi tidak bisa: buat lembar baru.
+    function kurangi(keep) {
+      var ada = {}; items.forEach(function (i) { ada[i.id] = 1; });
+      keep.forEach(function (id) { if (!ada[id]) throw err('Usulan tambahan tidak bisa masuk lembar yang sudah ditandatangani. Sahkan lewat lembar baru.'); });
+      if (!keep.length) throw err('Pilih minimal satu usulan');
+      var keluar = items.filter(function (i) { return keep.indexOf(i.id) < 0; });
+      if (!keluar.length) return;
+      var punyaTtd = !!(s.ttd_riki || s.ttd_febie);
+      var sid2 = punyaTtd ? 'sah-' + Math.random().toString(36).slice(2, 8) : '';
+      var vmap = byId(db.KomitmenVersi || []), kmap = byId(db.KomitmenKeterangan || []);
+      keluar.forEach(function (it) {
+        var row = it.jenis_item === 'versi' ? vmap[it.id] : kmap[it.id];
+        row.pengesahan_id = sid2; store.upsert(it.jenis_item === 'versi' ? 'KomitmenVersi' : 'KomitmenKeterangan', row);
+      });
+      if (punyaTtd) store.upsert('Pengesahan', { id: sid2, judul: s.judul, jenis: 'sesi', evaluasi_id: '', status: 'menunggu', dibuat_at: now,
+        ttd_riki: s.ttd_riki || '', ttd_riki_at: s.ttd_riki_at || '', ttd_febie: s.ttd_febie || '', ttd_febie_at: s.ttd_febie_at || '',
+        isi_hash: hashLembar(lembarItems(db, sid2)) });
+      items = lembarItems(db, s.id); hash = hashLembar(items);
+      if (s.isi_hash) s.isi_hash = hash;
+    }
+    if (action === 'pengesahan.atur') {
+      if (String(payload.isi_hash || '') !== hash) throw err('Isi lembar berubah. Muat ulang lalu baca lagi.');
+      kurangi([].concat(payload.item_ids || []).map(String));
+      store.upsert('Pengesahan', s);
+      return { id: s.id, status: s.status, jumlah: items.length };
+    }
+    if (action === 'pengesahan.batal') {   // batalkan lembar: semua isinya kembali jadi usulan, TTD dibuang
+      var vb = byId(db.KomitmenVersi || []), kb = byId(db.KomitmenKeterangan || []);
+      items.forEach(function (it) {
+        var row = it.jenis_item === 'versi' ? vb[it.id] : kb[it.id];
+        row.pengesahan_id = ''; store.upsert(it.jenis_item === 'versi' ? 'KomitmenVersi' : 'KomitmenKeterangan', row);
+      });
+      s.status = 'batal'; store.upsert('Pengesahan', s);
+      return { id: s.id, status: s.status };
+    }
     if (action === 'pengesahan.defer') {   // "Diskusikan dulu": item keluar dari lembar, TTD yang ada batal
       var iid = String(payload.item_id || '');
       var v = (db.KomitmenVersi || []).filter(function (x) { return x.id === iid && x.pengesahan_id === s.id && x.status === 'usulan'; })[0];
@@ -1108,7 +1328,9 @@ var KantongCore = (function () {
     if (action === 'pengesahan.sign') {
       if (!items.length) throw err('Lembar ini kosong');
       if (String(payload.isi_hash || '') !== hash) throw err('Isi lembar berubah. Muat ulang lalu baca lagi sebelum tanda tangan.');
-      var slot = slotTtd(user), lain = slot === 'riki' ? 'febie' : 'riki';
+      var slot = slotKu, lain = slotLain;
+      if (s.jenis === 'sesi' && s['ttd_' + slot] && !(s.isi_hash && s.isi_hash !== hash)) throw err('Kamu sudah tanda tangan. Menunggu pasanganmu.');
+      if (payload.item_ids) kurangi([].concat(payload.item_ids).map(String));
       if (payload.slot && payload.slot !== slot) throw err('Kamu hanya bisa mengisi kotak tanda tanganmu sendiri');
       if (s.isi_hash && s.isi_hash !== hash) { s['ttd_' + lain] = ''; s['ttd_' + lain + '_at'] = ''; }   // TTD pasangan untuk isi lama → batal
       s['ttd_' + slot] = cekTtdPath(payload.ttd); s['ttd_' + slot + '_at'] = now; s.isi_hash = hash;
@@ -1169,7 +1391,7 @@ var KantongCore = (function () {
   // ---------- Siklus (catatan haid) ----------
   // Pemilik = user 'istri' (rumah tangga 1); rumah tangga lain: anggota pertama (bukan master). Aturan baca/tulis dijalankan di sini (server), bukan hanya di tampilan:
   //  * pemilik : baca + tulis semua catatannya.
-  //  * pasangan: baca JADWAL hanya kalau Siklus aktif & jadwal dibagikan; catatan hanya kalau catatan juga dibagikan.
+  //  * pasangan: baca SELURUH Siklus (jadwal, perkiraan, catatan, aliran, gejala, mood) hanya kalau Siklus aktif & "bagikan" nyala (bawaan nyala); mati = tidak melihat apa pun.
   //  * tiap user memilih sendiri Siklus ditampilkan atau tidak di app-nya (tampil).
   var SIKLUS_PEMILIK = 'istri';
   function siklusPemilik(db) {
@@ -1182,7 +1404,33 @@ var KantongCore = (function () {
     return anggota ? anggota.id : SIKLUS_PEMILIK;
   }
   var SIKLUS_VERSI_TEKS = 1;        // naikkan kalau teks privasi berubah -> pemilik diminta setuju ulang
-  var SK = { NORMAL_MIN: 21, NORMAL_MAX: 35, BAKU_SIKLUS: 28, BAKU_DURASI: 5, JUMLAH: 6, RENTANG: 2, MAKS_DURASI: 15, CATATAN_MAKS: 300 };
+  var SK = { NORMAL_MIN: 21, NORMAL_MAX: 35, BAKU_SIKLUS: 28, BAKU_DURASI: 5, JUMLAH: 6, RENTANG: 2, MAKS_DURASI: 15, CATATAN_MAKS: 300,
+    // jenis catatan harian (acuan: Flo & Clue): aliran 1 pilihan/hari; gejala & mood boleh lebih dari satu
+    ALIRAN: [['bercak', 'Bercak'], ['ringan', 'Ringan'], ['sedang', 'Sedang'], ['deras', 'Deras'], ['gumpalan', 'Gumpalan']],
+    GEJALA: [['kram', 'Kram perut'], ['sakit_kepala', 'Sakit kepala'], ['nyeri_punggung', 'Nyeri punggung'], ['kembung', 'Kembung'], ['mual', 'Mual'],
+      ['payudara', 'Payudara nyeri'], ['jerawat', 'Jerawat'], ['lelah', 'Lelah'], ['pusing', 'Pusing'], ['nafsu_makan', 'Nafsu makan naik']],
+    MOOD: [['senang', 'Senang'], ['tenang', 'Tenang'], ['sensitif', 'Sensitif'], ['cemas', 'Cemas'], ['sedih', 'Sedih'], ['mudah_marah', 'Mudah marah']] };
+  function skIds(arr) { return arr.map(function (x) { return x[0]; }); }
+  function skBacaHarian(v) {
+    if (v && typeof v === 'object') return v;
+    try { var o = JSON.parse(String(v || '')); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+  }
+  // rapikan catatan harian; strict = lempar error kalau ada isi tak dikenal / di luar rentang, tidak strict = buang diam-diam
+  function skCleanHarian(input, mulai, akhir, today, strict) {
+    var src = skBacaHarian(input), out = {}, maks = akhir || addDays(mulai, SK.MAKS_DURASI - 1);
+    Object.keys(src).sort().forEach(function (d) {
+      var e = src[d] || {};
+      if (!isDate(d) || d < mulai || d > maks || d > today) { if (strict) throw err('Tanggal catatan harian di luar masa haid'); return; }
+      var a = String(e.a || ''), m = String(e.m || ''), g = Array.isArray(e.g) ? e.g.map(String) : [];
+      if (strict && ((a && skIds(SK.ALIRAN).indexOf(a) < 0) || (m && skIds(SK.MOOD).indexOf(m) < 0) ||
+        g.some(function (x) { return skIds(SK.GEJALA).indexOf(x) < 0; }))) throw err('Pilihan catatan harian tidak dikenal');
+      if (skIds(SK.ALIRAN).indexOf(a) < 0) a = '';
+      if (skIds(SK.MOOD).indexOf(m) < 0) m = '';
+      g = g.filter(function (x, i) { return skIds(SK.GEJALA).indexOf(x) >= 0 && g.indexOf(x) === i; });
+      if (a || m || g.length) out[d] = { a: a, g: g, m: m };
+    });
+    return out;
+  }
   // rentang siklus dewasa yang umum 21–35 hari (ACOG; Cleveland Clinic)
   function skSelisih(a, b) {   // jumlah hari dari a ke b
     var pa = a.split('-'), pb = b.split('-');
@@ -1260,7 +1508,7 @@ var KantongCore = (function () {
     return h < SK.NORMAL_MIN || h > SK.NORMAL_MAX ? h : 0;
   }
   var Siklus = { K: SK, selisih: skSelisih, urut: skUrut, jarak: skJarak, ringkas: skRingkas, akhir: skAkhir, perkiraan: skPerkiraan,
-    tanda: skTanda, catatanDi: skCatatanDi, berjalan: skBerjalan, jarakAneh: skJarakAneh };
+    tanda: skTanda, catatanDi: skCatatanDi, berjalan: skBerjalan, jarakAneh: skJarakAneh, bacaHarian: skBacaHarian };
 
   function siklusAturDari(db, uid) {
     var a = byId(db.SiklusAtur || [])[uid];
@@ -1274,14 +1522,14 @@ var KantongCore = (function () {
     var ap = siklusAturDari(db, pemilik), aku = siklusAturDari(db, user.id);
     var u = (db.Users || []).filter(function (x) { return x.id === pemilik; })[0];
     var aktif = ap.aktif && ap.versi_teks >= SIKLUS_VERSI_TEKS;
-    var jadwal = milikku || (aktif && ap.bagikan_jadwal), catatan = milikku || (jadwal && ap.bagikan_catatan);
+    var jadwal = milikku || (aktif && ap.bagikan_jadwal), catatan = jadwal;   // satu saklar: dibagikan = semuanya terlihat
     var rows = !jadwal ? [] : skUrut((db.Siklus || []).filter(function (r) { return r.pemilik === pemilik; })).map(function (r) {
-      return { id: r.id, mulai: r.mulai, akhir: r.akhir || '', abaikan_jarak: bool(r.abaikan_jarak), catatan: catatan ? (r.catatan || '') : '' };
+      return { id: r.id, mulai: r.mulai, akhir: r.akhir || '', abaikan_jarak: bool(r.abaikan_jarak), catatan: catatan ? (r.catatan || '') : '', harian: catatan ? skBacaHarian(r.harian) : {} };
     });
     var v = { peran: milikku ? 'pemilik' : 'pembaca', pemilik: { id: pemilik, nama: u ? u.nama : 'Istri', ada: !!u }, tampil: aku.tampil, versi_wajib: SIKLUS_VERSI_TEKS, siklus: rows };
     if (milikku) {
-      v.aktif = aktif; v.bagikan_jadwal = ap.bagikan_jadwal; v.bagikan_catatan = ap.bagikan_catatan; v.setuju_at = ap.setuju_at; v.versi_teks = ap.versi_teks;
-    } else { v.dibagikan = !!jadwal; v.catatan_dibagikan = !!(jadwal && ap.bagikan_catatan); }
+      v.aktif = aktif; v.bagikan_jadwal = ap.bagikan_jadwal; v.bagikan_catatan = ap.bagikan_jadwal; v.setuju_at = ap.setuju_at; v.versi_teks = ap.versi_teks;
+    } else { v.dibagikan = !!jadwal; v.catatan_dibagikan = !!jadwal; }
     return v;
   }
   function siklusSimpanAtur(store, db, uid, ubah, nowIso) {
@@ -1304,7 +1552,7 @@ var KantongCore = (function () {
       if ('tampil' in payload) ubah.tampil = bool(payload.tampil);
       ['aktif', 'bagikan_jadwal', 'bagikan_catatan', 'setuju'].forEach(function (k) { if (k in payload) hanyaPemilik(); });
       if ('bagikan_jadwal' in payload) ubah.bagikan_jadwal = bool(payload.bagikan_jadwal);
-      if ('bagikan_catatan' in payload) ubah.bagikan_catatan = bool(payload.bagikan_catatan);
+      if ('bagikan_jadwal' in payload) ubah.bagikan_catatan = bool(payload.bagikan_jadwal);   // kolom lama dipertahankan, ikut saklar bagikan
       if (payload.setuju) {
         if (num(payload.setuju) < SIKLUS_VERSI_TEKS) throw err('Teks privasi sudah diperbarui. Baca dan setujui lagi.');
         ubah.setuju_at = nowIso; ubah.versi_teks = num(payload.setuju);
@@ -1341,8 +1589,9 @@ var KantongCore = (function () {
         if (o.mulai === mulai) throw err('Sudah ada catatan yang mulai di tanggal itu');
         if (mulai <= (o.akhir || o.mulai) && ujung >= o.mulai) throw err('Tanggalnya bertabrakan dengan catatan lain');
       });
+      var harian = payload.harian === undefined ? skCleanHarian(ex ? ex.harian : '', mulai, akhir, today, false) : skCleanHarian(payload.harian, mulai, akhir, today, true);
       store.upsert('Siklus', { id: id, pemilik: pemilik, mulai: mulai, akhir: akhir, abaikan_jarak: bool(payload.abaikan_jarak), catatan: cat,
-        dibuat: ex ? ex.dibuat : nowIso, diubah: nowIso, dihapus: '' });
+        dibuat: ex ? ex.dibuat : nowIso, diubah: nowIso, dihapus: '', harian: JSON.stringify(harian) });
       db.Siklus = store.all('Siklus');
       return siklusView(db, user);
     }
@@ -1350,7 +1599,7 @@ var KantongCore = (function () {
       hanyaPemilik();
       var h = byId(db.Siklus || [])[String(payload.id || '')];
       if (h && h.pemilik === pemilik && !h.dihapus) {
-        store.upsert('Siklus', { id: h.id, pemilik: pemilik, mulai: '', akhir: '', abaikan_jarak: false, catatan: '', dibuat: h.dibuat, diubah: nowIso, dihapus: nowIso });
+        store.upsert('Siklus', { id: h.id, pemilik: pemilik, mulai: '', akhir: '', abaikan_jarak: false, catatan: '', dibuat: h.dibuat, diubah: nowIso, dihapus: nowIso, harian: '' });
         db.Siklus = store.all('Siklus');
       }
       return siklusView(db, user);
@@ -1358,7 +1607,7 @@ var KantongCore = (function () {
     if (action === 'siklus.hapus_semua') {
       hanyaPemilik();
       hidup.forEach(function (r) {
-        store.upsert('Siklus', { id: r.id, pemilik: pemilik, mulai: '', akhir: '', abaikan_jarak: false, catatan: '', dibuat: r.dibuat, diubah: nowIso, dihapus: nowIso });
+        store.upsert('Siklus', { id: r.id, pemilik: pemilik, mulai: '', akhir: '', abaikan_jarak: false, catatan: '', dibuat: r.dibuat, diubah: nowIso, dihapus: nowIso, harian: '' });
       });
       db.Siklus = store.all('Siklus');
       siklusSimpanAtur(store, db, pemilik, { aktif: false, bagikan_jadwal: true, bagikan_catatan: false, setuju_at: '', versi_teks: 0 }, nowIso);
@@ -1984,6 +2233,660 @@ var KantongCore = (function () {
 
   // ---------- API handler (dipakai server & mode demo) ----------
   // store: { all(table) -> array, upsert(table, obj) -> obj, calendar?: { upsert, remove } }
+  // =====================================================================================================
+  // ---------- Kantong Mini & Brangkas (claude/kantong-mini-brangkas-brief.md) ----------
+  // Fitur tambahan dengan tabel sendiri; aksi km.* dan brangkas.*. Tidak mengubah tabel/aksi lama.
+  // Hubungan ke dompet asli HANYA lewat baris Transfer ke "kantong virtual" (VK_KM + id, VK_BRANGKAS) yang tidak ada
+  // di tabel Kantong. Akibatnya (tanpa mengubah computeSaldo/summarize): saldo dompet berubah, tapi bukan
+  // pengeluaran/pemasukan, tidak memakai budget, dan tampil sebagai "Transfer keluar/masuk (tidak dihitung)".
+  //  * keluar dari dompet: buku = buku kantong asal, kantong = kantong asli, kantong_tujuan = virtual
+  //  * masuk ke dompet:    buku = '' (bukan milik buku mana pun), kantong = virtual, kantong_tujuan = kantong asli
+  // Baris dompet ini bertanda sumber 'km' / 'brangkas' dan hanya bisa diubah lewat fiturnya.
+  // Keuntungan pencairan Brangkas = Pemasukan kategori sistem "Hasil investasi" (dihitung sebagai pemasukan).
+  var VK_KM = 'km:', VK_BRANGKAS = 'brangkas';
+  var SUMBER_FITUR = { km: 'Kantong Mini', brangkas: 'Brangkas' };
+  function isVirtual(kid) { kid = String(kid || ''); return kid === VK_BRANGKAS || kid.indexOf(VK_KM) === 0; }
+  function idSah(id) { id = String(id || ''); if (!/^[A-Za-z0-9_-]{4,60}$/.test(id)) throw err('ID tidak valid'); return id; }
+  function nominalSah(v, nama) {
+    var n = Math.round(num(v));
+    if (!(n > 0) || n > 1e13) throw err((nama || 'Nominal') + ' harus lebih dari 0');
+    return n;
+  }
+  function tanggalSah(v, today) { var t = String(v || today); if (!isDate(t)) throw err('Tanggal tidak valid'); return t; }
+  function teks(v, max) { return String(v == null ? '' : v).trim().slice(0, max || 120); }
+  function jsonDari(v, cadangan) {
+    if (v && typeof v === 'object') return v;
+    try { var o = JSON.parse(String(v || '')); return o && typeof o === 'object' ? o : cadangan; } catch (e) { return cadangan; }
+  }
+  function aktifFitur(store, id) {
+    if (!fiturAktif(store.fitur || null, id)) throw err('Fitur ' + (id === 'brangkas' ? 'Brangkas' : 'Kantong Mini') + ' tidak aktif');
+  }
+
+  // Kantong asli (bukan virtual) yang boleh dipakai user untuk transfer. pribadiSaja = hanya buku pribadinya sendiri.
+  function kantongDompet(db, user, kid, pribadiSaja) {
+    var k = byId(db.Kantong)[String(kid || '')];
+    if (!k) throw err('Pilih kantong dompet');
+    if (!bool(k.aktif)) throw err('Kantong "' + k.nama + '" nonaktif');
+    if (!canWrite(db, user, k.buku)) throw err('Kamu tidak bisa memakai kantong "' + k.nama + '"');
+    if (pribadiSaja && k.buku !== user.buku) throw err('Brangkas Sendiri hanya terhubung ke dompet pribadimu');
+    return k;
+  }
+  // Tulis / perbarui baris Transfer dompet <-> kantong virtual. o: { id, tanggal, nominal, kantong, keluar, vk, keterangan, sumber }
+  function tulisTxVirtual(store, db, user, o, nowIso) {
+    var ex = byId(db.Transaksi)[o.id];
+    var k = byId(db.Kantong)[o.kantong];
+    var row = { id: o.id, tanggal: o.tanggal, tipe: 'Transfer', nominal: o.nominal,
+      buku: o.keluar ? k.buku : '', kategori: '', kantong: o.keluar ? k.id : o.vk, kantong_tujuan: o.keluar ? o.vk : k.id,
+      keterangan: String(o.keterangan || '').slice(0, 200), reimburse: false, oleh: ex ? ex.oleh : user.id, sumber: o.sumber,
+      dibuat: ex ? ex.dibuat : nowIso, diubah: nowIso, dihapus: '', terbayar: '', tx_balik: '' };
+    store.upsert('Transaksi', row);
+    db.Transaksi = db.Transaksi.filter(function (t) { return t.id !== row.id; }).concat([row]);
+    return row;
+  }
+  // Pemasukan "Hasil investasi" (keuntungan pencairan / kupon)
+  function tulisHasilInvestasi(store, db, user, o, nowIso) {
+    ensureKategoriHasilInvestasi(store, db);
+    var ex = byId(db.Transaksi)[o.id];
+    var k = byId(db.Kantong)[o.kantong];
+    var row = { id: o.id, tanggal: o.tanggal, tipe: 'Pemasukan', nominal: o.nominal, buku: k.buku, kategori: KAT_HASIL_INVESTASI,
+      kantong: k.id, kantong_tujuan: '', keterangan: String(o.keterangan || '').slice(0, 200), reimburse: false,
+      oleh: ex ? ex.oleh : user.id, sumber: 'brangkas', dibuat: ex ? ex.dibuat : nowIso, diubah: nowIso, dihapus: '', terbayar: '', tx_balik: '' };
+    store.upsert('Transaksi', row);
+    db.Transaksi = db.Transaksi.filter(function (t) { return t.id !== row.id; }).concat([row]);
+    return row;
+  }
+  function hapusTxDompet(store, db, id, nowIso) {
+    var t = byId(db.Transaksi)[id];
+    if (t && !t.dihapus) softDelete(store, t, nowIso);
+  }
+  function ensureKategoriHasilInvestasi(store, db) {
+    if (byId(db.Kategori)[KAT_HASIL_INVESTASI]) return;
+    // nonaktif = tidak muncul di pilihan kategori saat catat manual; tetap tampil di Ringkasan & riwayat
+    store.upsert('Kategori', { id: KAT_HASIL_INVESTASI, nama: 'Hasil investasi', tipe: 'Pemasukan',
+      buku: db.Buku.map(function (b) { return b.id; }).join(','), warna: '#34D399', hitung: true, aktif: false, urutan: 96, induk: '', pos: '' });
+    db.Kategori = store.all('Kategori');
+  }
+
+  // ================= Kantong Mini =================
+  var KM_JENIS = ['sekali', 'panjang'];
+  var KM_STATUS = ['berjalan', 'hitung', 'selesai'];
+  var KM_TIPE = ['topup', 'keluar', 'kembali', 'settle'];
+  var KM_BAGI = ['rata', 'nominal', 'porsi', 'satu'];
+  var KAS = 'kas';   // pihak "kas Kantong Mini" di rencana settle (sisa saldo dikembalikan)
+
+  function kmMember(db, kmId) { return (db.KmMember || []).filter(function (m) { return m.km_id === kmId && !m.dihapus; }); }
+  function kmTahap(db, kmId) { return sortBy((db.KmTahap || []).filter(function (t) { return t.km_id === kmId && !t.dihapus; }), 'urutan'); }
+  function kmTx(db, kmId) {
+    return (db.KmTransaksi || []).filter(function (t) { return t.km_id === kmId && !t.dihapus; })
+      .sort(function (a, b) { return String(a.tanggal) < String(b.tanggal) ? -1 : String(a.tanggal) > String(b.tanggal) ? 1 : (String(a.dibuat) < String(b.dibuat) ? -1 : 1); });
+  }
+  function kmLihat(db, user, km) {
+    if (!km || km.dihapus) return false;
+    if (km.pemilik === user.id) return true;
+    return kmMember(db, km.id).some(function (m) { return m.user_id === user.id; });
+  }
+  function kmAmbil(db, user, id) {
+    var km = byId(db.KantongMini || [])[String(id || '')];
+    if (!kmLihat(db, user, km)) throw err('Kantong Mini tidak ditemukan');
+    return km;
+  }
+  // bagian tiap member dari satu pengeluaran: { memberId: rupiah }. Sisa pembulatan ke member pertama.
+  function kmBagi(nominal, bagi, memberIds) {
+    var b = jsonDari(bagi, {}), cara = KM_BAGI.indexOf(b.cara) >= 0 ? b.cara : 'rata', ke = b.ke && typeof b.ke === 'object' ? b.ke : {};
+    var ids = Object.keys(ke).filter(function (id) { return memberIds.indexOf(id) >= 0; });
+    if (cara === 'rata' && !ids.length) ids = memberIds.slice();
+    var out = {};
+    if (!ids.length) return out;
+    if (cara === 'satu') { out[ids[0]] = nominal; return out; }
+    if (cara === 'nominal') { ids.forEach(function (id) { out[id] = Math.max(0, Math.round(num(ke[id]))); }); return out; }
+    var w = ids.map(function (id) { return cara === 'porsi' ? Math.max(0, num(ke[id])) : 1; });
+    var tw = w.reduce(function (s, x) { return s + x; }, 0);
+    if (!(tw > 0)) { w = ids.map(function () { return 1; }); tw = ids.length; }
+    var dibagi = 0;
+    ids.forEach(function (id, i) { out[id] = Math.floor(nominal * w[i] / tw); dibagi += out[id]; });
+    for (var i = 0; dibagi < nominal; i = (i + 1) % ids.length) { if (w[i] > 0) { out[ids[i]]++; dibagi++; } }
+    return out;
+  }
+  // transfer paling sedikit (greedy: yang berutang terbesar ke yang berpiutang terbesar; kas didahulukan)
+  function kmRencana(net) {
+    var piutang = [], utang = [];
+    Object.keys(net).forEach(function (id) {
+      if (net[id] > 0) piutang.push({ id: id, n: net[id] });
+      else if (net[id] < 0) utang.push({ id: id, n: -net[id] });
+    });
+    var urut = function (a, b) { return (b.id === KAS) - (a.id === KAS) || b.n - a.n || (a.id < b.id ? -1 : 1); };
+    piutang.sort(function (a, b) { return b.n - a.n || (a.id < b.id ? -1 : 1); }); utang.sort(urut);
+    var out = [], i = 0, j = 0;
+    while (i < utang.length && j < piutang.length) {
+      var n = Math.min(utang[i].n, piutang[j].n);
+      if (n > 0) out.push({ dari: utang[i].id, ke: piutang[j].id, nominal: n });
+      utang[i].n -= n; piutang[j].n -= n;
+      if (!utang[i].n) i++;
+      if (!piutang[j].n) j++;
+    }
+    return out;
+  }
+  // ringkasan satu Kantong Mini: saldo, per member (topup vs pemakaian), realisasi budget, rencana settle
+  function kmHitung(km, members, tahap, txs) {
+    var ids = members.map(function (m) { return m.id; });
+    var per = {};
+    members.forEach(function (m) { per[m.id] = { masuk: 0, kembali: 0, pakai: 0, bayar: 0, terima: 0, net: 0 }; });
+    var saldo = 0, keluar = 0, masuk = 0, perTahap = {}, perKat = {};
+    txs.forEach(function (t) {
+      var n = num(t.nominal);
+      if (t.tipe === 'topup') { saldo += n; masuk += n; if (per[t.member]) per[t.member].masuk += n; }
+      else if (t.tipe === 'keluar') {
+        keluar += n;
+        // ditalangi member = dihitung topup member itu (pemasukan kas) + pengeluaran
+        if (t.dibayar && per[t.dibayar]) { per[t.dibayar].masuk += n; masuk += n; } else saldo -= n;
+        var bag = kmBagi(n, t.bagi, ids);
+        Object.keys(bag).forEach(function (id) { if (per[id]) per[id].pakai += bag[id]; });
+        if (t.tahap) perTahap[t.tahap] = (perTahap[t.tahap] || 0) + n;
+        if (t.kategori) perKat[t.kategori] = (perKat[t.kategori] || 0) + n;
+      } else if (t.tipe === 'kembali') { saldo -= n; if (per[t.member]) per[t.member].kembali += n; }
+      else if (t.tipe === 'settle') {
+        if (per[t.member]) per[t.member].bayar += n;
+        if (per[t.ke]) per[t.ke].terima += n;
+      }
+    });
+    var net = {};
+    ids.forEach(function (id) {
+      var p = per[id];
+      p.net = p.masuk - p.kembali - p.pakai + p.bayar - p.terima;   // + = harus menerima, - = harus membayar
+      net[id] = p.net;
+    });
+    if (saldo) net[KAS] = -saldo;
+    var budget = km.mode_budget === 'tahap'
+      ? tahap.filter(function (x) { return x.jenis === 'tahap'; }).reduce(function (s, x) { return s + num(x.budget); }, 0)
+      : num(km.budget);
+    var pos = tahap.map(function (x) {
+      return { id: x.id, jenis: x.jenis, induk: x.induk, nama: x.nama, budget: num(x.budget),
+        terpakai: x.jenis === 'tahap' ? (perTahap[x.id] || 0) : (perKat[x.id] || 0) };
+    });
+    return { saldo: saldo, keluar: keluar, masuk: masuk, budget: budget, sisa_budget: budget - keluar, per: per, pos: pos,
+      rencana: kmRencana(net), lunas: !kmRencana(net).length };
+  }
+  function kmRingkas(db, user, km) {
+    var h = kmHitung(km, kmMember(db, km.id), kmTahap(db, km.id), kmTx(db, km.id));
+    return { id: km.id, nama: km.nama, jenis: km.jenis, status: km.status, mulai: km.mulai, sampai: km.sampai,
+      pemilik: km.pemilik, milikku: km.pemilik === user.id, saldo: h.saldo, keluar: h.keluar, masuk: h.masuk, budget: h.budget,
+      member: kmMember(db, km.id).length, lunas: h.lunas, dibuat: km.dibuat };
+  }
+  function kmView(db, user, km) {
+    var members = kmMember(db, km.id), tahap = kmTahap(db, km.id), txs = kmTx(db, km.id);
+    return { km: km, milikku: km.pemilik === user.id, member: members, tahap: tahap, transaksi: txs,
+      hitung: kmHitung(km, members, tahap, txs) };
+  }
+  // member KM yang mewakili user yang sedang login ('' kalau bukan member)
+  function kmMemberSaya(db, km, user) {
+    var m = kmMember(db, km.id).filter(function (x) { return x.user_id === user.id; })[0];
+    return m ? m.id : '';
+  }
+  function kmNamaMember(db, id) { var m = byId(db.KmMember || [])[id]; return m ? m.nama : ''; }
+
+  function kmAksi(store, db, user, action, p, nowIso) {
+    aktifFitur(store, 'kantong_mini');
+    var today = nowIso.slice(0, 10);
+    if (action === 'km.list') {
+      var semua = (db.KantongMini || []).filter(function (k) { return kmLihat(db, user, k); }).map(function (k) { return kmRingkas(db, user, k); });
+      return { kantong_mini: semua.sort(function (a, b) { return a.dibuat < b.dibuat ? 1 : -1; }), users: db.Users };
+    }
+    if (action === 'km.get') return kmView(db, user, kmAmbil(db, user, p.id));
+
+    if (action === 'km.save') {
+      var id = idSah(p.id), ex = byId(db.KantongMini || [])[id];
+      if (ex && ex.dihapus) throw err('Kantong Mini sudah dihapus');
+      if (ex && ex.pemilik !== user.id) throw err('Hanya pemilik yang bisa mengubah Kantong Mini ini');
+      if (ex && ex.status === 'selesai') throw err('Kantong Mini sudah selesai (arsip)');
+      var km = { id: id, nama: teks(p.nama, 60), jenis: KM_JENIS.indexOf(p.jenis) >= 0 ? p.jenis : 'sekali',
+        mulai: p.mulai ? String(p.mulai) : '', sampai: p.sampai ? String(p.sampai) : '',
+        status: ex ? ex.status : 'berjalan', mode_budget: p.mode_budget === 'tahap' ? 'tahap' : 'total',
+        budget: Math.max(0, Math.round(num(p.budget))), pemilik: ex ? ex.pemilik : user.id, catatan: teks(p.catatan, 300),
+        dibuat: ex ? ex.dibuat : nowIso, diubah: nowIso, dihapus: '' };
+      if (!km.nama) throw err('Isi nama Kantong Mini');
+      if (km.mulai && !isDate(km.mulai)) throw err('Tanggal mulai tidak valid');
+      if (km.jenis === 'panjang') km.sampai = '';
+      if (km.sampai && !isDate(km.sampai)) throw err('Tanggal selesai tidak valid');
+      if (km.mulai && km.sampai && km.sampai < km.mulai) throw err('Tanggal selesai sebelum tanggal mulai');
+      // ---- member: pemilik selalu ikut ----
+      var lamaM = ex ? kmMember(db, id) : [], adaTx = ex ? kmTx(db, id) : [];
+      var dipakai = {};
+      adaTx.forEach(function (t) { [t.member, t.ke, t.dibayar].forEach(function (x) { if (x) dipakai[x] = 1; }); Object.keys(jsonDari(t.bagi, {}).ke || {}).forEach(function (x) { dipakai[x] = 1; }); });
+      var uidAda = byId(db.Users), masukM = Array.isArray(p.member) ? p.member : [], barisM = [], lihatUser = {};
+      var pemilikU = uidAda[km.pemilik];
+      masukM = [{ user_id: km.pemilik, nama: pemilikU ? pemilikU.nama : '' }].concat(masukM.filter(function (m) { return m && m.user_id !== km.pemilik; }));
+      masukM.forEach(function (m) {
+        var uid = String(m.user_id || '');
+        if (uid && !uidAda[uid]) throw err('Member tidak dikenal');
+        if (uid && lihatUser[uid]) return;
+        if (uid) lihatUser[uid] = 1;
+        var lama = lamaM.filter(function (x) { return (m.id && x.id === m.id) || (uid && x.user_id === uid); })[0];
+        var nama = uid ? uidAda[uid].nama : teks(m.nama, 40);
+        if (!nama) throw err('Isi nama member');
+        barisM.push({ id: lama ? lama.id : (m.id ? idSah(m.id) : id + '-' + (uid || slug(nama) || 'm') + '-' + barisM.length),
+          km_id: id, user_id: uid, nama: nama, dibuat: lama ? lama.dibuat : nowIso, dihapus: '' });
+      });
+      var idBaru = barisM.map(function (m) { return m.id; });
+      lamaM.forEach(function (m) {
+        if (idBaru.indexOf(m.id) >= 0) return;
+        if (dipakai[m.id]) throw err('Member "' + m.nama + '" sudah punya transaksi, tidak bisa dikeluarkan');
+        var h = clone(m); h.dihapus = nowIso; store.upsert('KmMember', h);
+      });
+      barisM.forEach(function (m) { store.upsert('KmMember', m); });
+      // ---- tahap & kategori budget ----
+      var lamaT = ex ? kmTahap(db, id) : [], masukT = Array.isArray(p.tahap) ? p.tahap : [], barisT = [];
+      var pakaiPos = {};
+      adaTx.forEach(function (t) { if (t.tahap) pakaiPos[t.tahap] = 1; if (t.kategori) pakaiPos[t.kategori] = 1; });
+      masukT.forEach(function (x, i) {
+        var jenis = x.jenis === 'tahap' ? 'tahap' : 'kategori';
+        if (jenis === 'tahap' && km.mode_budget !== 'tahap') return;
+        var nm = teks(x.nama, 40); if (!nm) throw err('Isi nama ' + (jenis === 'tahap' ? 'tahap' : 'kategori'));
+        barisT.push({ id: x.id ? idSah(x.id) : id + '-p' + i, km_id: id, jenis: jenis, induk: jenis === 'kategori' ? String(x.induk || '') : '',
+          nama: nm, budget: Math.max(0, Math.round(num(x.budget))), urutan: i + 1, dihapus: '' });
+      });
+      var tId = barisT.map(function (x) { return x.id; });
+      barisT.forEach(function (x) {
+        if (x.induk && !barisT.some(function (y) { return y.id === x.induk && y.jenis === 'tahap'; })) x.induk = '';
+      });
+      lamaT.forEach(function (x) {
+        if (tId.indexOf(x.id) >= 0) return;
+        if (pakaiPos[x.id]) throw err('"' + x.nama + '" sudah dipakai transaksi, tidak bisa dihapus');
+        var h = clone(x); h.dihapus = nowIso; store.upsert('KmTahap', h);
+      });
+      barisT.forEach(function (x) { store.upsert('KmTahap', x); });
+      store.upsert('KantongMini', km);
+      Object.keys(SCHEMA).forEach(function (t) { db[t] = store.all(t); });
+      return kmView(db, user, byId(db.KantongMini)[id]);
+    }
+
+    if (action === 'km.status') {
+      var ks = kmAmbil(db, user, p.id);
+      if (ks.pemilik !== user.id) throw err('Hanya pemilik yang bisa mengubah status');
+      var st = String(p.status || '');
+      if (KM_STATUS.indexOf(st) < 0) throw err('Status tidak valid');
+      if (st === 'selesai' && ks.jenis !== 'sekali') throw err('Kantong Mini jangka panjang tidak ditutup; settle kapan saja');
+      if (st === 'selesai' && !bool(p.paksa)) {
+        var hs = kmView(db, user, ks).hitung;
+        if (hs.saldo || !hs.lunas) throw err('BELUM_LUNAS');
+      }
+      var u = clone(ks); u.status = st; u.diubah = nowIso; store.upsert('KantongMini', u);
+      Object.keys(SCHEMA).forEach(function (t) { db[t] = store.all(t); });
+      return kmView(db, user, byId(db.KantongMini)[u.id]);
+    }
+
+    if (action === 'km.hapus') {
+      var kh = kmAmbil(db, user, p.id);
+      if (kh.pemilik !== user.id) throw err('Hanya pemilik yang bisa menghapus');
+      if (kmTx(db, kh.id).length) throw err('Hapus dulu semua transaksinya');
+      var dh = clone(kh); dh.dihapus = nowIso; dh.diubah = nowIso; store.upsert('KantongMini', dh);
+      return { id: kh.id };
+    }
+
+    if (action === 'km.tx.save') {
+      var tid = idSah(p.id), lamaTx = byId(db.KmTransaksi || [])[tid];
+      var kmT = kmAmbil(db, user, lamaTx ? lamaTx.km_id : p.km_id);
+      var saya = kmMemberSaya(db, kmT, user);
+      if (!saya) throw err('Hanya member yang bisa mencatat');
+      if (lamaTx && lamaTx.dihapus) throw err('Transaksi sudah dihapus');
+      if (lamaTx && lamaTx.oleh !== user.id && kmT.pemilik !== user.id) throw err('Hanya pencatat atau pemilik yang bisa mengubah');
+      var tipe = String(p.tipe || (lamaTx ? lamaTx.tipe : ''));
+      if (KM_TIPE.indexOf(tipe) < 0) throw err('Jenis transaksi tidak valid');
+      if (kmT.status === 'selesai') throw err('Kantong Mini sudah selesai (arsip)');
+      if (kmT.status === 'hitung' && (tipe === 'topup' || tipe === 'keluar')) throw err('Sedang dihitung. Kembalikan ke Berjalan untuk mencatat lagi');
+      var mIds = kmMember(db, kmT.id).map(function (m) { return m.id; }), mMap = byId(kmMember(db, kmT.id));
+      var t = { id: tid, km_id: kmT.id, tanggal: tanggalSah(p.tanggal, today), tipe: tipe, nominal: nominalSah(p.nominal),
+        member: '', ke: '', dompet_kantong: '', tx_dompet: '', dibayar: '', tahap: '', kategori: '',
+        keterangan: teks(p.keterangan, 120), bagi: '', oleh: lamaTx ? lamaTx.oleh : user.id,
+        dibuat: lamaTx ? lamaTx.dibuat : nowIso, diubah: nowIso, dihapus: '' };
+      var dompet = String(p.dompet_kantong || ''), arahKeluar = true, ket = '';
+      if (tipe === 'topup' || tipe === 'kembali') {
+        t.member = String(p.member || saya);
+        if (!mMap[t.member]) throw err('Pilih member');
+        if (dompet && mMap[t.member].user_id !== user.id) throw err('Dompet hanya bisa dipakai untuk topup/pengembalian milikmu sendiri');
+        if (tipe === 'kembali') {
+          var sal = kmHitung(kmT, kmMember(db, kmT.id), kmTahap(db, kmT.id), kmTx(db, kmT.id).filter(function (x) { return x.id !== tid; })).saldo;
+          if (t.nominal > sal) throw err('Melebihi saldo Kantong Mini (' + sal + ')');
+          arahKeluar = false; ket = 'Dari Kantong Mini: ' + kmT.nama;
+        } else ket = 'Ke Kantong Mini: ' + kmT.nama;
+      } else if (tipe === 'keluar') {
+        t.dibayar = String(p.dibayar || '');
+        if (t.dibayar && !mMap[t.dibayar]) throw err('Pembayar tidak dikenal');
+        if (dompet && (!t.dibayar || mMap[t.dibayar].user_id !== user.id)) throw err('Dompet hanya bisa dipakai kalau kamu yang menalangi');
+        if (!t.dibayar) {
+          var sal2 = kmHitung(kmT, kmMember(db, kmT.id), kmTahap(db, kmT.id), kmTx(db, kmT.id).filter(function (x) { return x.id !== tid; })).saldo;
+          if (t.nominal > sal2) throw err('Saldo Kantong Mini tidak cukup (' + sal2 + '). Pilih "dibayar oleh" member');
+        }
+        var pos = byId(kmTahap(db, kmT.id));
+        t.tahap = String(p.tahap || ''); t.kategori = String(p.kategori || '');
+        if (t.tahap && (!pos[t.tahap] || pos[t.tahap].jenis !== 'tahap')) throw err('Tahap tidak dikenal');
+        if (t.kategori && (!pos[t.kategori] || pos[t.kategori].jenis !== 'kategori')) throw err('Kategori tidak dikenal');
+        var bg = jsonDari(p.bagi, { cara: 'rata', ke: {} });
+        if (KM_BAGI.indexOf(bg.cara) < 0) bg.cara = 'rata';
+        var ke = {}; Object.keys(bg.ke || {}).forEach(function (mid) { if (mMap[mid]) ke[mid] = num(bg.ke[mid]); });
+        if (bg.cara !== 'rata' && !Object.keys(ke).length) throw err('Pilih member yang ikut menanggung');
+        if (bg.cara === 'satu' && Object.keys(ke).length !== 1) throw err('Pilih satu orang');
+        if (bg.cara === 'nominal') {
+          var tot = Object.keys(ke).reduce(function (s, k) { return s + Math.round(ke[k]); }, 0);
+          if (tot !== t.nominal) throw err('Jumlah bagian (' + tot + ') harus sama dengan nominal (' + t.nominal + ')');
+        }
+        t.bagi = JSON.stringify({ cara: bg.cara, ke: ke });
+        ket = 'Ke Kantong Mini: ' + kmT.nama + ' (talangan)';
+      } else {   // settle: member (dari) bayar ke member (ke), langsung ditandai lunas
+        t.member = String(p.member || ''); t.ke = String(p.ke || '');
+        if (!mMap[t.member] || !mMap[t.ke] || t.member === t.ke) throw err('Pilih pembayar dan penerima');
+        dompet = '';
+      }
+      // baris dompet
+      var txDompetId = 'km-' + tid;
+      if (dompet) {
+        var kd = kantongDompet(db, user, dompet, false);
+        t.dompet_kantong = kd.id; t.tx_dompet = txDompetId;
+        tulisTxVirtual(store, db, user, { id: txDompetId, tanggal: t.tanggal, nominal: t.nominal, kantong: kd.id, keluar: arahKeluar,
+          vk: VK_KM + kmT.id, keterangan: ket + (t.keterangan ? ' · ' + t.keterangan : ''), sumber: 'km' }, nowIso);
+      } else if (lamaTx && lamaTx.tx_dompet) hapusTxDompet(store, db, lamaTx.tx_dompet, nowIso);
+      store.upsert('KmTransaksi', t);
+      Object.keys(SCHEMA).forEach(function (x) { db[x] = store.all(x); });
+      return kmView(db, user, byId(db.KantongMini)[kmT.id]);
+    }
+
+    if (action === 'km.tx.hapus') {
+      var dx = byId(db.KmTransaksi || [])[String(p.id || '')];
+      if (!dx || dx.dihapus) return { id: p.id };
+      var kmD = kmAmbil(db, user, dx.km_id);
+      if (dx.oleh !== user.id && kmD.pemilik !== user.id) throw err('Hanya pencatat atau pemilik yang bisa menghapus');
+      if (kmD.status === 'selesai') throw err('Kantong Mini sudah selesai (arsip)');
+      if (dx.tx_dompet) hapusTxDompet(store, db, dx.tx_dompet, nowIso);
+      var hx = clone(dx); hx.dihapus = nowIso; hx.diubah = nowIso; store.upsert('KmTransaksi', hx);
+      Object.keys(SCHEMA).forEach(function (x) { db[x] = store.all(x); });
+      return kmView(db, user, byId(db.KantongMini)[kmD.id]);
+    }
+    throw err('Aksi tidak dikenal: ' + action);
+  }
+
+  // teks ringkasan siap kirim WA + CSV (pengeluaran + settle-up)
+  function kmTeksWa(v, fmtRp) {
+    var f = fmtRp || function (n) { return 'Rp' + Math.round(n).toLocaleString('id-ID'); };
+    var nama = function (id) { if (id === KAS) return 'Kas ' + v.km.nama; var m = v.member.filter(function (x) { return x.id === id; })[0]; return m ? m.nama : id; };
+    var h = v.hitung, baris = ['*' + v.km.nama + '*'];
+    if (v.km.mulai) baris.push(v.km.mulai + (v.km.sampai ? ' s.d. ' + v.km.sampai : ''));
+    baris.push('Total pengeluaran: ' + f(h.keluar));
+    if (h.budget) baris.push('Budget: ' + f(h.budget) + ' (sisa ' + f(h.sisa_budget) + ')');
+    baris.push('Sisa saldo: ' + f(h.saldo), '', '*Per orang* (setor / pakai)');
+    v.member.forEach(function (m) { var p = h.per[m.id]; baris.push('- ' + m.nama + ': ' + f(p.masuk) + ' / ' + f(p.pakai)); });
+    baris.push('', '*Settle-up*');
+    if (!h.rencana.length) baris.push('Semua sudah lunas ✅');
+    h.rencana.forEach(function (r) { baris.push('- ' + nama(r.dari) + ' → ' + nama(r.ke) + ': ' + f(r.nominal)); });
+    return baris.join('\n');
+  }
+  function csvSel(v) { var s = String(v == null ? '' : v); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+  function kmCsv(v) {
+    var nama = function (id) { if (id === KAS) return 'Kas Kantong Mini'; var m = v.member.filter(function (x) { return x.id === id; })[0]; return m ? m.nama : ''; };
+    var pos = byId(v.tahap), ids = v.member.map(function (m) { return m.id; });
+    var rows = [['Tanggal', 'Jenis', 'Keterangan', 'Tahap', 'Kategori', 'Nominal', 'Dibayar oleh', 'Dibagi untuk']];
+    v.transaksi.forEach(function (t) {
+      var jenis = { topup: 'Topup', keluar: 'Pengeluaran', kembali: 'Pengembalian', settle: 'Settle (lunas)' }[t.tipe];
+      var oleh = t.tipe === 'keluar' ? (t.dibayar ? nama(t.dibayar) : 'Saldo Kantong Mini') : nama(t.member);
+      var bagi = t.tipe === 'keluar' ? Object.keys(kmBagi(num(t.nominal), t.bagi, ids)).map(function (id) { return nama(id) + ' ' + kmBagi(num(t.nominal), t.bagi, ids)[id]; }).join('; ')
+        : t.tipe === 'settle' ? 'ke ' + nama(t.ke) : '';
+      rows.push([t.tanggal, jenis, t.keterangan, pos[t.tahap] ? pos[t.tahap].nama : '', pos[t.kategori] ? pos[t.kategori].nama : '', num(t.nominal), oleh, bagi]);
+    });
+    rows.push([], ['Member', 'Setor', 'Dikembalikan', 'Bagian pemakaian', 'Sudah bayar (settle)', 'Sudah terima (settle)', 'Selisih (+ terima / - bayar)']);
+    v.member.forEach(function (m) { var p = v.hitung.per[m.id]; rows.push([m.nama, p.masuk, p.kembali, p.pakai, p.bayar, p.terima, p.net]); });
+    rows.push([], ['Settle-up: dari', 'ke', 'Nominal']);
+    v.hitung.rencana.forEach(function (r) { rows.push([nama(r.dari), nama(r.ke), r.nominal]); });
+    return rows.map(function (r) { return r.map(csvSel).join(','); }).join('\n');
+  }
+
+  // ================= Brangkas =================
+  // nilai: emas = gram x harga buyback; bunga = pokok + bunga berjalan (setelah pajak); pokok = modal; manual = isian terakhir
+  var ASET_JENIS = {
+    emas_fisik: { nama: 'Emas fisik', nilai: 'emas', unit: 'gram' },
+    emas_digital: { nama: 'Emas digital', nilai: 'emas', unit: 'gram' },
+    deposito: { nama: 'Deposito', nilai: 'bunga', pajak: 20, kunci: true },
+    reksa_dana: { nama: 'Reksa dana', nilai: 'manual', unit: 'unit', bulanan: true },
+    saham: { nama: 'Saham', nilai: 'manual', unit: 'lot', bulanan: true },
+    sbn: { nama: 'SBN ritel', nilai: 'pokok', pajak: 10 },
+    obligasi: { nama: 'Obligasi korporasi', nilai: 'manual', pajak: 10 },
+    kripto: { nama: 'Kripto', nilai: 'manual', unit: 'koin' },
+    tabungan: { nama: 'Tabungan berjangka / pensiun / JHT', nilai: 'manual' },
+    p2p: { nama: 'P2P lending', nilai: 'bunga', pajak: 15 },
+    properti: { nama: 'Properti', nilai: 'manual' },
+    lainnya: { nama: 'Lainnya', nilai: 'manual' }
+  };
+  var BR_TIPE = ['setor', 'cair', 'nilai', 'kupon'];
+  var HARI_UPDATE = 31;
+
+  function brLihat(user, a) { return !!a && !a.dihapus && (a.pemilik === 'bersama' || a.pemilik === user.id); }
+  function brAmbil(db, user, id) {
+    var a = byId(db.BrangkasAset || [])[String(id || '')];
+    if (!brLihat(user, a)) throw err('Aset tidak ditemukan');
+    return a;
+  }
+  function brRiwayat(db, asetId) {
+    return (db.BrangkasRiwayat || []).filter(function (r) { return r.aset_id === asetId && !r.dihapus; })
+      .sort(function (a, b) { return String(a.tanggal) < String(b.tanggal) ? -1 : String(a.tanggal) > String(b.tanggal) ? 1 : (String(a.dibuat) < String(b.dibuat) ? -1 : 1); });
+  }
+  function hariAntara(a, b) {   // b - a (hari), tanggal ISO
+    var pa = a.split('-'), pb = b.split('-');
+    return Math.round((Date.UTC(+pb[0], +pb[1] - 1, +pb[2]) - Date.UTC(+pa[0], +pa[1] - 1, +pa[2])) / 864e5);
+  }
+  function tambahBulan(iso, n) {
+    var p = iso.split('-'), y = +p[0], m = +p[1] - 1 + n, d = +p[2];
+    y += Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+    var maks = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    return y + '-' + (m < 9 ? '0' : '') + (m + 1) + '-' + (Math.min(d, maks) < 10 ? '0' : '') + Math.min(d, maks);
+  }
+  function brJatuhTempo(a) {
+    var d = jsonDari(a.detail, {});
+    if (a.jatuh_tempo) return String(a.jatuh_tempo);
+    if (d.mulai && isDate(d.mulai) && num(d.tenor) > 0) return tambahBulan(d.mulai, Math.round(num(d.tenor)));
+    return '';
+  }
+  // hitung posisi satu aset. ctx: { today, emas: { harga, tanggal, sumber } | null }
+  function brHitung(a, riwayat, ctx) {
+    var cfg = ASET_JENIS[a.jenis] || ASET_JENIS.lainnya, d = jsonDari(a.detail, {}), today = ctx.today;
+    var modal = 0, unit = 0, cair = 0, untungCair = 0, kupon = 0, manual = null, hargaManual = null, setorPertama = '';
+    riwayat.forEach(function (r) {
+      var n = num(r.nominal);
+      if (r.tipe === 'setor') { modal += n; unit += num(r.unit); if (!setorPertama) setorPertama = String(r.tanggal); if (manual) manual.n += n; }
+      else if (r.tipe === 'cair') {
+        modal -= num(r.modal_keluar); unit -= num(r.unit); cair += n; untungCair += n - num(r.modal_keluar);
+        if (manual) manual.n = Math.max(0, manual.n - n);
+      } else if (r.tipe === 'kupon') kupon += n;
+      else if (r.tipe === 'nilai') {
+        if (cfg.nilai === 'emas' && num(r.unit) > 0) hargaManual = { harga: num(r.unit), tanggal: String(r.tanggal) };
+        else manual = { n: n, tanggal: String(r.tanggal) };
+      }
+    });
+    modal = Math.max(0, modal); unit = Math.max(0, Math.round(unit * 10000) / 10000);
+    var tutup = riwayat.some(function (r) { return r.tipe === 'cair' && bool(r.tutup); });
+    var jt = brJatuhTempo(a);
+    var out = { modal: modal, unit: unit, satuan: cfg.unit || '', nilai: modal, sumber_nilai: 'modal', nilai_tanggal: '',
+      kupon: kupon, untung_cair: untungCair, jatuh_tempo: jt, status: tutup ? 'cair' : 'aktif', perlu_update: false, harga: 0 };
+    if (cfg.nilai === 'emas') {
+      var h = hargaManual, g = ctx.emas;
+      if (g && num(g.harga) > 0 && (!h || String(g.tanggal).slice(0, 10) >= h.tanggal)) h = { harga: num(g.harga), tanggal: String(g.tanggal).slice(0, 10), sumber: g.sumber || 'otomatis' };
+      if (h) { out.harga = h.harga; out.nilai = Math.round(unit * h.harga); out.sumber_nilai = h.sumber ? 'harga_otomatis' : 'harga_manual'; out.nilai_tanggal = h.tanggal; }
+    } else if (cfg.nilai === 'bunga') {
+      if (a.jenis === 'p2p' && bool(d.gagal_bayar)) { out.nilai = manual ? manual.n : 0; out.sumber_nilai = 'gagal_bayar'; out.nilai_tanggal = manual ? manual.tanggal : ''; }
+      else {
+        var mulai = isDate(d.mulai) ? d.mulai : setorPertama;
+        var sampai = jt && jt < today ? jt : today;
+        var hari = mulai ? Math.max(0, hariAntara(mulai, sampai)) : 0;
+        var pajak = d.pajak === '' || d.pajak == null ? cfg.pajak : num(d.pajak);
+        out.nilai = Math.round(modal + modal * num(d.bunga) / 100 * hari / 365 * (1 - pajak / 100));
+        out.sumber_nilai = 'bunga'; out.nilai_tanggal = sampai;
+      }
+    } else if (cfg.nilai === 'manual') {
+      if (manual) { out.nilai = Math.round(manual.n); out.sumber_nilai = 'manual'; out.nilai_tanggal = manual.tanggal; }
+      out.perlu_update = !!cfg.bulanan && !tutup && (!manual || hariAntara(manual.tanggal, today) > HARI_UPDATE);
+    }
+    if (tutup) { out.nilai = 0; out.modal = 0; }
+    out.untung = out.nilai - out.modal;
+    out.terkunci = !tutup && bool(a.terkunci) && (!jt || today < jt);
+    out.jatuh_tempo_dekat = !tutup && !!jt && today <= jt && hariAntara(today, jt) <= 14;
+    return out;
+  }
+  function brView(db, user, ctx) {
+    var aset = (db.BrangkasAset || []).filter(function (a) { return brLihat(user, a); });
+    var ids = {}; aset.forEach(function (a) { ids[a.id] = 1; });
+    var riwayat = (db.BrangkasRiwayat || []).filter(function (r) { return ids[r.aset_id] && !r.dihapus; });
+    var list = aset.map(function (a) {
+      return { aset: a, hitung: brHitung(a, riwayat.filter(function (r) { return r.aset_id === a.id; })
+        .sort(function (x, y) { return String(x.tanggal) < String(y.tanggal) ? -1 : String(x.tanggal) > String(y.tanggal) ? 1 : (String(x.dibuat) < String(y.dibuat) ? -1 : 1); }), ctx) };
+    });
+    var r = { total: 0, modal: 0, bisa_cair: 0, terkunci: 0, per_jenis: {} };
+    list.forEach(function (x) {
+      if (!bool(x.aset.tampil) || x.hitung.status === 'cair') return;
+      var n = x.hitung.nilai;
+      r.total += n; r.modal += x.hitung.modal;
+      if (x.hitung.terkunci) r.terkunci += n; else r.bisa_cair += n;
+      r.per_jenis[x.aset.jenis] = (r.per_jenis[x.aset.jenis] || 0) + n;
+    });
+    r.untung = r.total - r.modal;
+    return { aset: list, riwayat: riwayat, ringkas: r, emas: ctx.emas || null, jenis: ASET_JENIS };
+  }
+  // total aset = saldo kantong dompet yang bisa dilihat (pribadi sendiri + bersama; kredit ikut sebagai minus) + Brangkas tampil
+  function totalAset(db, user, saldo, ringkasBrangkas) {
+    var bmap = byId(db.Buku), cash = 0, rinci = [];
+    db.Kantong.forEach(function (k) {
+      var b = bmap[k.buku];
+      if (!b || (b.tipe !== 'Bersama' && k.buku !== user.buku)) return;
+      if (!bool(k.aktif) && !num(saldo[k.id])) return;
+      cash += num(saldo[k.id]); rinci.push({ id: k.id, nama: k.nama, buku: k.buku, saldo: num(saldo[k.id]) });
+    });
+    return { cash: cash, brangkas: ringkasBrangkas.total, total: cash + ringkasBrangkas.total, rinci: rinci };
+  }
+  // simulasi (tidak disimpan): bunga majemuk tahunan
+  function proyeksi(nilai, persen, tahun) {
+    var out = [], v = num(nilai), r = num(persen) / 100, t = Math.max(0, Math.min(50, Math.round(num(tahun))));
+    for (var i = 1; i <= t; i++) out.push({ tahun: i, nilai: Math.round(v * Math.pow(1 + r, i)) });
+    return { awal: Math.round(v), akhir: t ? out[t - 1].nilai : Math.round(v), per_tahun: out };
+  }
+
+  function brDetailBersih(jenis, d) {
+    d = jsonDari(d, {});
+    var keep = ['merek', 'platform', 'bunga', 'tenor', 'mulai', 'pajak', 'seri', 'kode', 'harga_rata', 'koin', 'catatan', 'gagal_bayar', 'nab', 'penerbit'];
+    var o = {};
+    keep.forEach(function (k) { if (d[k] !== undefined && d[k] !== '') o[k] = typeof d[k] === 'string' ? d[k].trim().slice(0, 80) : d[k]; });
+    ['bunga', 'tenor', 'pajak', 'harga_rata', 'nab'].forEach(function (k) { if (o[k] !== undefined) { o[k] = num(o[k]); if (o[k] < 0) throw err('Angka tidak boleh minus'); } });
+    if (o.mulai && !isDate(o.mulai)) throw err('Tanggal mulai tidak valid');
+    if (o.bunga > 100) throw err('Bunga tidak masuk akal');
+    if (o.gagal_bayar !== undefined) o.gagal_bayar = bool(o.gagal_bayar);
+    return o;
+  }
+  // baris dompet untuk satu riwayat Brangkas. Hasil: id tx dompet (dipisah koma) atau ''.
+  function brTulisDompet(store, db, user, a, r, dompet, nowIso) {
+    var ids = [];
+    if (!dompet) return '';
+    var k = kantongDompet(db, user, dompet, a.pemilik !== 'bersama');
+    var n = num(r.nominal);
+    if (r.tipe === 'setor') {
+      tulisTxVirtual(store, db, user, { id: 'br-' + r.id, tanggal: r.tanggal, nominal: n, kantong: k.id, keluar: true, vk: VK_BRANGKAS, keterangan: 'Ke Brangkas', sumber: 'brangkas' }, nowIso);
+      ids.push('br-' + r.id);
+    } else if (r.tipe === 'cair') {
+      var modalBagian = Math.min(n, num(r.modal_keluar)), untung = n - num(r.modal_keluar);
+      if (modalBagian > 0) { tulisTxVirtual(store, db, user, { id: 'br-' + r.id, tanggal: r.tanggal, nominal: modalBagian, kantong: k.id, keluar: false, vk: VK_BRANGKAS, keterangan: 'Dari Brangkas', sumber: 'brangkas' }, nowIso); ids.push('br-' + r.id); }
+      if (untung > 0) { tulisHasilInvestasi(store, db, user, { id: 'bri-' + r.id, tanggal: r.tanggal, nominal: untung, kantong: k.id, keterangan: 'Hasil investasi (Brangkas)' }, nowIso); ids.push('bri-' + r.id); }
+    } else if (r.tipe === 'kupon') {
+      tulisHasilInvestasi(store, db, user, { id: 'bri-' + r.id, tanggal: r.tanggal, nominal: n, kantong: k.id, keterangan: 'Kupon / bunga (Brangkas)' }, nowIso);
+      ids.push('bri-' + r.id);
+    }
+    return ids.join(',');
+  }
+  function brHapusDompet(store, db, r, nowIso) {
+    String(r.tx_dompet || '').split(',').filter(Boolean).forEach(function (id) { hapusTxDompet(store, db, id, nowIso); });
+  }
+
+  function brangkasAksi(store, db, user, action, p, nowIso) {
+    aktifFitur(store, 'brangkas');
+    var today = nowIso.slice(0, 10);
+    var ctx = { today: today, emas: store.hargaEmas || null };
+    var jadi = function () { Object.keys(SCHEMA).forEach(function (t) { db[t] = store.all(t); }); return brView(db, user, ctx); };
+    if (action === 'brangkas.list') return brView(db, user, ctx);
+
+    if (action === 'brangkas.save') {
+      var id = idSah(p.id), ex = byId(db.BrangkasAset || [])[id];
+      if (ex && !brLihat(user, ex)) throw err('Aset tidak ditemukan');
+      if (ex && ex.dihapus) throw err('Aset sudah dihapus');
+      var jenis = ex ? ex.jenis : String(p.jenis || '');
+      if (!ASET_JENIS[jenis]) throw err('Pilih jenis aset');
+      var pemilik = ex ? ex.pemilik : (p.pemilik === 'bersama' ? 'bersama' : user.id);
+      var a = { id: id, pemilik: pemilik, jenis: jenis, nama: teks(p.nama, 60) || ASET_JENIS[jenis].nama,
+        detail: JSON.stringify(brDetailBersih(jenis, p.detail)), terkunci: p.terkunci === undefined ? !!ASET_JENIS[jenis].kunci : bool(p.terkunci),
+        jatuh_tempo: p.jatuh_tempo ? String(p.jatuh_tempo) : '', tampil: p.tampil === undefined ? (ex ? bool(ex.tampil) : true) : bool(p.tampil),
+        oleh: ex ? ex.oleh : user.id, dibuat: ex ? ex.dibuat : nowIso, diubah: nowIso, dihapus: '' };
+      if (a.jatuh_tempo && !isDate(a.jatuh_tempo)) throw err('Tanggal jatuh tempo tidak valid');
+      var modal0 = Math.max(0, Math.round(num(p.modal))), unit0 = Math.max(0, num(p.unit));
+      if (!ex && p.dompet_kantong && !(modal0 > 0)) throw err('Isi modal kalau dananya dari dompet');
+      store.upsert('BrangkasAset', a);
+      db.BrangkasAset = store.all('BrangkasAset');
+      // aset baru: setoran awal (modal) dari dompet atau aset yang sudah dimiliki (tanpa dompet).
+      // Semua isian opsional: modal kosong tapi jumlah (gram/unit) diisi tetap dicatat (modal 0).
+      if (!ex && (modal0 > 0 || unit0 > 0)) {
+        var r0 = { id: id + '-awal', aset_id: id, tanggal: tanggalSah(p.tanggal, today), tipe: 'setor', nominal: modal0 > 0 ? nominalSah(modal0, 'Modal') : 0,
+          unit: unit0, modal_keluar: 0, tutup: false, dompet_kantong: '', tx_dompet: '', keterangan: 'Modal awal', oleh: user.id, dibuat: nowIso, dihapus: '' };
+        if (p.dompet_kantong) { r0.dompet_kantong = String(p.dompet_kantong); r0.tx_dompet = brTulisDompet(store, db, user, a, r0, r0.dompet_kantong, nowIso); }
+        store.upsert('BrangkasRiwayat', r0);
+      }
+      return jadi();
+    }
+    if (action === 'brangkas.tampil') {
+      var at = brAmbil(db, user, p.id), ut = clone(at); ut.tampil = bool(p.tampil); ut.diubah = nowIso;
+      store.upsert('BrangkasAset', ut);
+      return jadi();
+    }
+    if (action === 'brangkas.hapus') {
+      var ah = brAmbil(db, user, p.id);
+      if (brRiwayat(db, ah.id).some(function (r) { return r.tx_dompet; })) throw err('Aset punya transaksi dompet. Hapus riwayatnya dulu');
+      brRiwayat(db, ah.id).forEach(function (r) { var h = clone(r); h.dihapus = nowIso; store.upsert('BrangkasRiwayat', h); });
+      var dh = clone(ah); dh.dihapus = nowIso; dh.diubah = nowIso; store.upsert('BrangkasAset', dh);
+      return jadi();
+    }
+    if (action === 'brangkas.riwayat.hapus') {
+      var rh = byId(db.BrangkasRiwayat || [])[String(p.id || '')];
+      if (!rh || rh.dihapus) return jadi();
+      brAmbil(db, user, rh.aset_id);
+      brHapusDompet(store, db, rh, nowIso);
+      var hr = clone(rh); hr.dihapus = nowIso; store.upsert('BrangkasRiwayat', hr);
+      return jadi();
+    }
+    if (['brangkas.setor', 'brangkas.cair', 'brangkas.nilai', 'brangkas.kupon'].indexOf(action) >= 0) {
+      var as = brAmbil(db, user, p.aset_id), tipe = action.slice(9);
+      var rid = idSah(p.id);
+      if (byId(db.BrangkasRiwayat || [])[rid]) throw err('Riwayat sudah tercatat');
+      var pos = brHitung(as, brRiwayat(db, as.id), ctx);
+      if (pos.status === 'cair' && tipe !== 'nilai') throw err('Aset sudah dicairkan semua');
+      var r = { id: rid, aset_id: as.id, tanggal: tanggalSah(p.tanggal, today), tipe: tipe, nominal: 0, unit: Math.max(0, num(p.unit)),
+        modal_keluar: 0, tutup: false, dompet_kantong: '', tx_dompet: '', keterangan: teks(p.keterangan, 120), oleh: user.id, dibuat: nowIso, dihapus: '' };
+      if (tipe === 'nilai') {
+        // emas: unit = harga buyback per gram isian manual; lainnya: nominal = nilai sekarang
+        if ((ASET_JENIS[as.jenis] || {}).nilai === 'emas') { r.unit = nominalSah(p.harga || p.unit, 'Harga per gram'); r.nominal = Math.round(r.unit * pos.unit); }
+        else { r.nominal = Math.max(0, Math.round(num(p.nominal))); r.unit = 0; }
+      } else if (tipe === 'cair') {
+        if (pos.terkunci && !bool(p.paksa)) throw err('TERKUNCI');
+        r.nominal = Math.max(0, Math.round(num(p.nominal)));   // nilai yang benar-benar diterima (boleh 0 kalau rugi total)
+        r.tutup = bool(p.semua);
+        if (r.tutup) { r.modal_keluar = pos.modal; r.unit = pos.unit; }
+        else {
+          if (r.unit > pos.unit + 1e-9) throw err('Melebihi jumlah yang dimiliki');
+          r.modal_keluar = p.modal_keluar !== undefined && p.modal_keluar !== '' ? Math.round(num(p.modal_keluar))
+            : (pos.unit > 0 && r.unit > 0 ? Math.round(pos.modal * r.unit / pos.unit) : Math.min(pos.modal, r.nominal));
+          if (r.modal_keluar < 0 || r.modal_keluar > pos.modal) throw err('Modal yang dicairkan melebihi modal aset');
+          if (!(r.nominal > 0)) throw err('Isi nominal yang diterima');
+        }
+      } else if (tipe === 'setor' && !(Math.round(num(p.nominal)) > 0) && r.unit > 0 && !p.dompet_kantong) {
+        r.nominal = 0;   // tambah jumlah tanpa nominal (mis. hadiah emas): opsional
+      } else {
+        r.nominal = nominalSah(p.nominal);
+      }
+      if (p.dompet_kantong && tipe !== 'nilai') { r.dompet_kantong = String(p.dompet_kantong); r.tx_dompet = brTulisDompet(store, db, user, as, r, r.dompet_kantong, nowIso); }
+      store.upsert('BrangkasRiwayat', r);
+      return jadi();
+    }
+    throw err('Aksi tidak dikenal: ' + action);
+  }
+
   function handle(store, user, action, payload, nowIso) {
     payload = payload || {};
     cekFitur(store.fitur || null, action);
@@ -2022,6 +2925,7 @@ var KantongCore = (function () {
         if (ex && ex.dihapus) throw err('Transaksi sudah dihapus');
         if (ex && !canWrite(db, user, ex.buku)) throw err('Kamu hanya bisa melihat transaksi ini');
         if (ex && ex.sumber === 'auto') throw err('Catatan otomatis. Ubah lewat transaksi reimburse aslinya.');
+        if (ex && SUMBER_FITUR[ex.sumber]) throw err('Dicatat oleh ' + SUMBER_FITUR[ex.sumber] + '. Ubah lewat ' + SUMBER_FITUR[ex.sumber] + '.');
         var t = cleanTx(payload, db, user, ex);
         // jika transaksi reimburse yang sudah terbayar diubah, catatan pemasukan otomatisnya ikut
         var linked = ex && ex.tx_balik ? byId(db.Transaksi)[ex.tx_balik] : null;
@@ -2126,6 +3030,7 @@ var KantongCore = (function () {
         if (!d || d.dihapus) return { id: payload.id };        // idempoten
         if (!canWrite(db, user, d.buku)) throw err('Kamu hanya bisa melihat transaksi ini');
         if (d.sumber === 'auto') throw err('Catatan otomatis. Batalkan lewat transaksi reimburse aslinya.');
+        if (SUMBER_FITUR[d.sumber]) throw err('Dicatat oleh ' + SUMBER_FITUR[d.sumber] + '. Hapus lewat ' + SUMBER_FITUR[d.sumber] + '.');
         if (d.tx_balik) {
           var dl = byId(db.Transaksi)[d.tx_balik];
           // transfer pelunasan talangan dibiarkan: bisa dipakai transaksi lain.
@@ -2389,6 +3294,8 @@ var KantongCore = (function () {
         if (String(action).indexOf('jurnal.') === 0) return jurnalAksi(store, db, user, action, payload, nowIso);
         if (String(action).indexOf('siklus.') === 0) return siklusAksi(store, db, user, action, payload, nowIso);
         if (String(action).indexOf('cj.') === 0) return cjAksi(store, db, user, action, payload, nowIso);
+        if (String(action).indexOf('km.') === 0) return kmAksi(store, db, user, action, payload, nowIso);
+        if (String(action).indexOf('brangkas.') === 0) return brangkasAksi(store, db, user, action, payload, nowIso);
         throw err('Aksi tidak dikenal: ' + action);
     }
   }
@@ -2430,7 +3337,7 @@ var KantongCore = (function () {
     TEMPLATE_KATEGORI: TEMPLATE_KATEGORI, TEMPLATE_LEVEL: TEMPLATE_LEVEL, POS: POS, POS_NAMA: POS_NAMA, RASIO_BAKU: RASIO_BAKU,
     templateDaftar: templateDaftar, jenisTemplate: jenisTemplate, bolehAturRencana: bolehAturRencana, bukuKosong: bukuKosong,
     bagiRencana: bagiRencana, indukRencana: indukRencana, parseRasio: parseRasio, normNama: normNama, isSistem: isSistem, indukDari: indukDari,
-    cleanTodo: cleanTodo, canWriteTodo: canWriteTodo, todoEventSpec: todoEventSpec, todoPerluEvent: todoPerluEvent,
+    cleanTodo: cleanTodo, canWriteTodo: canWriteTodo, todoEventSpec: todoEventSpec, todoPerluEvent: todoPerluEvent, todoKeGcal: todoKeGcal,
     todoSudahLewat: todoSudahLewat, todoSyncMassal: todoSyncMassal, todoTidakDikirimLewat: todoTidakDikirimLewat,
     komitmenView: komitmenView, cariKomitmen: cariKomitmen, hashLembar: hashLembar, lembarItems: lembarItems, nomorDariKueri: nomorDariKueri, normCari: normCari,
     ayatDari: ayatDari, pembukaDari: pembukaDari, slotTtd: slotTtd,
@@ -2438,7 +3345,10 @@ var KantongCore = (function () {
     TODO_TIPE: TODO_TIPE, todoTipe: todoTipe, evaluasiPengingat: evaluasiPengingat, EVALUASI_JUDUL: EVALUASI_JUDUL,
     EVALUASI_PENGINGAT_JAM: EVALUASI_PENGINGAT_JAM,
     Siklus: Siklus, siklusView: siklusView, siklusPemilik: siklusPemilik, SIKLUS_PEMILIK: SIKLUS_PEMILIK, SIKLUS_VERSI_TEKS: SIKLUS_VERSI_TEKS,
-    CJ: CJ
+    CJ: CJ,
+    VK_KM: VK_KM, VK_BRANGKAS: VK_BRANGKAS, isVirtual: isVirtual, SUMBER_FITUR: SUMBER_FITUR, KAT_HASIL_INVESTASI: KAT_HASIL_INVESTASI,
+    KM: { JENIS: KM_JENIS, STATUS: KM_STATUS, KAS: KAS, bagi: kmBagi, rencana: kmRencana, hitung: kmHitung, teksWa: kmTeksWa, csv: kmCsv },
+    Brangkas: { JENIS: ASET_JENIS, hitung: brHitung, view: brView, totalAset: totalAset, proyeksi: proyeksi, jatuhTempo: brJatuhTempo, hariAntara: hariAntara }
   };
 })();
 export default KantongCore;
