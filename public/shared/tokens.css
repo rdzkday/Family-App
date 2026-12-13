@@ -97,3 +97,7 @@
 /* Siklus (lapisan haid di kalender): pink lembut, teks/ikon tetap kontras di kedua tema */
 :root { --br-siklus: #F9A8D4; --br-siklus-bg: #2A1C25; --br-siklus-line: #5A3550; }
 :root[data-theme="light"] { --br-siklus: #B0306F; --br-siklus-bg: #FCE7F3; --br-siklus-line: #F3B8D6; }
+
+/* Angka sama lebar di semua fitur (nominal, tanggal, jam tidak "goyang"); paragraf tanpa kata yatim di baris terakhir */
+body { font-variant-numeric: tabular-nums; }
+p, li, figcaption { text-wrap: pretty; }

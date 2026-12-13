@@ -299,7 +299,9 @@ body.br-page :focus-visible { outline: 2px solid var(--br-agenda); outline-offse
 /* ================= Siklus ================= */
 .sk-card, .sk-hari { display: flex; flex-direction: column; gap: 10px; }
 .sk-card { background: var(--br-siklus-bg); border: 1px solid var(--br-siklus-line); border-radius: var(--br-r); padding: 14px; margin-top: 12px; }
-.br-siklus .sk-card { margin: 0; }
+/* di kartu Siklus Beranda: isi langsung di kartu, bukan kartu di dalam kartu */
+.br-siklus .sk-card { margin: 0; padding: 0; background: none; border: 0; border-radius: 0; }
+.br-siklus .sk-ic { background: var(--br-siklus-bg); border: 1px solid var(--br-siklus-line); }
 .sk-top { display: flex; gap: 12px; align-items: flex-start; }
 .sk-top b { display: block; font-size: 15px; color: var(--br-text); }
 .sk-ic { flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--br-surface); color: var(--br-siklus); }

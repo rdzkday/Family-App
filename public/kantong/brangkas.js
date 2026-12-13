@@ -52,7 +52,7 @@ var BrView = {
     el.innerHTML = head +
       '<div class="hero"><div class="budget-head"><span class="muted">Total aset</span><span class="big num">' + rp(ta.total) + '</span></div>' +
       '<div class="budget-foot"><span>Cash dompet ' + rp(ta.cash) + '</span><span>Brangkas ' + rp(ta.brangkas) + '</span></div>' +
-      '<p class="faint" style="font-size:11px;margin:8px 0 0">Cash = dompet pribadimu + dompet bersama (kartu kredit mengurangi). Kantong Mini tidak dihitung.</p></div>' +
+      '<p class="faint" style="font-size:12px;margin:8px 0 0">Cash = dompet pribadimu + dompet bersama (kartu kredit mengurangi). Kantong Mini tidak dihitung.</p></div>' +
       (items.length ? '<div class="card overview" style="margin-top:12px">' + donut(items, r.total, 'Brangkas') +
         '<div class="stats"><div class="stat"><small>Untung/rugi</small><b class="num' + (r.untung < 0 ? ' over' : ' in') + '">' + (r.untung >= 0 ? '+' : '') + rp(r.untung) + '</b></div>' +
         '<div class="stat"><small>Bisa dicairkan</small><b class="num">' + compactRp(r.bisa_cair) + '</b></div>' +
@@ -102,7 +102,7 @@ var BrView = {
     el.innerHTML = tbHead(esc(a.nama), j.nama + ' · ' + (a.pemilik === 'bersama' ? 'Bersama' : 'Sendiri') + (tutup ? ' · sudah dicairkan' : ''), '<button class="iconbtn" id="br-ubah" aria-label="Ubah aset">' + ICON.gear + '</button>', back) +
       '<div class="hero"><div class="budget-head"><span class="muted">Nilai sekarang</span><span class="big num">' + rp(h.nilai) + '</span></div>' +
       '<div class="budget-foot"><span>Modal ' + rp(h.modal) + '</span><span class="' + (h.untung < 0 ? 'over' : 'in') + '">' + (h.untung >= 0 ? '+' : '') + rp(h.untung) + ' ' + brPersen(h.untung, h.modal) + '</span></div>' +
-      '<p class="faint" style="font-size:11px;margin:8px 0 0">Dasar nilai: ' + (BR_SUMBER[h.sumber_nilai] || h.sumber_nilai) + (h.nilai_tanggal ? ' per ' + tbTanggal(h.nilai_tanggal) : '') + (C.bool(a.tampil) ? '' : ' · disembunyikan dari total') + '</p></div>' +
+      '<p class="faint" style="font-size:12px;margin:8px 0 0">Dasar nilai: ' + (BR_SUMBER[h.sumber_nilai] || h.sumber_nilai) + (h.nilai_tanggal ? ' per ' + tbTanggal(h.nilai_tanggal) : '') + (C.bool(a.tampil) ? '' : ' · disembunyikan dari total') + '</p></div>' +
       (h.terkunci ? '<div class="readonly-note">' + ICON.lock + '<span>Terkunci' + (h.jatuh_tempo ? ' sampai ' + tbTanggal(h.jatuh_tempo) : '') + '. Tetap bisa dicairkan dengan peringatan (mungkin kena penalti).</span></div>' : '') +
       (h.perlu_update ? '<div class="readonly-note">' + ICON.clock + '<span>Nilai belum di-update bulan ini. Ketuk Update nilai.</span></div>' : '') +
       (!tutup ? '<div class="km-aksi"><button class="btn" data-bra="setor">Setor</button><button class="btn ghost" data-bra="cair">Cairkan</button></div>' +
@@ -146,13 +146,13 @@ function brBaris(x) {
     '<span class="ic" style="width:10px;height:10px;border-radius:3px;background:' + (BR_WARNA[a.jenis] || '#D5DCE6') + '"></span>' +
     '<span class="main"><span class="t1">' + esc(a.nama) + (h.terkunci ? ' ' + ICON.lock.replace('width="18" height="18"', 'width="13" height="13"') : '') + (h.perlu_update ? ' <span class="tag wait">update</span>' : '') + '</span>' +
     '<span class="t2">' + esc(sub.join(' · ')) + '</span></span>' +
-    '<span class="amt num">' + rp(h.nilai) + (h.status !== 'cair' ? '<small class="' + (h.untung < 0 ? 'over' : 'in') + '" style="display:block;font-size:11px;font-weight:600">' + brPersen(h.untung, h.modal) + '</small>' : '') + '</span>' +
+    '<span class="amt num">' + rp(h.nilai) + (h.status !== 'cair' ? '<small class="' + (h.untung < 0 ? 'over' : 'in') + '" style="display:block;font-size:12px;font-weight:600">' + brPersen(h.untung, h.modal) + '</small>' : '') + '</span>' +
     (h.status !== 'cair' ? '<button class="iconbtn br-mata" data-brmata="' + esc(a.id) + '" aria-label="' + (tampil ? 'Sembunyikan dari total' : 'Hitung di total') + '" aria-pressed="' + tampil + '">' + (tampil ? ICON.eye : ICON.eyeoff) + '</button>' : '') + '</div>';
 }
 function brEmasHtml(e) {
   return '<div class="card br-emas"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><div><div class="muted" style="font-size:13px">Harga buyback emas Antam / gram</div>' +
     '<div class="num" style="font-size:18px;font-weight:700">' + (e ? rp(e.harga) : '—') + '</div>' +
-    '<div class="faint" style="font-size:11px">' + (e ? 'per ' + tbTanggal(String(e.tanggal || e.diambil || '').slice(0, 10)) + ' · ' + esc(e.sumber || '') : 'Belum pernah dicek') + '</div></div>' +
+    '<div class="faint" style="font-size:12px">' + (e ? 'per ' + tbTanggal(String(e.tanggal || e.diambil || '').slice(0, 10)) + ' · ' + esc(e.sumber || '') : 'Belum pernah dicek') + '</div></div>' +
     '<button class="btn ghost" data-brcek style="width:auto;margin:0;padding:0 14px;flex:none"' + (BR.cekEmas ? ' disabled' : '') + '>' + (BR.cekEmas ? 'Mengecek…' : 'Cek harga terbaru') + '</button></div></div>';
 }
 function brBindEmas(el) {

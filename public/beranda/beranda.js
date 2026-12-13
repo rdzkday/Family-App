@@ -248,10 +248,11 @@ var BERANDA_KARTU = [
   // Kantong Mini (fitur tambahan Kantong): disembunyikan sendiri kalau fitur mati / belum ada yang berjalan
   { fitur: 'kantong', kolom: 'main', html: '<section class="br-km" id="br-km" aria-labelledby="br-km-h" hidden></section>' },
   { fitur: 'agenda', kolom: 'main', html: '<div id="br-eval-m" class="br-eval-slot m"></div>' +
-      '<section class="br-card" id="br-agenda" aria-labelledby="br-agenda-h"></section>' +
+      '<section class="br-card" id="br-agenda" aria-labelledby="br-agenda-h"></section>' },
+  // To-do & tambah cepat di kolom kanan desktop supaya dua kolom seimbang; di HP urutannya tetap (main lalu side)
+  { fitur: 'agenda', kolom: 'side', html: '<div id="br-eval-d" class="br-eval-slot d"></div>' +
       '<section class="br-card" id="br-todo" aria-labelledby="br-todo-h"></section>' +
       '<section class="br-card br-add" id="br-add" aria-label="Tambah cepat"></section>' },
-  { fitur: 'agenda', kolom: 'side', html: '<div id="br-eval-d" class="br-eval-slot d"></div>' },
   { fitur: 'mood', kolom: 'side', html: '<section class="br-card br-mood" id="br-mood" aria-labelledby="br-mood-h"></section>' },
   // Siklus bagian dari Agenda (lapisan di Kalender); kartu disembunyikan sendiri kalau belum aktif/dibagikan
   { fitur: 'agenda', kolom: 'side', html: '<section class="br-card br-siklus" id="br-siklus" aria-labelledby="br-siklus-h" hidden></section>' }
