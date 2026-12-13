@@ -91,10 +91,9 @@ body.br-page .btn.ghost { background: transparent; color: var(--br-text); border
 .br-btn svg { width: 18px; height: 18px; }
 .br-btn.primary { background: var(--br-kantong); border-color: var(--br-kantong); color: var(--br-on-accent); }
 .br-btn.small { min-height: 44px; padding: 0 16px; font-size: 14px; }
-.br-btn.amber { background: var(--br-komit); border-color: var(--br-komit); color: var(--br-on-accent); }
-.br-btn.primary.amber-solid { background: var(--br-komit); border-color: var(--br-komit); }
-.br-btn.ghost { color: var(--br-komit-text); border-color: var(--br-komit-line); }
-.br-btn.violet { background: var(--br-catat); border-color: var(--br-catat); color: var(--br-on-accent); }
+/* Penanda Kecil (DESIGN.md): tombol tidak memakai warna fitur. amber = aksi kedua (netral), violet = aksi utama (Daun Kantong) */
+.br-btn.amber, .br-btn.ghost { background: transparent; border-color: var(--br-border); color: var(--br-text); }
+.br-btn.violet { background: var(--br-kantong); border-color: var(--br-kantong); color: var(--br-on-accent); }
 .br-btn:active { transform: scale(.98); }
 .br-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; background: var(--br-inset);
   border: 1px solid var(--br-border); color: var(--br-text); font-size: 13.5px; font-weight: 700; }

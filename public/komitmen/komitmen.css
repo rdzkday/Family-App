@@ -23,9 +23,9 @@
 .back svg { width: 20px; height: 20px; }
 .km-status { margin-left: auto; font-size: 12px; color: var(--text-2); font-weight: 700; text-align: right; }
 
-.km-banner { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 800; color: var(--ink); background: var(--km);
+.km-banner { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 800; color: var(--text); background: var(--surface); border: 1px solid var(--line);
   border-radius: 16px; padding: 12px 14px; margin-bottom: 12px; }
-.km-banner svg { width: 20px; height: 20px; flex: none; }
+.km-banner svg { width: 20px; height: 20px; flex: none; color: var(--br-komit); }
 
 /* cari */
 .km-search { position: relative; margin-bottom: 12px; }
@@ -36,7 +36,7 @@
   display: grid; place-items: center; color: var(--text-2); }
 .km .chips { margin-bottom: 12px; }
 .km .chip { min-height: 44px; }
-.km .chip[aria-pressed="true"] { background: var(--km); color: var(--ink); }
+.km .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .km .seg { margin-bottom: 16px; }
 .km .seg button { min-height: 44px; }
 
@@ -88,7 +88,7 @@ mark { background: var(--km); color: var(--ink); border-radius: 4px; padding: 0 
 .pasal .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
 .pasal .rujukan { font-size: 14px; font-weight: 700; color: var(--text-2); margin-bottom: 12px; }
 .pasal .info { font-size: 13px; font-weight: 700; color: var(--text-2); background: var(--surface-2); border-radius: 14px; padding: 10px 12px; margin: 0 0 14px; }
-.pasal .info.kuning { background: none; box-shadow: inset 0 0 0 2px var(--km); color: var(--text); }
+.pasal .info.kuning { background: color-mix(in srgb, var(--km) 9%, var(--surface-2)); border: 1px solid color-mix(in srgb, var(--km) 28%, transparent); box-shadow: none; color: var(--text); }
 .ayat { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .ayat li { display: flex; gap: 10px; padding: 8px 10px; margin: 0 -10px; border-radius: 12px; scroll-margin: 24px; transition: background .6s; }
 .ayat .n { flex: none; min-width: 26px; font-weight: 900; color: var(--text-2); font-variant-numeric: tabular-nums; }
@@ -115,20 +115,20 @@ mark { background: var(--km); color: var(--ink); border-radius: 4px; padding: 0 
 .km .toast { bottom: calc(var(--safe-b) + 20px); }
 
 /* form pasal baru (simulasi Fase 4b) */
-.km .btn.baru { margin-bottom: 16px; background: var(--km); color: var(--ink); }
+.km .btn.baru { margin-bottom: 16px; background: var(--accent); color: var(--accent-ink); }
 .km-empty .link { font: inherit; font-weight: 900; text-decoration: underline; color: inherit; background: none; padding: 0; }
 .km-form .fb-sub { margin: 0 0 4px; font-size: 14px; color: var(--text-2); }
-.km-form .seg button[aria-pressed="true"] { background: var(--km); color: var(--ink); }
+.km-form .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); }
 .km-form .opt { font-weight: 600; color: var(--text-3); }
 .km-form #fb-bab-baru { margin-top: 8px; }
 .km-form .fb-ayat { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; }
 .km-form .fb-ayat .n { flex: none; width: 28px; padding-top: 14px; font-weight: 900; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .km-form .fb-ayat textarea { min-height: 64px; }
 .km-form .fb-err { color: var(--over); font-weight: 800; font-size: 14px; min-height: 1em; margin: 12px 0 8px; }
-.km-form .btn[type="submit"] { background: var(--km); color: var(--ink); }
+.km-form .btn[type="submit"] { background: var(--accent); color: var(--accent-ink); }
 
 /* ---------- Fase 4b: lembar pengesahan, TTD, riwayat ---------- */
-.km .btn.kuning, .km-form .btn.kuning { background: var(--km); color: var(--ink); }
+.km .btn.kuning, .km-form .btn.kuning { background: var(--accent); color: var(--accent-ink); }
 .btn.small.kuning { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; min-height: 44px; }
 .btn.small.kuning svg { width: 16px; height: 16px; }
 .pasal-acts a.btn.small.kuning { flex-basis: 100%; justify-content: center; }
@@ -196,9 +196,9 @@ mark { background: var(--km); color: var(--ink); border-radius: 4px; padding: 0 
 .ket p { margin: 0 0 8px; }
 .ket p:last-of-type { margin-bottom: 0; }
 .usulan-card { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 12px; border-radius: var(--r-card); background: var(--surface);
-  box-shadow: inset 0 0 0 2px var(--km); color: var(--text); text-decoration: none; font-size: 14px; line-height: 1.45; min-height: 44px; }
-.usulan-card.kuning { background: var(--km); color: var(--ink); box-shadow: none; }
-.usulan-card svg { width: 22px; height: 22px; flex: none; }
+  border: 1px solid var(--line); color: var(--text); text-decoration: none; font-size: 14px; line-height: 1.45; min-height: 44px; }
+.usulan-card.kuning { background: color-mix(in srgb, var(--km) 9%, var(--surface)); border-color: color-mix(in srgb, var(--km) 28%, transparent); }
+.usulan-card svg { width: 22px; height: 22px; flex: none; color: var(--br-komit); }
 .notif-cabut { margin-bottom: 12px; padding: 12px 14px; border-radius: var(--r-card); background: var(--surface); border: 1px solid color-mix(in srgb, var(--over) 45%, var(--line)); background: color-mix(in srgb, var(--over) 8%, var(--surface)); }
 .notif-cabut .lbl { font-size: 12px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; color: var(--text-2); margin-bottom: 6px; }
 .notif-cabut p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; }

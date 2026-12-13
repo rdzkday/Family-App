@@ -154,7 +154,7 @@ Netral gelap kebiruan sebagai meja, dengan lima warna pastel fitur yang dipakai 
 
 ### Named Rules
 
-**The Penanda Kecil Rule.** Warna fitur hanya untuk penanda kecil: ikon, titik kategori, garis progres, tautan. Tombol utama, latar kartu, dan blok besar memakai netral atau Daun Kantong. (Keputusan Riki 13 Des 2026; beberapa layar lama masih memakai warna fitur di tombol/latar dan perlu dirapikan bertahap.)
+**The Penanda Kecil Rule.** Warna fitur hanya untuk penanda kecil: ikon, titik kategori, garis progres, tautan, tag kecil, atau tint lembut (≤ 15%) yang menandai status. Tombol, chip/pilihan aktif, latar kartu, dan blok besar memakai netral atau Daun Kantong; tidak pernah isi penuh warna fitur. Pengecualian: kartu Kantong Mini. (Keputusan Riki 13 Des 2026.)
 
 **The Teks Diwarnai Rule.** Di permukaan berwarna, teks sekunder diwarnai dari hue permukaan itu, tidak pernah abu-abu.
 
