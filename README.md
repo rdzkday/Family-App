@@ -10,7 +10,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 
 ---
 
-## Fitur aktif — versi terbaru (v1.8.0 · 17 Nov 2026)
+## Fitur aktif — versi terbaru (v1.15.0 · 13 Des 2026)
 
 | Status | Fitur | Bisa apa |
 |---|---|---|
@@ -29,7 +29,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
-### Staging (v1.15.0 · belum rilis) — Kantong Mini & Brangkas (fitur tambahan Kantong, bawaan MATI)
+### Rilis v1.15.0 (11–13 Des 2026) — Kantong Mini & Brangkas (fitur tambahan Kantong, bawaan MATI), polish Impeccable
 - **Kantong Mini** (`/kantong/mini/`): dompet acara/proyek, sekali pakai atau jangka panjang. Member = user app atau orang luar (nama saja). Topup / pengeluaran (dari saldo atau "dibayar oleh" = talangan) / pengembalian / settle. Bagi rata, nominal, porsi, 1 orang. Budget total + kategori atau per tahap. Settle-up transfer paling sedikit, tandai lunas. Bagikan ringkasan WA & unduh CSV. Status Berjalan → Dihitung → Selesai (arsip).
 - **Brangkas** (`/kantong/brangkas/`): investasi Sendiri (tidak terlihat pasangan, dijaga server) / Bersama. Total aset = cash dompet + Brangkas (Kantong Mini tidak dihitung). Modal vs nilai sekarang, donut per jenis, bisa dicairkan vs terkunci, show/hide per aset, simulasi proyeksi (tidak disimpan). Harga buyback emas hanya lewat tombol **Cek harga terbaru**; gagal = harga terakhir "per tanggal X" + isi manual.
 - **Ke dompet hanya 2 jalur:** topup/setor = Transfer "Ke Kantong Mini: <nama>" / "Ke Brangkas", kembali/cair = Transfer "Dari …". Bukan pengeluaran, tidak memotong budget. Untung cair & kupon = Pemasukan kategori sistem **Hasil investasi**. Transaksi dompet ini terkunci di Riwayat (ubah lewat fiturnya).
@@ -50,6 +50,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
   - **Audit konsistensi sebelum rilis (Impeccable craft-floor):** kontras 10 halaman × gelap/terang × HP/desktop lolos, 0 error JS. Tanda "+" teks di tombol (Komitmen, Kantong, Kantong Mini, Daily Mood) diganti ikon plus SVG seperti tombol lain; tombol Daily Mood datar tanpa bayangan offset (sama dengan fitur lain); pemberitahuan "Dicabut pasanganmu" di Komitmen pakai tint penuh, bukan bilah satu sisi. Cache SW `kantong-v52-polish-konsisten`.
   - **Audit Impeccable lengkap (detektor resmi, 9 halaman × gelap/terang × HP/desktop):** Beranda desktop dua kolom seimbang (To-do & Tambah cepat pindah ke kolom kanan; urutan HP tetap); kartu Siklus di Beranda tanpa kartu di dalam kartu; teks kecil Brangkas 11px → 12px; angka sama lebar (`tabular-nums`) & paragraf tanpa kata yatim di semua fitur (`shared/tokens.css`). Sisa temuan disengaja: font Plus Jakarta Sans (identitas), label "Bersama" per agenda (data), segmented control (bukan kartu). Cache SW `kantong-v54-audit-impeccable`.
   - **Impeccable: PRODUCT.md, DESIGN.md ("Meja Dapur Berdua"), hook desain otomatis, polish aturan Penanda Kecil:** tombol, chip aktif & banner tidak lagi diisi penuh warna fitur. Komitmen (Bahasan baru, Tanda tangani, chip filter, banner & kartu usulan), Daily Mood (semua tombol & chip terpilih, saklar Berdua), Beranda/Pengaturan (tombol Lihat kesepakatan & Daily Mood) memakai hijau Kantong / netral; warna fitur tinggal di ikon, tag, tint. Cache SW `kantong-v55-penanda-kecil`.
+  - **Nomor versi app** di Pengaturan sekarang v1.15.0 (sebelumnya masih v1.12.0). Cache SW `kantong-v56-versi-1-15`.
 
 ### Yang baru (v1.14.0 · 4 Des 2026) — mode lihat, checklist, deskripsi to-do
 - **Catatan dibuka dalam mode lihat dulu, layar penuh** (judul tebal, isi rapi, tombol Ubah menempel di bawah). Tombol **Ubah catatan** → form; **Batal** kembali ke mode lihat.
