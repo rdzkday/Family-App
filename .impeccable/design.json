@@ -1,0 +1,451 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-13T00:41:26.468047+00:00",
+  "title": "Design System: Family App",
+  "extensions": {
+    "colorMeta": {
+      "meja-malam": {
+        "role": "neutral",
+        "displayName": "Meja Malam",
+        "canonical": "#0E1014",
+        "lightTheme": "#F5F6F8",
+        "cssVar": "--br-bg",
+        "tonalRamp": [
+          "#23252A",
+          "#343C4B",
+          "#4A5469",
+          "#5E6C87",
+          "#818EA7",
+          "#A5AEC0",
+          "#CCD1DB",
+          "#F1F2F3"
+        ]
+      },
+      "permukaan": {
+        "role": "neutral",
+        "displayName": "Permukaan",
+        "canonical": "#161920",
+        "lightTheme": "#FFFFFF",
+        "cssVar": "--br-surface",
+        "tonalRamp": [
+          "#22252A",
+          "#343B4C",
+          "#49536A",
+          "#5E6A88",
+          "#808CA8",
+          "#A4ADC1",
+          "#CCD0DC",
+          "#F1F2F4"
+        ]
+      },
+      "permukaan-2": {
+        "role": "neutral",
+        "displayName": "Permukaan 2",
+        "canonical": "#1D2129",
+        "lightTheme": "#EEF0F3",
+        "cssVar": "--surface-2",
+        "tonalRamp": [
+          "#23252A",
+          "#353C4B",
+          "#4A5469",
+          "#5F6C86",
+          "#828EA6",
+          "#A5AEC0",
+          "#CCD1DB",
+          "#F1F2F3"
+        ]
+      },
+      "garis": {
+        "role": "neutral",
+        "displayName": "Garis",
+        "canonical": "#262B35",
+        "lightTheme": "#E2E5EB",
+        "cssVar": "--br-border",
+        "tonalRamp": [
+          "#23252A",
+          "#353C4A",
+          "#4B5468",
+          "#606C86",
+          "#828EA6",
+          "#A6AEBF",
+          "#CDD1DB",
+          "#F1F2F3"
+        ]
+      },
+      "pembatas": {
+        "role": "neutral",
+        "displayName": "Pembatas",
+        "canonical": "#20242D",
+        "lightTheme": "#ECEEF2",
+        "cssVar": "--br-divider",
+        "tonalRamp": [
+          "#23252A",
+          "#353C4B",
+          "#4A5368",
+          "#5F6B86",
+          "#828DA6",
+          "#A6AEBF",
+          "#CCD1DB",
+          "#F1F2F3"
+        ]
+      },
+      "teks": {
+        "role": "neutral",
+        "displayName": "Teks",
+        "canonical": "#ECEEF2",
+        "lightTheme": "#14171C",
+        "cssVar": "--br-text",
+        "tonalRamp": [
+          "#22252A",
+          "#343C4C",
+          "#49546A",
+          "#5D6C88",
+          "#808DA8",
+          "#A4AEC1",
+          "#CCD1DC",
+          "#F1F2F4"
+        ]
+      },
+      "teks-redup": {
+        "role": "neutral",
+        "displayName": "Teks Redup",
+        "canonical": "#9AA3B2",
+        "lightTheme": "#5B6472",
+        "cssVar": "--br-muted",
+        "tonalRamp": [
+          "#232629",
+          "#373E48",
+          "#4D5665",
+          "#636F82",
+          "#8590A2",
+          "#A8B0BD",
+          "#CED2D9",
+          "#F1F2F3"
+        ]
+      },
+      "teks-samar": {
+        "role": "neutral",
+        "displayName": "Teks Samar",
+        "canonical": "#8A93A3",
+        "lightTheme": "#626B79",
+        "cssVar": "--text-3",
+        "tonalRamp": [
+          "#242629",
+          "#383E47",
+          "#4F5664",
+          "#656F80",
+          "#8790A1",
+          "#A9B0BC",
+          "#CED2D9",
+          "#F1F2F3"
+        ]
+      },
+      "daun-kantong": {
+        "role": "primary",
+        "displayName": "Daun Kantong",
+        "canonical": "#7DD3A8",
+        "lightTheme": "#1E7F55",
+        "cssVar": "--br-kantong",
+        "tonalRamp": [
+          "#1C3126",
+          "#205F40",
+          "#2D8559",
+          "#3AAB73",
+          "#5FC994",
+          "#8DD8B2",
+          "#BEE9D4",
+          "#EFF6F2"
+        ]
+      },
+      "langit-agenda": {
+        "role": "secondary",
+        "displayName": "Langit Agenda",
+        "canonical": "#93C5FD",
+        "lightTheme": "#2F5FBF",
+        "cssVar": "--br-agenda",
+        "tonalRamp": [
+          "#12253B",
+          "#023C7D",
+          "#0354AF",
+          "#046CE1",
+          "#2D8EFB",
+          "#69AEFC",
+          "#AAD1FD",
+          "#EBF2F9"
+        ]
+      },
+      "madu-komitmen": {
+        "role": "secondary",
+        "displayName": "Madu Komitmen",
+        "canonical": "#FCD34D",
+        "lightTheme": "#8A6100",
+        "cssVar": "--br-komit",
+        "tonalRamp": [
+          "#3B3112",
+          "#7D6102",
+          "#B08703",
+          "#E2AE04",
+          "#FBCB2C",
+          "#FCDA69",
+          "#FEEAAA",
+          "#F9F6EB"
+        ]
+      },
+      "lavender-mood": {
+        "role": "secondary",
+        "displayName": "Lavender Mood",
+        "canonical": "#C4B5FD",
+        "lightTheme": "#6550C8",
+        "cssVar": "--br-catat",
+        "tonalRamp": [
+          "#1B123A",
+          "#1D037C",
+          "#2805AE",
+          "#3306DF",
+          "#592EF9",
+          "#886AFB",
+          "#BCABFD",
+          "#EEECF9"
+        ]
+      },
+      "merah-jambu-siklus": {
+        "role": "secondary",
+        "displayName": "Merah Jambu Siklus",
+        "canonical": "#F9A8D4",
+        "lightTheme": "#B0306F",
+        "cssVar": "--br-siklus",
+        "tonalRamp": [
+          "#391428",
+          "#770845",
+          "#A70C60",
+          "#D70F7B",
+          "#F1379C",
+          "#F570B8",
+          "#F9AED7",
+          "#F8ECF3"
+        ]
+      },
+      "bata-peringatan": {
+        "role": "secondary",
+        "displayName": "Bata Peringatan",
+        "canonical": "#F87171",
+        "lightTheme": "#C2343F",
+        "cssVar": "--br-bad",
+        "tonalRamp": [
+          "#391313",
+          "#7A0606",
+          "#AA0808",
+          "#DB0B0B",
+          "#F53333",
+          "#F86D6D",
+          "#FBACAC",
+          "#F9ECEC"
+        ]
+      },
+      "tinta-di-aksen": {
+        "role": "neutral",
+        "displayName": "Tinta Di Aksen",
+        "canonical": "#0E1014",
+        "lightTheme": "#FFFFFF",
+        "cssVar": "--br-on-accent",
+        "tonalRamp": [
+          "#23252A",
+          "#343C4B",
+          "#4A5469",
+          "#5E6C87",
+          "#818EA7",
+          "#A5AEC0",
+          "#CCD1DB",
+          "#F1F2F3"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Sapaan & judul halaman (34px desktop)."
+      },
+      "angka-besar": {
+        "displayName": "Angka Besar",
+        "purpose": "Saldo & total; input nominal 46px/900."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Judul kartu & bagian; judul sheet 20px/900."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Isi, daftar, paragraf."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Keterangan, meta, tanggal."
+      },
+      "nav": {
+        "displayName": "Nav",
+        "purpose": "Label menu bawah."
+      }
+    },
+    "shadows": [
+      {
+        "name": "kenop-saklar",
+        "value": "0 1px 3px rgba(0,0,0,.15)",
+        "purpose": "Kenop toggle saja."
+      },
+      {
+        "name": "seg-lama",
+        "value": "0 2px 8px rgba(80,60,140,.10)",
+        "purpose": "Tombol terpilih segmented lama (.seg)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "sheet-masuk",
+        "value": "transform .28s cubic-bezier(.2,.9,.3,1.05)",
+        "purpose": "Sheet dari bawah."
+      },
+      {
+        "name": "tekan",
+        "value": "transform .15s cubic-bezier(.2,.8,.2,1)",
+        "purpose": "Umpan balik tekan scale(.98)."
+      },
+      {
+        "name": "pudar",
+        "value": "opacity .2s",
+        "purpose": "Latar redup & toast."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: semua transisi dimatikan",
+        "purpose": "Aksesibilitas."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "hp",
+        "value": "0px"
+      },
+      {
+        "name": "tablet",
+        "value": "520px"
+      },
+      {
+        "name": "desktop",
+        "value": "900px"
+      },
+      {
+        "name": "desktop-lebar",
+        "value": "1100px"
+      }
+    ],
+    "focusRing": "2px solid var(--br-agenda) offset 2px",
+    "backdropFilter": "blur(14px) hanya menu bawah"
+  },
+  "components": [
+    {
+      "name": "Tombol Utama",
+      "kind": "button",
+      "refersTo": "tombol-utama",
+      "description": "Aksi utama layar (Catat transaksi, Simpan).",
+      "html": "<button class=\"ds-btn\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg>Catat transaksi</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 18px;border:0;border-radius:14px;background:#7DD3A8;color:#0E1014;font-weight:700;font-size:15px;font-family:'Plus Jakarta Sans',system-ui,sans-serif;cursor:pointer;transition:transform .15s,filter .15s}.ds-btn:hover{filter:brightness(1.05)}.ds-btn:active{transform:scale(.98)}.ds-btn:focus-visible{outline:2px solid #93C5FD;outline-offset:2px}.ds-btn:disabled{opacity:.4}"
+    },
+    {
+      "name": "Tombol Ghost",
+      "kind": "button",
+      "refersTo": "tombol-ghost",
+      "description": "Aksi kedua (Tambah agenda, Batal).",
+      "html": "<button class=\"ds-btn-ghost\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg>Tambah agenda</button>",
+      "css": ".ds-btn-ghost{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 18px;border:1px solid #262B35;border-radius:14px;background:transparent;color:#ECEEF2;font-weight:700;font-size:15px;font-family:'Plus Jakarta Sans',system-ui,sans-serif;cursor:pointer}.ds-btn-ghost:hover{background:#1D2129}.ds-btn-ghost:active{transform:scale(.98)}.ds-btn-ghost:focus-visible{outline:2px solid #93C5FD;outline-offset:2px}"
+    },
+    {
+      "name": "Kartu",
+      "kind": "card",
+      "refersTo": "kartu",
+      "description": "Wadah satu topik di Beranda/fitur.",
+      "html": "<section class=\"ds-card\"><h2>Kantong</h2><p>Saldo dompet Rumah Tangga</p><b>Rp 15.107.000</b></section>",
+      "css": ".ds-card{background:#161920;border:1px solid #262B35;border-radius:22px;padding:18px;color:#ECEEF2;font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums}.ds-card h2{margin:0 0 12px;font-size:17px;font-weight:800}.ds-card p{margin:0;color:#9AA3B2;font-size:13px;font-weight:600}.ds-card b{display:block;font-size:32px;font-weight:800;letter-spacing:-.02em}"
+    },
+    {
+      "name": "Isian",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Isian teks/nominal di form.",
+      "html": "<input class=\"ds-input\" placeholder=\"Tambah to-do...\">",
+      "css": ".ds-input{width:100%;min-height:48px;padding:0 14px;border:2px solid transparent;border-radius:16px;background:#1D2129;color:#ECEEF2;font-size:15px;font-weight:600;font-family:'Plus Jakarta Sans',system-ui,sans-serif;outline:none;box-sizing:border-box}.ds-input::placeholder{color:#8A93A3}.ds-input:focus{border-color:#7DD3A8;background:#161920}"
+    },
+    {
+      "name": "Chip Filter",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Filter Untukku/Bersama/Semua.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip\" aria-pressed=\"true\">Untukku</button><button class=\"ds-chip\" aria-pressed=\"false\">Bersama</button></div>",
+      "css": ".ds-chips{display:flex;gap:8px}.ds-chip{min-height:42px;padding:0 16px;border-radius:999px;border:1px solid #262B35;background:#161920;color:#9AA3B2;font-weight:700;font-size:14px;font-family:'Plus Jakarta Sans',system-ui,sans-serif;cursor:pointer}.ds-chip[aria-pressed=true]{background:#7DD3A8;border-color:#7DD3A8;color:#0E1014}.ds-chip:focus-visible{outline:2px solid #93C5FD;outline-offset:2px}"
+    },
+    {
+      "name": "Segmented",
+      "kind": "custom",
+      "refersTo": "segmented",
+      "description": "Pilihan dua/tiga mode (To-do/Catatan).",
+      "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">To-do</button><button aria-pressed=\"false\">Catatan</button></div>",
+      "css": ".ds-seg{display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:14px;background:#0E1014;border:1px solid #262B35}.ds-seg button{min-height:44px;border:0;border-radius:10px;background:none;color:#9AA3B2;font-weight:700;font-size:14px;font-family:'Plus Jakarta Sans',system-ui,sans-serif;cursor:pointer}.ds-seg button[aria-pressed=true]{background:#161920;color:#ECEEF2;box-shadow:0 0 0 1px #262B35}.ds-seg button:focus-visible{outline:2px solid #93C5FD;outline-offset:2px}"
+    },
+    {
+      "name": "Menu Bawah",
+      "kind": "nav",
+      "refersTo": "menu-bawah",
+      "description": "Navigasi lima fitur.",
+      "html": "<nav class=\"ds-nav\"><a aria-current=\"page\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\"/></svg>Beranda</a><a><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><rect x=\"3\" y=\"6\" width=\"18\" height=\"14\" rx=\"3\"/><path d=\"M16 13h2\"/></svg>Kantong</a></nav>",
+      "css": ".ds-nav{display:grid;grid-template-columns:repeat(2,1fr);padding:6px 8px;background:rgba(14,16,20,.92);border-top:1px solid #20242D;font-family:'Plus Jakarta Sans',system-ui,sans-serif;}.ds-nav a{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:56px;justify-content:center;color:#8A93A3;font-size:11px;font-weight:700;text-decoration:none;cursor:pointer}.ds-nav a[aria-current=page]{color:#ECEEF2}.ds-nav a[aria-current=page] svg{color:#7DD3A8}.ds-nav a:focus-visible{outline:2px solid #93C5FD;outline-offset:-2px;border-radius:12px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Meja Dapur Berdua",
+    "overview": "Family App adalah meja dapur tempat pasangan duduk bareng membereskan urusan rumah: catatan uang, daftar belanja, jadwal, janji yang disepakati, dan perasaan hari ini. Meja ini dipakai setiap hari, jadi ia harus akrab dan praktis: semua yang penting ada dalam jangkauan satu tangan, tidak ada yang dipajang hanya untuk dilihat.\n\nKehangatannya datang dari bahasa yang santai, sudut yang membulat lembut, dan warna yang tidak berteriak, bukan dari dekorasi. Permukaannya datar seperti meja: kartu bergaris tipis di atas latar gelap (atau terang), tanpa bayangan. Warna fitur dipakai hemat, sebagai penanda kecil (ikon, titik, garis progres) supaya mata tahu sedang di \"laci\" mana.\n\nYang ditolak: kesan aplikasi bank/fintech yang dingin dan kaku, serta pola media sosial (feed, like, notifikasi ramai). Ini ruang berdua, bukan panggung.",
+    "keyCharacteristics": [
+      "Tema gelap bawaan, terang sebagai pilihan; keduanya lolos kontras AA.",
+      "Satu keluarga huruf (Plus Jakarta Sans), berat 500 sampai 900, angka sama lebar.",
+      "Kartu datar bergaris 1px, sudut 22px, tanpa bayangan.",
+      "Warna fitur hanya sebagai penanda kecil; aksi utama memakai hijau Kantong.",
+      "Mobile-first, kolom tunggal di HP; dua kolom di desktop (≥ 900px)."
+    ],
+    "rules": [
+      {
+        "name": "The Penanda Kecil Rule",
+        "body": "Warna fitur hanya untuk penanda kecil: ikon, titik kategori, garis progres, tautan. Tombol utama, latar kartu, dan blok besar memakai netral atau Daun Kantong. (Keputusan Riki 13 Des 2026; beberapa layar lama masih memakai warna fitur di tombol/latar dan perlu dirapikan bertahap.)",
+        "section": "colors"
+      },
+      {
+        "name": "The Teks Diwarnai Rule",
+        "body": "Di permukaan berwarna, teks sekunder diwarnai dari hue permukaan itu, tidak pernah abu-abu.",
+        "section": "colors"
+      },
+      {
+        "name": "The Angka Tegak Rule",
+        "body": "Semua angka sama lebar (`font-variant-numeric: tabular-nums` di `body`), supaya nominal dan tanggal tidak bergeser.",
+        "section": "typography"
+      },
+      {
+        "name": "The Meja Datar Rule",
+        "body": "Tidak ada kartu di dalam kartu, tidak ada bayangan dekoratif, tidak ada efek kaca selain menu bawah.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** pakai token di `public/shared/tokens.css` (`--br-*`, `--text`, `--surface`, `--accent`) untuk setiap warna, di kedua tema.",
+      "**Do** pakai ikon SVG garis (stroke 2–2.4, `currentColor`) untuk semua ikon, termasuk tanda tambah.",
+      "**Do** jaga kontras teks ≥ 4.5:1 di gelap dan terang.",
+      "**Do** beri setiap kontrol state fokus, tekan, nonaktif, kosong, dan error.",
+      "**Do** tulis label dengan bahasa Indonesia santai dan kata kerja yang jelas (\"Catat transaksi\", \"Tambah catatan\")."
+    ],
+    "donts": [
+      "**Don't** taruh kartu di dalam kartu; isi langsung di kartu induk.",
+      "**Don't** pakai bayangan dekoratif, efek kaca, atau teks bergradasi.",
+      "**Don't** pakai garis tebal di satu sisi kotak; pakai tint penuh atau ikon di depan.",
+      "**Don't** pakai emoji atau glyph (\"+\", \"✓\", \"✕\") sebagai ikon.",
+      "**Don't** taruh label kecil berhuruf kapital di atas judul.",
+      "**Don't** pakai warna fitur untuk tombol utama atau latar besar (lihat Penanda Kecil Rule).",
+      "**Don't** ganti font atau menambah keluarga huruf baru."
+    ]
+  }
+}
