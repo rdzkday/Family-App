@@ -10,14 +10,14 @@ Data keuangan pribadi tidak disertakan di repo ini.
 
 ---
 
-## Fitur aktif — versi terbaru (v1.15.0 · 13 Des 2026)
+## Fitur aktif — versi terbaru (v1.16.0 · 14 Des 2026)
 
 | Status | Fitur | Bisa apa |
 |---|---|---|
 | ✅ Live | **Beranda** (`/`) | Sapaan + status sinkron, pintasan ke semua fitur, ringkasan Kantong (sisa dompet RT, budget terpakai, saldo pribadi, 3 transaksi terakhir), catat transaksi cepat, to-do & catatan + tambah cepat, pengingat evaluasi bulanan, pilih mood → lanjut ke Daily Mood |
 | ✅ Live | **Pengaturan** (`/pengaturan/`, akses dari ikon gear di Beranda) | Halaman sendiri, expand-collapse per fitur, tombol kembali ke Beranda di kanan atas: Umum (tema, akun, sinkron, putuskan koneksi) · Kantong (budget, kantong, kategori) · Agenda (filter awal, status Google Calendar, jadwalkan evaluasi) · Komitmen · Daily Mood (profil, kondisi, prompt, cadangan) |
 | ✅ Live | **Kantong** (`/kantong/`) | Catat pengeluaran/pemasukan/transfer, 3 buku (Riki, Febie, Rumah Tangga), budget bulanan, talangan, reimburse, Ringkasan (donut per kategori), Riwayat + pencarian |
-| ✅ Live | **Agenda** (`/agenda/`) | Tab **To-do** (tanpa waktu, tercatat tanggal dibuat; input melayang di bawah), **Catatan** (tombol Tulis catatan melayang, preview menampilkan tanggal dibuat/diedit), **Kalender** (grid bulan + agenda terdekat; agenda = tanggal-jam-durasi, masuk Google Calendar). Pemilik Riki/Febie/Bersama, filter Untukku/Bersama/Semua |
+| ✅ Live | **Agenda** (`/agenda/`) | Tab **To-do** (tanpa waktu, tercatat tanggal dibuat; input melayang di bawah), **Catatan** (tombol Tulis catatan melayang, preview menampilkan tanggal dibuat/diedit), **Kalender** (grid bulan + tanggal merah libur nasional & cuti bersama, bisa tampil/sembunyi + agenda terdekat; agenda = tanggal-jam-durasi, masuk Google Calendar). Pemilik Riki/Febie/Bersama, filter Untukku/Bersama/Semua |
 | 🆕 Server siap, app menunggu merge | **Notifikasi HP (push)** (Pengaturan › Agenda › Notifikasi HP) | Pengingat agenda ke HP walau app ditutup: agenda berjam N menit sebelum (saat mulai/10/30/60/120, bawaan 30), agenda seharian jam 07.00 (bisa diubah). Agenda Bersama ke dua orang. Aktifkan per HP + kirim tes. iPhone: iOS 16.4+ dari Layar Utama. Setup: PANDUAN §9 |
 | ✅ Live | **Siklus** (lapisan di Kalender Agenda + kartu Beranda + Pengaturan › Siklus) | Catatan haid Febie: mulai/selesai/catatan, perkiraan berikutnya (rata-rata 6 jarak terakhir, ±2 hari). Mati secara default; Febie setuju teks privasi lalu memilih bagikan jadwal (default ya) & catatan (default tidak) ke Riki. Tiap orang bisa menampilkan/menyembunyikan Siklus untuk dirinya sendiri. Aturan dijalankan di server |
 | ✅ Live | **Komitmen** (`/komitmen/`) | Baca & cari pasal (Kesepakatan + Definisi A–Z), filter (pranikah, usulan, dicabut). Usul **pasal baru, ubah, cabut, keterangan** (baru/ganti/cabut) → **Lembar Pengesahan** (sebelum vs sesudah + alasan) → **tanda tangan dengan jari** berdua → berlaku. "Diskusikan dulu" menunda item; isi lembar berubah = TTD batal. Riwayat versi per pasal. Pasal pranikah hanya bisa diberi keterangan |
@@ -28,6 +28,12 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ✅ Live | **Tema & mode demo** | Gelap/terang berlaku di semua fitur. Mode demo mulai kosong, data hanya di HP |
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
+
+### Rilis v1.16.0 (14 Des 2026) — Kalender: tanggal merah libur nasional
+- **Libur nasional & cuti bersama** di Kalender Agenda: angka merah di grid, nama libur di panel hari ("Libur nasional" / "Cuti bersama").
+- Chip **Libur nasional** di bawah kalender untuk tampil/sembunyi (tersimpan per perangkat, bawaan tampil).
+- Data 2026 (17 libur + 8 cuti, SKB 1497/2/5 Th 2025) & 2027 (18 libur + 8 cuti, SKB 1205/3/2 Th 2026) di `public/agenda/libur.js`, dicek silang dengan [guangrei/APIHariLibur_V2](https://github.com/guangrei/APIHariLibur_V2). Tahun berikutnya: tambah setelah SKB terbit, lalu `node kantong/tools/test_libur.js`.
+- Versi app v1.16.0, cache SW `kantong-v57-versi-1-16`.
 
 ### Rilis v1.15.0 (11–13 Des 2026) — Kantong Mini & Brangkas (fitur tambahan Kantong, bawaan MATI), polish Impeccable
 - **Kantong Mini** (`/kantong/mini/`): dompet acara/proyek, sekali pakai atau jangka panjang. Member = user app atau orang luar (nama saja). Topup / pengeluaran (dari saldo atau "dibayar oleh" = talangan) / pengembalian / settle. Bagi rata, nominal, porsi, 1 orang. Budget total + kategori atau per tahap. Settle-up transfer paling sedikit, tandai lunas. Bagikan ringkasan WA & unduh CSV. Status Berjalan → Dihitung → Selesai (arsip).
