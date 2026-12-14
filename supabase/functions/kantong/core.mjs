@@ -37,7 +37,7 @@ var KantongCore = (function () {
     Siklus: ['id', 'pemilik', 'mulai', 'akhir', 'abaikan_jarak', 'catatan', 'dibuat', 'diubah', 'dihapus', 'harian'],
     // pengaturan Siklus per user (id = id user). tampil = pilihan masing-masing; sisanya hanya berarti untuk pemilik.
     SiklusAtur: ['id', 'aktif', 'bagikan_jadwal', 'bagikan_catatan', 'tampil', 'setuju_at', 'versi_teks', 'diubah'],
-    // Couple Journaling (sub menu Berdua di Daily Mood). isi = JSON; aturan baca/tulis di cjAksi.
+    // Couple Journaling (sub menu Berdua di Journal). isi = JSON; aturan baca/tulis di cjAksi.
     JurnalPasangan: ['id', 'jenis', 'pemilik', 'kunci', 'isi', 'dibuat', 'diubah', 'dihapus'],
     // ---- Kantong Mini (dompet acara / proyek, bisa dengan orang luar). Aturan di kmAksi. ----
     KantongMini: ['id', 'nama', 'jenis', 'mulai', 'sampai', 'status', 'mode_budget', 'budget', 'pemilik', 'catatan', 'dibuat', 'diubah', 'dihapus'],
@@ -82,7 +82,7 @@ var KantongCore = (function () {
     { id: 'kantong', nama: 'Kantong', aksi: ['month', 'tx.', 'budget.', 'kantong.', 'kategori.', 'talangan.', 'buku.'] },
     { id: 'agenda', nama: 'Agenda', aksi: ['todo.', 'kalender.', 'siklus.', 'push.'] },   // push. = notifikasi HP agenda   // Siklus = lapisan di Kalender Agenda
     { id: 'komitmen', nama: 'Komitmen', aksi: ['komitmen.', 'pengesahan.'] },
-    { id: 'mood', nama: 'Daily Mood', aksi: ['jurnal.', 'cj.'] },   // cj. = Couple Journaling
+    { id: 'mood', nama: 'Journal', aksi: ['jurnal.', 'cj.'] },   // cj. = Couple Journaling
     // fitur tambahan Kantong: mati sampai admin menyalakan (bawaan: false) dan ikut mati kalau Kantong mati (induk)
     { id: 'kantong_mini', nama: 'Kantong Mini', aksi: ['km.'], bawaan: false, induk: 'kantong' },
     { id: 'brangkas', nama: 'Brangkas', aksi: ['brangkas.'], bawaan: false, induk: 'kantong' }

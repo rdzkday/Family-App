@@ -229,13 +229,13 @@ var BerandaView = {
   },
   renderMood: function (box) {
     var self = this, cur = this.mood;
-    box.innerHTML = '<div class="br-card-h"><h2 id="br-mood-h">' + Fitur.ikonHtml('mood') + 'Daily Mood</h2><a class="br-lnk" href="' + Fitur.url('mood') + '">Buka</a></div>' +
+    box.innerHTML = '<div class="br-card-h"><h2 id="br-mood-h">' + Fitur.ikonHtml('mood') + 'Journal</h2><a class="br-lnk" href="' + Fitur.url('mood') + '">Buka</a></div>' +
       '<p class="br-q">Gimana rasanya hari ini?</p>' +
       '<div class="br-moods" role="radiogroup" aria-label="Mood hari ini">' + MOODS.map(function (m) {
         return '<button type="button" role="radio" aria-checked="' + (cur === m[0]) + '" data-mood="' + m[0] + '" style="--c:' + m[2] + '"><span class="face">' + moodSvg(m) + '</span><span>' + m[1] + '</span></button>';
       }).join('') + '</div>' +
-      (cur ? '<a class="br-btn violet" href="' + Fitur.url('mood') + '?mood=' + cur + '">Simpan & lanjut tulis di Daily Mood</a>'
-        : '<p class="br-help">Pilih satu, lalu lanjut di Daily Mood. Hanya kamu yang bisa membaca, pasangan tidak.</p>');
+      (cur ? '<a class="br-btn violet" href="' + Fitur.url('mood') + '?mood=' + cur + '">Simpan & lanjut tulis di Journal</a>'
+        : '<p class="br-help">Pilih satu, lalu lanjut di Journal. Hanya kamu yang bisa membaca, pasangan tidak.</p>');
     $$('[data-mood]', box).forEach(function (b) { b.addEventListener('click', function () {
       var m = b.getAttribute('data-mood'); self.mood = self.mood === m ? '' : m; self.renderMood(box);
       var nb = $('[data-mood="' + m + '"]', box); if (nb) nb.focus();
