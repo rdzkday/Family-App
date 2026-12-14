@@ -10,24 +10,32 @@ Data keuangan pribadi tidak disertakan di repo ini.
 
 ---
 
-## Fitur aktif — versi terbaru (v1.16.0 · 14 Des 2026)
+## Fitur aktif — versi terbaru (v1.17.0 · 14 Des 2026)
 
 | Status | Fitur | Bisa apa |
 |---|---|---|
-| ✅ Live | **Beranda** (`/`) | Sapaan + status sinkron, pintasan ke semua fitur, ringkasan Kantong (sisa dompet RT, budget terpakai, saldo pribadi, 3 transaksi terakhir), catat transaksi cepat, to-do & catatan + tambah cepat, pengingat evaluasi bulanan, pilih mood → lanjut ke Daily Mood |
-| ✅ Live | **Pengaturan** (`/pengaturan/`, akses dari ikon gear di Beranda) | Halaman sendiri, expand-collapse per fitur, tombol kembali ke Beranda di kanan atas: Umum (tema, akun, sinkron, putuskan koneksi) · Kantong (budget, kantong, kategori) · Agenda (filter awal, status Google Calendar, jadwalkan evaluasi) · Komitmen · Daily Mood (profil, kondisi, prompt, cadangan) |
+| ✅ Live | **Beranda** (`/`) | Sapaan + status sinkron, pintasan ke semua fitur, ringkasan Kantong (sisa dompet RT, budget terpakai, saldo pribadi, 3 transaksi terakhir), catat transaksi cepat, to-do & catatan + tambah cepat, pengingat evaluasi bulanan, pilih mood → lanjut ke Journal |
+| ✅ Live | **Pengaturan** (`/pengaturan/`, akses dari ikon gear di Beranda) | Halaman sendiri, expand-collapse per fitur, tombol kembali ke Beranda di kanan atas: Umum (tema, akun, sinkron, putuskan koneksi) · Kantong (budget, kantong, kategori) · Agenda (filter awal, status Google Calendar, jadwalkan evaluasi) · Komitmen · Journal (profil, kondisi, prompt, cadangan) |
 | ✅ Live | **Kantong** (`/kantong/`) | Catat pengeluaran/pemasukan/transfer, 3 buku (Riki, Febie, Rumah Tangga), budget bulanan, talangan, reimburse, Ringkasan (donut per kategori), Riwayat + pencarian |
 | ✅ Live | **Agenda** (`/agenda/`) | Tab **To-do** (tanpa waktu, tercatat tanggal dibuat; input melayang di bawah), **Catatan** (tombol Tulis catatan melayang, preview menampilkan tanggal dibuat/diedit), **Kalender** (grid bulan + tanggal merah libur nasional & cuti bersama, bisa tampil/sembunyi + agenda terdekat; agenda = tanggal-jam-durasi, masuk Google Calendar). Pemilik Riki/Febie/Bersama, filter Untukku/Bersama/Semua |
 | 🆕 Server siap, app menunggu merge | **Notifikasi HP (push)** (Pengaturan › Agenda › Notifikasi HP) | Pengingat agenda ke HP walau app ditutup: agenda berjam N menit sebelum (saat mulai/10/30/60/120, bawaan 30), agenda seharian jam 07.00 (bisa diubah). Agenda Bersama ke dua orang. Aktifkan per HP + kirim tes. iPhone: iOS 16.4+ dari Layar Utama. Setup: PANDUAN §9 |
 | ✅ Live | **Siklus** (lapisan di Kalender Agenda + kartu Beranda + Pengaturan › Siklus) | Catatan haid Febie: mulai/selesai/catatan, perkiraan berikutnya (rata-rata 6 jarak terakhir, ±2 hari). Mati secara default; Febie setuju teks privasi lalu memilih bagikan jadwal (default ya) & catatan (default tidak) ke Riki. Tiap orang bisa menampilkan/menyembunyikan Siklus untuk dirinya sendiri. Aturan dijalankan di server |
 | ✅ Live | **Komitmen** (`/komitmen/`) | Baca & cari pasal (Kesepakatan + Definisi A–Z), filter (pranikah, usulan, dicabut). Usul **pasal baru, ubah, cabut, keterangan** (baru/ganti/cabut) → **Lembar Pengesahan** (sebelum vs sesudah + alasan) → **tanda tangan dengan jari** berdua → berlaku. "Diskusikan dulu" menunda item; isi lembar berubah = TTD batal. Riwayat versi per pasal. Pasal pranikah hanya bisa diberi keterangan |
-| ✅ Live | **Daily Mood** (`/daily-mood/`, dulu Ruang Catat) | Jurnal mood harian + prompt (acak/custom), kalender mood, ringkasan periode → unduh/bagikan PDF, cadangan & pulihkan. Data pribadi di Supabase (pasangan tidak bisa baca) |
-| 🆕 Perlu migrasi + deploy | **Couple Journaling** (Daily Mood › tab **Berdua**) | Evaluasi harian (3 tap), check-in mingguan terpandu (timer 30 menit, satu topik per layar, fakta → dampak → permintaan, rangkum ulang, tindakan + PIC), review bulanan (rekap tren, fokus bulan depan, keputusan target, perlu konselor?). Target personal dinilai diri + pasangan → Selaras / Hampir selaras / Perlu dibicarakan (otomatis masuk agenda). Editor pertanyaan draft → preview → persetujuan → publish (berlaku periode berikutnya) + riwayat versi. Pohon tumbuh bersama, streak per minggu, lencana proses, ekspor PDF/teks untuk konselor, tautan Healing119 & 112. Aktif hanya kalau kedua pasangan setuju. Brief: [`claude/couple-journaling-brief.md`](claude/couple-journaling-brief.md) |
+| ✅ Live | **Journal** (`/daily-mood/`, dulu Daily Mood / Ruang Catat) | Satu halaman: rantai catat + lencana, kalender mood berisi agenda & libur, catat hari ini atau susulan tanggal lalu (mood, emosi, pengaruh, prompt). Refleksi bulan/tahun/rentang → kesimpulan otomatis + PDF berilustrasi kalender mood. Cadangan & pulihkan. Data pribadi di Supabase (pasangan tidak bisa baca) |
+| 🆕 Perlu migrasi + deploy | **Couple Journaling** (Journal › tab **Berdua**) | Evaluasi harian (3 tap), check-in mingguan terpandu (timer 30 menit, satu topik per layar, fakta → dampak → permintaan, rangkum ulang, tindakan + PIC), review bulanan (rekap tren, fokus bulan depan, keputusan target, perlu konselor?). Target personal dinilai diri + pasangan → Selaras / Hampir selaras / Perlu dibicarakan (otomatis masuk agenda). Editor pertanyaan draft → preview → persetujuan → publish (berlaku periode berikutnya) + riwayat versi. Pohon tumbuh bersama, streak per minggu, lencana proses, ekspor PDF/teks untuk konselor, tautan Healing119 & 112. Aktif hanya kalau kedua pasangan setuju. Brief: [`claude/couple-journaling-brief.md`](claude/couple-journaling-brief.md) |
 | ✅ Live | **Offline & sinkron** | Input masuk antrean di HP, terkirim otomatis saat online, tanpa data dobel |
-| ✅ Live | **Fitur modular** | Admin menyalakan/mematikan Kantong, Agenda, Komitmen, Daily Mood di Panel Admin › Fitur. Menu, Beranda, dan Pengaturan menyesuaikan; server menolak aksi fitur yang mati |
+| ✅ Live | **Fitur modular** | Admin menyalakan/mematikan Kantong, Agenda, Komitmen, Journal di Panel Admin › Fitur. Menu, Beranda, dan Pengaturan menyesuaikan; server menolak aksi fitur yang mati |
 | ✅ Live | **Tema & mode demo** | Gelap/terang berlaku di semua fitur. Mode demo mulai kosong, data hanya di HP |
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
+
+### Rilis v1.17.0 (14 Des 2026) — Journal (dulu Daily Mood)
+- **Ganti nama** Daily Mood → **Journal** (menu, Beranda, Pengaturan, tab Berdua, Panel Admin). Alamat `/daily-mood/` & id fitur `mood` tetap.
+- **Satu halaman** (tab Jurnal): tab Hari ini + Kalender digabung. Tap tanggal lalu di kalender untuk **catat susulan**.
+- **Agenda & libur di kalender Journal**: titik agenda + daftar agenda di tanggal terpilih (milikku + bersama, baca saja), tanggal merah libur nasional.
+- **Rantai catat + 8 lencana** (3/7/14/30/60/100/180/365 hari), dirayakan sekali dengan pesan afirmasi; toast terima kasih setiap mencatat.
+- **Refleksi Bulan / Tahun / Rentang**: kalender mood, kesimpulan otomatis (hanya kalimat yang datanya cukup), emosi, pengaruh, agenda di hari berat/baik, pertanyaan refleksi. **PDF** berilustrasi kalender mood tiap bulan terisi; tulisan harian opsional.
+- Versi app v1.17.0, cache SW `kantong-v58-versi-1-17`. Edge Function di-deploy ulang (nama fitur di server).
 
 ### Rilis v1.16.0 (14 Des 2026) — Kalender: tanggal merah libur nasional
 - **Libur nasional & cuti bersama** di Kalender Agenda: angka merah di grid, nama libur di panel hari ("Libur nasional" / "Cuti bersama").

@@ -11,7 +11,7 @@ var ATUR_BAGIAN = [
   ['agenda', 'Agenda', 'check', '--br-agenda', 'Filter default, Google Calendar, evaluasi', function (b) { AturAgenda.render(b); }],
   ['siklus', 'Siklus', 'drop', '--br-siklus', 'Kalender haid: tampil/sembunyi, berbagi, riwayat', function (b) { AturSiklus.render(b); }],
   ['komitmen', 'Komitmen', 'heart', '--br-komit', 'Kesepakatan & tanda tangan', function (b) { AturKomitmen.render(b); }],
-  ['mood', 'Daily Mood', 'book', '--br-catat', 'Profil, kondisi, prompt, Couple Journaling', function (b) { AturMood.render(b); }]
+  ['mood', 'Journal', 'book', '--br-catat', 'Profil, kondisi, prompt, Couple Journaling', function (b) { AturMood.render(b); }]
 ];
 var ATUR_IKUT = { siklus: 'agenda' };   // bagian yang ikut fitur lain
 function aturDaftar() { return ATUR_BAGIAN.filter(function (f) { return f[0] === 'umum' || Fitur.aktif(ATUR_IKUT[f[0]] || f[0]); }); }
@@ -272,8 +272,8 @@ var AturMood = {
     var st = this.state(), self = this, remote = this.remote();
     var privasi = remote ? 'Tersimpan di akunmu. Hanya kamu yang bisa membaca, pasangan tidak.' : 'Mode demo: tersimpan di HP ini saja.';
     if (!st || !st.profile) {
-      el.innerHTML = '<p class="br-help">' + (remote && !this.ditarik ? 'Memuat pengaturan…' : 'Daily Mood belum diatur. Kenalan dulu (2 pertanyaan) di Daily Mood, lalu atur detailnya di sini.') + '</p>' +
-        '<a class="br-btn violet" style="width:100%;margin-top:10px" href="' + Fitur.url('mood') + '">Mulai Daily Mood</a>';
+      el.innerHTML = '<p class="br-help">' + (remote && !this.ditarik ? 'Memuat pengaturan…' : 'Journal belum diatur. Kenalan dulu (2 pertanyaan) di Journal, lalu atur detailnya di sini.') + '</p>' +
+        '<a class="br-btn violet" style="width:100%;margin-top:10px" href="' + Fitur.url('mood') + '">Mulai Journal</a>';
       this.tarik(); return;
     }
     var p = st.profile; p.conditions = p.conditions || []; p.extraTags = p.extraTags || []; st.custom = st.custom || [];
@@ -300,8 +300,8 @@ var AturMood = {
       toggleHtml('dm-acak', 'Tambahkan 1 prompt acak di akhir', '', st.randomToo !== false) +
       '<div class="atur-lbl">Cadangan</div>' +
       aturBaris('Unduh cadangan (JSON)', st.lastBackup ? 'Terakhir ' + esc(st.lastBackup) : 'Salinan semua catatan di HP ini', '', ' data-dm="backup"') +
-      '<div class="atur-lbl">Couple Journaling</div><div id="dm-cj"><p class="br-help">' + (remote ? 'Memuat status…' : 'Mode demo: coba di Daily Mood › Berdua.') + '</p></div>' +
-      '<a class="br-btn violet" style="width:100%;margin-top:12px" href="' + Fitur.url('mood') + '">Buka Daily Mood</a>';
+      '<div class="atur-lbl">Couple Journaling</div><div id="dm-cj"><p class="br-help">' + (remote ? 'Memuat status…' : 'Mode demo: coba di Journal › Berdua.') + '</p></div>' +
+      '<a class="br-btn violet" style="width:100%;margin-top:12px" href="' + Fitur.url('mood') + '">Buka Journal</a>';
 
     function ubah(fn, pesan, gambar) { var s = self.state(); fn(s); self.simpan(s, pesan); if (gambar !== false) self.render(el); }
     $('#dm-nama', el).addEventListener('change', function () { var v = this.value.trim(); ubah(function (s) { s.profile.name = v; }, 'Nama disimpan', false); });
@@ -328,7 +328,7 @@ var AturMood = {
       var s = self.state();
       var blob = new Blob([JSON.stringify({ app: 'ruang-catat', version: 2, exportedAt: new Date().toISOString(), data: s }, null, 2)], { type: 'application/json' });
       var url = URL.createObjectURL(blob), a = document.createElement('a');
-      a.href = url; a.download = 'Cadangan Daily Mood ' + todayISO() + '.json'; document.body.appendChild(a); a.click(); a.remove();
+      a.href = url; a.download = 'Cadangan Journal ' + todayISO() + '.json'; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
       ubah(function (x) { x.lastBackup = todayISO(); }, 'Cadangan diunduh');
     });

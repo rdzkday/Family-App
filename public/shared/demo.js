@@ -269,7 +269,7 @@ var DemoIsi = (function () {
     return { JurnalPasangan: st.data.JurnalPasangan };
   }
 
-  // ---------- Daily Mood (state lokal app, bukan tabel) ----------
+  // ---------- Journal (dulu Daily Mood; state lokal app, bukan tabel) ----------
   function mood() {
     var tulisan = [
       [4, ['Senang', 'Bersyukur'], ['Kerjaan', 'Pasangan'], 'Presentasi ke klien lancar, pulangnya dimasakin sayur asem.'],
@@ -285,7 +285,7 @@ var DemoIsi = (function () {
     ];
     var entries = {};
     for (var i = 20; i >= 0; i--) {
-      if (i % 4 === 3) continue;   // ada hari yang tidak dicatat
+      if (i % 4 === 3 && i > 9) continue;   // ada hari yang tidak dicatat; 10 hari terakhir berturut-turut (rantai catat Journal)
       var tgl = hari(-i), x = tulisan[i % tulisan.length];
       entries[tgl] = { date: tgl, mood: x[0], emotions: x[1], tags: x[2], answers: x[3] ? [{ prompt: 'Apa yang paling menyita pikiranmu hari ini?', text: x[3] }] : [] };
     }

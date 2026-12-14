@@ -1,4 +1,4 @@
-/* Couple Journaling — tab "Berdua" di Daily Mood.
+/* Couple Journaling — tab "Berdua" di Journal.
    Evaluasi harian (±30 detik), check-in mingguan terpandu (30 menit), review bulanan, editor pertanyaan
    (draft → preview → publish), pohon tumbuh bersama, lencana, ekspor untuk konselor.
    Data: tabel jurnal_pasangan lewat Edge Function kantong (aksi cj.*). Aturan privasi dijalankan di server (shared/core.js › cjAksi).
@@ -381,10 +381,10 @@
       '<li>Tanpa persentase. Semua memakai kategori (Selalu … Tidak dilakukan).</li>' +
       '<li>Target personal dinilai dua sisi: dirimu dan pasangan sebagai observer, lalu dibandingkan tanpa mencari siapa yang salah.</li>' +
       '<li>Isian harian privat sampai kamu membagikannya saat check-in. Item kesehatan selalu privat.</li>' +
-      '<li>Mood dari Daily Mood privat, kecuali kamu memilih membagikannya.</li></ul></div>' +
+      '<li>Mood dari Journal privat, kecuali kamu memilih membagikannya.</li></ul></div>' +
       '<div class="card"><h3>Aktif kalau kalian berdua setuju</h3><ul class="cj-status">' + stat(m.nama + ' (kamu)', !!m.setuju) + stat(p.nama, !!p.setuju) + '</ul>' +
       (!p.ada ? '<p class="small muted">Belum ada akun pasangan. Minta admin membuatkan akun dulu.</p>' :
-        m.setuju ? '<p class="small muted">Menunggu ' + esc(p.nama) + ' menyetujui dari HP-nya (Daily Mood › Berdua).</p><button type="button" class="btn ghost wide" data-cj="setuju" data-cj-v="0">Batalkan persetujuanku</button>'
+        m.setuju ? '<p class="small muted">Menunggu ' + esc(p.nama) + ' menyetujui dari HP-nya (Journal › Berdua).</p><button type="button" class="btn ghost wide" data-cj="setuju" data-cj-v="0">Batalkan persetujuanku</button>'
           : '<button type="button" class="btn wide" data-cj="setuju" data-cj-v="1">Saya setuju, aktifkan</button>') + '</div>';
   }
 
@@ -511,7 +511,7 @@
       if (q.sumber === 'mood') {
         var md = moodHariIni(nilai);
         h += '<div class="card cj-q"><div class="cj-qh"><h3>' + esc(q.teks) + '</h3><div class="cj-badges"><span class="cj-badge soft">Otomatis</span>' + (me().bagikan_mood ? '' : '<span class="cj-badge lock">' + IK.lock + 'Privat</span>') + '</div></div>' +
-          '<p class="small">' + (md ? 'Dari Daily Mood: <b>' + MOOD_LABEL[md] + '</b>' : 'Belum ada mood di Daily Mood hari ini (opsional, isi di tab Hari ini).') + '</p>' +
+          '<p class="small">' + (md ? 'Dari Journal: <b>' + MOOD_LABEL[md] + '</b>' : 'Belum ada mood di Journal hari ini (opsional, isi di tab Jurnal).') + '</p>' +
           '<p class="small muted">' + (me().bagikan_mood ? 'Dibagikan ke ' + esc(ps().nama) + ' bersama isian harianmu.' : 'Hanya kamu yang melihat. Ubah di Privasi & data.') + '</p></div>';
         return;
       }
@@ -816,7 +816,7 @@
       '<li><b>Item privat</b> (perawatan diri, kondisi berat) dan catatannya tidak pernah dikirim ke pasangan. Untuk kondisi berat, yang terlihat hanya tanda ' + IK.flag + ' pada minggu itu sebagai konteks.</li>' +
       '<li><b>Topik</b> yang kamu tulis untuk dibahas dan <b>target personal</b> terlihat, karena memang untuk berdua.</li>' +
       '<li>Aturan ini dijalankan di server, bukan hanya disembunyikan di tampilan. Data tersimpan di Supabase lewat koneksi terenkripsi (HTTPS). Pemilik project Supabase secara teknis tetap bisa membuka tabel.</li></ul></div>' +
-      '<div class="card"><label class="switch"><input type="checkbox" id="cj-mood"' + (me().bagikan_mood ? ' checked' : '') + '> Bagikan mood Daily Mood (H7) bersama isian harian yang kubagikan</label><p class="small muted">Default mati: mood tetap privat.</p></div>' +
+      '<div class="card"><label class="switch"><input type="checkbox" id="cj-mood"' + (me().bagikan_mood ? ' checked' : '') + '> Bagikan mood Journal (H7) bersama isian harian yang kubagikan</label><p class="small muted">Default mati: mood tetap privat.</p></div>' +
       '<div class="card"><h3>Berhenti atau hapus</h3><p class="small muted">Mencabut persetujuan menonaktifkan Couple Journaling untuk kalian berdua. Data tetap ada sampai dihapus.</p>' +
       '<button type="button" class="btn ghost wide" data-cj="setuju" data-cj-v="0">Cabut persetujuanku</button>' +
       '<button type="button" class="btn danger wide" data-cj="hapus-saya">Hapus semua isianku</button></div>';

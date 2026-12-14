@@ -1,7 +1,7 @@
 /* Registry fitur Family App: satu tempat untuk menu, pintasan, dan penjaga halaman.
    Fitur aktif ditentukan admin (Panel Admin › Fitur), dikirim server lewat bootstrap (k_boot.fitur).
    Belum ada setelan (mode demo / belum sinkron) = semua aktif. Id harus sama dengan FITUR di shared/core.js.
-   Mandiri (tanpa dependensi) supaya bisa dipakai juga oleh Komitmen & Daily Mood. */
+   Mandiri (tanpa dependensi) supaya bisa dipakai juga oleh Komitmen & Journal. */
 (function () {
   'use strict';
   var SVG = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
@@ -17,7 +17,7 @@
     { id: 'kantong', nama: 'Kantong', label: 'Kantong', path: 'kantong/', warna: '--br-kantong', bg: '--br-kantong-bg', ket: 'Catatan keuangan' },
     { id: 'agenda', nama: 'Agenda', label: 'Agenda', path: 'agenda/', warna: '--br-agenda', bg: '--br-agenda-bg', ket: 'To-do, catatan, jadwal' },
     { id: 'komitmen', nama: 'Komitmen', label: 'Komitmen', path: 'komitmen/', warna: '--br-komit', bg: '--br-komit-bg', ket: 'Kesepakatan berdua' },
-    { id: 'mood', nama: 'Daily Mood', label: 'Mood', path: 'daily-mood/', warna: '--br-catat', bg: '--br-catat-bg', ket: 'Jurnal mood + Couple Journaling' }
+    { id: 'mood', nama: 'Journal', label: 'Journal', path: 'daily-mood/', warna: '--br-catat', bg: '--br-catat-bg', ket: 'Jurnal harian + Couple Journaling' }
   ];
   // Fitur tambahan di dalam fitur induk: tidak masuk menu bawah, bawaan MATI (harus dinyalakan admin).
   var TAMBAHAN = [
