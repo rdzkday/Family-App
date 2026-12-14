@@ -23,6 +23,8 @@ jobs:
         run: node kantong/tools/test_cj.js
       - name: Siklus
         run: node kantong/tools/test_siklus.js
+      - name: Libur nasional (Kalender)
+        run: node kantong/tools/test_libur.js
       - name: Kantong Mini & Brangkas
         run: node kantong/tools/test_km_brangkas.js
       - name: Isi mode demo (semua fitur)

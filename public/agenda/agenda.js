@@ -49,6 +49,9 @@ var CatatanView = {
 
 // ---------- Kalender: grid bulan berisi agenda (to-do berwaktu & evaluasi) + lapisan Siklus, lalu agenda terdekat ----------
 var HARI_KAL = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];   // minggu dimulai Senin
+// Libur nasional & cuti bersama (data di agenda/libur.js). Tampil/sembunyi per perangkat, default tampil.
+function liburAda() { return typeof liburBulan === 'function'; }
+function liburTampil() { return liburAda() && S.prefs.liburTampil !== false; }
 function agendaList(f) { return todos().filter(function (t) { return isAgenda(t) && todoMatch(t, f || todoFilter()); }); }
 function kalHariLabel(d) { var o = dateObj(d); return HARI_P[o.getDay()] + ', ' + o.getDate() + ' ' + BULAN[o.getMonth()] + (o.getFullYear() !== new Date().getFullYear() ? ' ' + o.getFullYear() : ''); }
 function agendaGrup(list, today) {
@@ -94,16 +97,18 @@ var KalenderView = {
     var sk = typeof siklusTandaBulan === 'function' ? siklusTandaBulan(b) : {};
     var adaKira = Object.keys(sk).some(function (k) { return sk[k] === 'kira'; });
     var lapis = typeof skAktif === 'function' && skAktif();
+    var lb = liburTampil() ? liburBulan(b) : {};
     var sel = '';
     for (var i = 0; i < awal; i++) sel += '<span class="kal-d kosong" aria-hidden="true"></span>';
     for (var d = 1; d <= n; d++) {
       var iso = b + '-' + pad(d), ag = per[iso] || [];
       var bukaAg = ag.filter(function (t) { return !C.bool(t.selesai); });
-      var lbl = kalHariLabel(iso) + (ag.length ? ', ' + ag.length + ' agenda' : '') + (sk[iso] === 'catat' ? ', siklus tercatat' : sk[iso] === 'kira' ? ', perkiraan siklus' : '');
+      var lbl = kalHariLabel(iso) + (ag.length ? ', ' + ag.length + ' agenda' : '') + (sk[iso] === 'catat' ? ', siklus tercatat' : sk[iso] === 'kira' ? ', perkiraan siklus' : '') +
+        (lb[iso] ? ', ' + (lb[iso].jenis === 'libur' ? 'libur nasional ' : 'cuti bersama ') + lb[iso].nama : '');
       var dots = '';
       if (ag.length) dots += '<i class="ag' + (bukaAg.length ? '' : ' beres') + '"></i>';
       if (ag.length > 1) dots += '<i class="ag' + (bukaAg.length > 1 ? '' : ' beres') + '"></i>';
-      sel += '<button type="button" class="kal-d' + (iso === today ? ' hari-ini' : '') + (iso === S.kalPilih ? ' pilih' : '') + (sk[iso] ? ' sk-' + sk[iso] : '') +
+      sel += '<button type="button" class="kal-d' + (iso === today ? ' hari-ini' : '') + (iso === S.kalPilih ? ' pilih' : '') + (sk[iso] ? ' sk-' + sk[iso] : '') + (lb[iso] ? ' lb' : '') +
         '" data-kd="' + iso + '" aria-label="' + esc(lbl) + '" aria-pressed="' + (iso === S.kalPilih) + '"><span class="n">' + d + '</span><span class="dots">' + dots + '</span></button>';
     }
     $('#kal-grid', el).innerHTML = '<div class="kal-nav"><button type="button" class="iconbtn" data-km="-1" aria-label="Bulan sebelumnya">' + ICON.left + '</button>' +
@@ -113,6 +118,7 @@ var KalenderView = {
       '<div class="kal-w" aria-hidden="true">' + HARI_KAL.map(function (h) { return '<span>' + h + '</span>'; }).join('') + '</div>' +
       '<div class="kal-g">' + sel + '</div>' +
       '<div class="kal-leg"><span><i class="ag"></i>Agenda</span>' +
+      (liburAda() ? '<button type="button" class="kal-chip lb" id="kal-lb-tg" role="switch" aria-checked="' + liburTampil() + '" aria-label="Tampilkan libur nasional di kalender"><i class="lbc"></i>Libur nasional</button>' : '') +
       (lapis ? '<button type="button" class="kal-chip" id="kal-sk-tg" role="switch" aria-checked="' + skTampil() + '" aria-label="Tampilkan Siklus di kalender"><i class="skc"></i>Siklus' + (skPemilik() ? '' : ' ' + esc(skNamaPemilik())) + '</button>' +
         (skTampil() && adaKira ? '<span><i class="skk"></i>Perkiraan</span>' : '') : '') + '</div>';
     $$('[data-km]', el).forEach(function (x) { x.addEventListener('click', function () {
@@ -126,6 +132,14 @@ var KalenderView = {
       $$('[data-kd]', el).forEach(function (y) { var on = y === x; y.classList.toggle('pilih', on); y.setAttribute('aria-pressed', String(on)); });
       self.hari(el);
     }); });
+    var lt = $('#kal-lb-tg', el);
+    if (lt) lt.addEventListener('click', function () {
+      var on = !liburTampil();
+      S.prefs.liburTampil = on; persist();
+      toast(on ? 'Libur nasional ditampilkan' : 'Libur nasional disembunyikan');
+      self.grid(el); self.hari(el);
+      var t2 = $('#kal-lb-tg', el); if (t2) t2.focus();
+    });
     var tg = $('#kal-sk-tg', el);
     if (tg) tg.addEventListener('click', function () {
       var on = !skTampil();
@@ -138,8 +152,10 @@ var KalenderView = {
     if (d.slice(0, 7) !== S.kalBulan) { box.innerHTML = ''; return; }
     var list = todoSorted(agendaList().filter(function (t) { return t.tanggal === d; }));
     var skH = typeof siklusPanelHari === 'function' ? siklusPanelHari(d) : '';
+    var lbH = liburTampil() ? liburHari(d) : null;
     box.innerHTML = '<div class="kal-hari-h"><h2>' + esc(d === today ? 'Hari ini · ' + kalHariLabel(d) : kalHariLabel(d)) + '</h2>' +
-      (d >= today ? '<button type="button" class="br-pill blue" id="kal-add">' + ICON.plus + 'Agenda</button>' : '') + '</div>' + skH +
+      (d >= today ? '<button type="button" class="br-pill blue" id="kal-add">' + ICON.plus + 'Agenda</button>' : '') + '</div>' +
+      (lbH ? '<p class="kal-libur"><i class="lbc" aria-hidden="true"></i><span><strong>' + (lbH.jenis === 'libur' ? 'Libur nasional' : 'Cuti bersama') + '</strong> · ' + esc(lbH.nama) + '</span></p>' : '') + skH +
       (S.todos === null ? skeleton(1) : list.length ? '<div class="list todo-list">' + list.map(todoRow).join('') + '</div>'
         : '<p class="br-empty" style="margin:0">Tidak ada agenda' + (d >= today ? '. Tambah lewat tombol Agenda.' : '.') + '</p>');
     bindTodoRows(box);

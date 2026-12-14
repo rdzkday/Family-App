@@ -288,6 +288,15 @@ body.br-page :focus-visible { outline: 2px solid var(--br-agenda); outline-offse
   color: var(--br-siklus); background: var(--br-siklus-bg); font-size: 12.5px; font-weight: 700; }
 .kal-chip[aria-checked="false"] { background: transparent; color: var(--br-muted); border-color: var(--br-border); text-decoration: line-through; }
 .kal-chip[aria-checked="false"] i.skc { background: var(--br-chk-line); }
+/* Libur nasional & cuti bersama: angka merah (warna teks "bad" lolos kontras di terang & gelap) */
+.kal-d.lb .n { color: var(--br-bad-text); font-weight: 800; }
+.kal-leg i.lbc, .kal-libur i.lbc { width: 10px; height: 10px; border-radius: 3px; background: var(--br-bad); }
+.kal-chip.lb { border-color: var(--br-bad-line); color: var(--br-bad-text); background: var(--br-bad-bg); }
+.kal-chip.lb[aria-checked="false"] { background: transparent; color: var(--br-muted); border-color: var(--br-border); text-decoration: line-through; }
+.kal-chip.lb[aria-checked="false"] i.lbc { background: var(--br-chk-line); }
+.kal-libur { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 13.5px; line-height: 1.4; color: var(--br-bad-text); }
+.kal-libur i.lbc { flex: none; display: inline-block; transform: translateY(1px); }
+.kal-libur strong { font-weight: 800; }
 .kal-hari { background: var(--br-surface); border: 1px solid var(--br-border); border-radius: var(--br-r); padding: 14px; margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
 .kal-hari:empty { display: none; }
 .kal-hari-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
