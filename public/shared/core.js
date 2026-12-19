@@ -60,7 +60,7 @@ var KantongCore = (function () {
   var KAT_SETORAN_MASUK = 'setoran-rt-in';
   var TIPE_TX = ['Pengeluaran', 'Pemasukan', 'Transfer'];
   var JENIS_KANTONG = ['Cash', 'Debit', 'E-wallet', 'Kredit'];
-  var VERSION = '1.17.0';
+  var VERSION = '1.17.1';
   // ---------- to-do ----------
   var TODO_BERSAMA = 'bersama';          // pemilik to-do bersama (selain itu: id user)
   var TODO_DURASI = 30;                  // menit, dipakai kalau jam diisi tapi durasi kosong
@@ -210,18 +210,25 @@ var KantongCore = (function () {
     return { id: kid, nama: kid || 'Tanpa kategori', warna: '#94A3B8' };
   }
 
+  // Reimburse yang diganti dari kantong buku bersama sendiri: uang baliknya dicatat sebagai transfer, bukan pemasukan.
+  function reimburseInternal(txmap, t) {
+    var b = t && t.tx_balik ? txmap[t.tx_balik] : null;
+    return !!(b && !b.dihapus && b.tipe === 'Transfer');
+  }
+
   function summarize(db, monthTx, budgets, bukuSel) {
     var inSet = function (b) { return bukuSel === 'all' || b === bukuSel; };
     var kmap = byId(db.Kategori);
     var s = { pemasukan: 0, pengeluaran: 0, reimburse: 0, reimburseMenunggu: 0, transferMasuk: 0, transferKeluar: 0,
       setoran: 0, setoranMasuk: 0, budgetTotal: 0, perKategori: [], perMasuk: [] };
-    var spend = {}, inc = {}, rinci = {};
+    var spend = {}, inc = {}, rinci = {}, txmap = byId(db.Transaksi || []);
     monthTx.forEach(function (t) {
       if (t.dihapus) return;
       var n = num(t.nominal), k = kmap[t.kategori];
       if (t.tipe === 'Pengeluaran' && inSet(t.buku)) {
-        // reimburse: tetap dihitung selama menunggu; keluar dari hitungan setelah terbayar
-        if (bool(t.reimburse) && t.terbayar) { s.reimburse += n; return; }
+        // reimburse: tetap dihitung selama menunggu; keluar dari hitungan setelah dibayar pihak luar.
+        // Diganti dari kantong buku bersama (tx_balik = transfer) = tetap pengeluaran keluarga, tetap dihitung.
+        if (bool(t.reimburse) && t.terbayar && !reimburseInternal(txmap, t)) { s.reimburse += n; return; }
         if (bool(t.reimburse)) s.reimburseMenunggu += n;
         if (k && !bool(k.hitung)) return;
         // pengeluaran di sub dijumlah ke induknya; rincian per sub disimpan terpisah
@@ -520,6 +527,8 @@ var KantongCore = (function () {
       } else if (t.tipe === 'Pemasukan' && tb && tb.tipe === 'Bersama' && t.sumber !== 'auto') {
         var p2 = pribadi(t.kantong); if (p2) add(tb.id, p2.id, -n);
       } else if (t.tipe === 'Transfer') {
+        // penggantian reimburse dari kantong bersama (rb-...) tidak mengurangi utang: pengeluarannya juga tidak dihitung di sini
+        if (String(t.id).indexOf('rb-') === 0) return;
         var from = bersama(t.kantong), to = pribadi(t.kantong_tujuan);
         if (from && to) add(from.id, to.id, -n);
       }
@@ -2929,7 +2938,14 @@ var KantongCore = (function () {
         // jika transaksi reimburse yang sudah terbayar diubah, catatan pemasukan otomatisnya ikut
         var linked = ex && ex.tx_balik ? byId(db.Transaksi)[ex.tx_balik] : null;
         if (linked && !linked.dihapus) {
-          if (linked.tipe === 'Transfer') {
+          if (linked.tipe === 'Transfer' && String(linked.id).indexOf('rb-') === 0) {
+            // reimburse diganti dari kantong buku bersama: 1 transfer milik transaksi ini saja
+            if (t.tipe === 'Pengeluaran' && t.reimburse && t.buku === linked.buku) {
+              var lt = clone(linked);
+              lt.nominal = t.nominal; lt.keterangan = 'Ganti reimburse: ' + (t.keterangan || 'pengeluaran'); lt.diubah = nowIso;
+              store.upsert('Transaksi', lt);
+            } else { softDelete(store, linked, nowIso); t.terbayar = ''; t.tx_balik = ''; }
+          } else if (linked.tipe === 'Transfer') {
             // pelunasan talangan: 1 transfer bisa menutup beberapa transaksi, jadi jangan diubah di sini.
             // Kalau transaksi ini tidak lagi berupa talangan, cukup lepas tandanya.
             var masihTalangan = t.tipe === 'Pengeluaran' && !t.reimburse && t.buku === linked.buku;
@@ -2963,6 +2979,23 @@ var KantongCore = (function () {
           if (!bool(tujuan.aktif)) throw err('Kantong "' + tujuan.nama + '" nonaktif');
           if (!canWrite(db, user, tujuan.buku)) throw err('Kamu tidak bisa memakai kantong "' + tujuan.nama + '"');
           var tgl = isDate(payload.tanggal) ? payload.tanggal : today;
+          var bukuRx = byId(db.Buku)[rx.buku];
+          if (payload.dari) {
+            // diganti dari kantong buku bersama: transfer keluarga -> kantong penerima, pengeluaran tetap dihitung
+            var dari = byId(db.Kantong)[payload.dari];
+            if (!bukuRx || bukuRx.tipe !== 'Bersama') throw err('Sumber kantong keluarga hanya untuk buku bersama');
+            if (!dari || dari.buku !== rx.buku) throw err('Pilih kantong ' + bukuRx.nama + ' sebagai sumber uang');
+            if (!bool(dari.aktif)) throw err('Kantong "' + dari.nama + '" nonaktif');
+            if (dari.id === tujuan.id) throw err('Kantong sumber dan tujuan tidak boleh sama');
+            store.upsert('Transaksi', { id: rid, tanggal: tgl, tipe: 'Transfer', nominal: rx.nominal, buku: rx.buku,
+              kategori: '', kantong: dari.id, kantong_tujuan: tujuan.id,
+              keterangan: 'Ganti reimburse: ' + (rx.keterangan || 'pengeluaran'), reimburse: false,
+              oleh: user.id, sumber: 'auto', dibuat: cur ? cur.dibuat : nowIso, diubah: nowIso, dihapus: '',
+              terbayar: '', tx_balik: '' });
+            upd.terbayar = tgl; upd.tx_balik = rid; upd.diubah = nowIso;
+            store.upsert('Transaksi', upd);
+            return { tx: upd };
+          }
           ensureKategoriReimburse(store, db);
           var masuk = { id: rid, tanggal: tgl, tipe: 'Pemasukan', nominal: rx.nominal, buku: rx.buku,
             kategori: KAT_REIMBURSE, kantong: tujuan.id, kantong_tujuan: '',
@@ -3034,7 +3067,7 @@ var KantongCore = (function () {
           var dl = byId(db.Transaksi)[d.tx_balik];
           // transfer pelunasan talangan dibiarkan: bisa dipakai transaksi lain.
           // Selisihnya otomatis muncul sebagai titipan di kartu utang antar dompet.
-          if (dl && !dl.dihapus && dl.tipe !== 'Transfer') softDelete(store, dl, nowIso);
+          if (dl && !dl.dihapus && (dl.tipe !== 'Transfer' || String(dl.id).indexOf('rb-') === 0)) softDelete(store, dl, nowIso);
         }
         if (d.tipe === 'Transfer') {
           // hapus transfer pelunasan = batalkan pelunasannya, transaksi balik ke daftar talangan
@@ -3331,7 +3364,7 @@ var KantongCore = (function () {
     effectiveBudget: effectiveBudget, addMonth: addMonth, BUDGET_PENDAPATAN: BUDGET_PENDAPATAN, summarize: summarize, txInBuku: txInBuku,
     bukuOfKantong: bukuOfKantong, scopeOf: scopeOf, bool: bool, num: num, byId: byId,
     addDays: addDays, slug: slug, handle: handle, memoryStore: memoryStore, cleanTx: cleanTx,
-    computeUtang: computeUtang, computeTalangan: computeTalangan, arahTransfer: arahTransfer,
+    computeUtang: computeUtang, computeTalangan: computeTalangan, arahTransfer: arahTransfer, reimburseInternal: reimburseInternal,
     KAT_REIMBURSE: KAT_REIMBURSE, KAT_SETORAN: KAT_SETORAN, KAT_SETORAN_MASUK: KAT_SETORAN_MASUK,
     TEMPLATE_KATEGORI: TEMPLATE_KATEGORI, TEMPLATE_LEVEL: TEMPLATE_LEVEL, POS: POS, POS_NAMA: POS_NAMA, RASIO_BAKU: RASIO_BAKU,
     templateDaftar: templateDaftar, jenisTemplate: jenisTemplate, bolehAturRencana: bolehAturRencana, bukuKosong: bukuKosong,

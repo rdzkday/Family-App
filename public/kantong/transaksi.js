@@ -84,26 +84,44 @@ function toggleBayar(t) {
 function openBayarSheet(t, onDone) {
   var d = db();
   var ks = d.Kantong.filter(function (k) { return C.bool(k.aktif) && canWrite(k.buku); });
-  var f = { kantong: ks.some(function (k) { return k.id === t.kantong; }) ? t.kantong : (ks[0] || {}).id, tanggal: todayISO() };
+  var bx = bukuById(t.buku), bersama = !!(bx && bx.tipe === 'Bersama');
+  // buku bersama: uang pengganti bisa dari kantong keluarga sendiri (tetap dihitung) atau pihak luar (keluar dari hitungan)
+  var ksDari = bersama ? ks.filter(function (k) { return k.buku === t.buku; }) : [];
+  var f = { dari: (ksDari[0] || {}).id || '', kantong: ks.some(function (k) { return k.id === t.kantong; }) ? t.kantong : (ks[0] || {}).id, tanggal: todayISO() };
+  function chip(attr, k, on) {
+    return '<button type="button" class="chip" ' + attr + '="' + esc(k.id) + '" aria-pressed="' + on + '" style="--c:' + bukuColor(k.buku) + '"><span class="dot" style="background:' + bukuColor(k.buku) + '"></span>' + esc(k.nama) + '</button>';
+  }
   openSheet('Reimburse sudah dibayar', function (sh) {
-    sh.el.innerHTML = '<div class="reim-sum"><div class="t1">' + esc(t.keterangan || 'Pengeluaran') + '</div><div class="num big">' + rp(t.nominal) + '</div></div>' +
-      '<div class="field"><span class="lbl">Uang masuk ke kantong</span><div class="chips wrap">' + ks.map(function (k) {
-        return '<button type="button" class="chip" data-bk="' + esc(k.id) + '" aria-pressed="' + (f.kantong === k.id) + '" style="--c:' + bukuColor(k.buku) + '"><span class="dot" style="background:' + bukuColor(k.buku) + '"></span>' + esc(k.nama) + '</button>';
-      }).join('') + '</div></div>' +
-      '<div class="field"><label for="bt-tgl">Tanggal diterima</label><input id="bt-tgl" class="input" type="date" value="' + esc(f.tanggal) + '"></div>' +
-      '<p class="hint">Pengeluaran ini keluar dari hitungan pengeluaran & budget. Saldo kantong bertambah ' + rp(t.nominal) + ' lewat 1 catatan otomatis, tidak dihitung sebagai pendapatan.</p>' +
-      '<button type="button" class="btn" id="bt-save">Tandai sudah terbayar</button>';
-    $$('[data-bk]', sh.el).forEach(function (b) { b.addEventListener('click', function () {
-      f.kantong = b.getAttribute('data-bk');
-      $$('[data-bk]', sh.el).forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
-    }); });
-    $('#bt-tgl', sh.el).addEventListener('change', function (e) { f.tanggal = e.target.value || todayISO(); });
-    $('#bt-save', sh.el).addEventListener('click', function () {
-      if (!f.kantong) { toast('Pilih kantong', true); return; }
-      enqueue('tx.reimburse', { id: t.id, bayar: true, kantong: f.kantong, tanggal: f.tanggal });
-      toast('Tandai terbayar: ' + rp(t.nominal));
-      sh.close(); if (onDone) onDone();
-    });
+    function draw() {
+      var tuj = ks.filter(function (k) { return k.id !== f.dari; });
+      if (!tuj.some(function (k) { return k.id === f.kantong; })) f.kantong = (tuj[0] || {}).id;
+      sh.el.innerHTML = '<div class="reim-sum"><div class="t1">' + esc(t.keterangan || 'Pengeluaran') + '</div><div class="num big">' + rp(t.nominal) + '</div></div>' +
+        (ksDari.length ? '<div class="field"><span class="lbl">Uang pengganti dari</span><div class="chips wrap">' +
+          ksDari.map(function (k) { return chip('data-bd', k, f.dari === k.id); }).join('') +
+          '<button type="button" class="chip" data-bd="" aria-pressed="' + (!f.dari) + '">Pihak luar (kantor, usaha)</button></div></div>' : '') +
+        '<div class="field"><span class="lbl">Uang masuk ke kantong</span><div class="chips wrap">' +
+          tuj.map(function (k) { return chip('data-bk', k, f.kantong === k.id); }).join('') + '</div></div>' +
+        '<div class="field"><label for="bt-tgl">Tanggal diterima</label><input id="bt-tgl" class="input" type="date" value="' + esc(f.tanggal) + '"></div>' +
+        '<p class="hint">' + (f.dari
+          ? 'Tetap dihitung sebagai pengeluaran ' + esc(bx.nama) + ' & budget. Dicatat 1 transfer otomatis ' + rp(t.nominal) + ' dari kantong keluarga, tidak dobel.'
+          : 'Pengeluaran ini keluar dari hitungan pengeluaran & budget. Saldo kantong bertambah ' + rp(t.nominal) + ' lewat 1 catatan otomatis, tidak dihitung sebagai pendapatan.') + '</p>' +
+        '<button type="button" class="btn" id="bt-save">Tandai sudah terbayar</button>';
+      $$('[data-bd]', sh.el).forEach(function (b) { b.addEventListener('click', function () { f.dari = b.getAttribute('data-bd'); draw(); }); });
+      $$('[data-bk]', sh.el).forEach(function (b) { b.addEventListener('click', function () {
+        f.kantong = b.getAttribute('data-bk');
+        $$('[data-bk]', sh.el).forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      }); });
+      $('#bt-tgl', sh.el).addEventListener('change', function (e) { f.tanggal = e.target.value || todayISO(); });
+      $('#bt-save', sh.el).addEventListener('click', function () {
+        if (!f.kantong) { toast('Pilih kantong', true); return; }
+        var p = { id: t.id, bayar: true, kantong: f.kantong, tanggal: f.tanggal };
+        if (f.dari) p.dari = f.dari;
+        enqueue('tx.reimburse', p);
+        toast('Tandai terbayar: ' + rp(t.nominal));
+        sh.close(); if (onDone) onDone();
+      });
+    }
+    draw();
   });
 }
 
@@ -417,7 +435,7 @@ function txForm(root, init, opts) {
     if (!existing || f.tipe !== 'Pengeluaran' || !f.reimburse || !C.bool(existing.reimburse)) return '';
     var paid = !!existing.terbayar;
     return '<div class="reim-box ' + (paid ? 'paid' : 'wait') + '"><div class="main"><b>' + (paid ? 'Sudah terbayar' : 'Menunggu reimburse') + '</b>' +
-      '<span>' + (paid ? shortDate(existing.terbayar) + '. Tidak dihitung ke pengeluaran & budget.' : 'Masih dihitung ke pengeluaran & budget.') + '</span></div>' +
+      '<span>' + (paid ? shortDate(existing.terbayar) + (C.reimburseInternal(C.byId(db().Transaksi), existing) ? '. Diganti dari kantong keluarga, tetap dihitung ke pengeluaran & budget.' : '. Tidak dihitung ke pengeluaran & budget.') : 'Masih dihitung ke pengeluaran & budget.') + '</span></div>' +
       '<button type="button" class="btn small ' + (paid ? 'ghost' : '') + '" id="f-paybtn">' + (paid ? 'Batalkan' : 'Tandai terbayar') + '</button></div>';
   }
   function updateHint() {

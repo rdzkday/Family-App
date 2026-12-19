@@ -84,7 +84,7 @@ function utangAntara(store, bersama, pribadi) {
 }
 
 // ---------------------------------------------------------------- versi & salinan core
-eq('versi core 1.17.0', C.VERSION, '1.17.0');
+eq('versi core 1.17.1', C.VERSION, '1.17.1');
 (function () {
   // core.mjs (Edge Function Supabase) harus persis hasil build_core.js
   var fs = require('fs'), build = require(path.join(__dirname, 'build_core.js'));
@@ -304,6 +304,43 @@ eq('versi core 1.17.0', C.VERSION, '1.17.0');
   eq('tercatat sebagai reimburse terbayar', sesudah.reimburse, 300000);
   eq('pemasukan otomatis tidak dihitung pendapatan', sesudah.pemasukan, 0);
   ok('reimburse kantor tidak masuk daftar talangan', C.computeTalangan(dbOf(store)).length === 0);
+})();
+
+// ---------------------------------------------------------------- reimburse buku bersama diganti dari kantong keluarga (bug: hilang dari budget)
+(function () {
+  var store = setup([
+    tx({ id: 'w1', tipe: 'Pengeluaran', nominal: 338550, buku: 'rt', kategori: 'dapur', kantong: 'bca', ket: 'Wifi rumah', reimburse: true })
+  ]);
+  var u = usr(store, 'u-riki');
+  C.handle(store, u, 'tx.reimburse', { id: 'w1', bayar: true, dari: 'kas-rt', kantong: 'bca', tanggal: BL + '-09' }, NOW);
+  var d = dbOf(store), map = C.byId(d.Transaksi);
+  eq('uang balik dicatat sebagai transfer', map['rb-w1'].tipe, 'Transfer');
+  eq('transfer dari kantong keluarga', map['rb-w1'].kantong, 'kas-rt');
+  eq('transfer ke kantong pembayar', map['rb-w1'].kantong_tujuan, 'bca');
+  var rt = ringkas(store, 'rt');
+  eq('tetap dihitung pengeluaran keluarga', rt.pengeluaran, 338550);
+  eq('tidak masuk reimburse terbayar', rt.reimburse, 0);
+  eq('transfer balik tidak dobel jadi pengeluaran', rt.pengeluaran, 338550);
+  var kat = rt.perKategori.filter(function (k) { return k.id === 'dapur'; })[0];
+  eq('masuk ke budget kategori', kat ? kat.total : 0, 338550);
+  ok('tidak membuat utang minus', !C.computeUtang(d).some(function (x) { return x.jumlah !== 0; }));
+  eq('ringkasan pribadi tidak kena', ringkas(store, 'riki').pengeluaran, 0);
+  // ubah nominal: transfer ikut
+  C.handle(store, u, 'tx.save', { id: 'w1', tanggal: BL + '-02', tipe: 'Pengeluaran', nominal: 340000, buku: 'rt', kategori: 'dapur', kantong: 'bca', keterangan: 'Wifi rumah', reimburse: true }, NOW);
+  eq('nominal transfer ikut berubah', C.byId(dbOf(store).Transaksi)['rb-w1'].nominal, 340000);
+  // batal terbayar: transfer dihapus
+  C.handle(store, u, 'tx.reimburse', { id: 'w1', bayar: false }, NOW);
+  ok('batal terbayar menghapus transfer', !!C.byId(dbOf(store).Transaksi)['rb-w1'].dihapus);
+  // tandai lagi lalu hapus transaksi: transfer ikut terhapus
+  C.handle(store, u, 'tx.reimburse', { id: 'w1', bayar: true, dari: 'kas-rt', kantong: 'bca', tanggal: BL + '-09' }, NOW);
+  ok('transfer aktif lagi', !C.byId(dbOf(store).Transaksi)['rb-w1'].dihapus);
+  C.handle(store, u, 'tx.delete', { id: 'w1' }, NOW);
+  ok('hapus transaksi ikut menghapus transfer', !!C.byId(dbOf(store).Transaksi)['rb-w1'].dihapus);
+  // sumber harus kantong buku yang sama
+  var gagal = false;
+  var s2 = setup([tx({ id: 'w2', tipe: 'Pengeluaran', nominal: 1000, buku: 'riki', kategori: 'makan', kantong: 'bca', reimburse: true })]);
+  try { C.handle(s2, usr(s2, 'u-riki'), 'tx.reimburse', { id: 'w2', bayar: true, dari: 'kas-rt', kantong: 'bca' }, NOW); } catch (e) { gagal = true; }
+  ok('sumber kantong keluarga hanya untuk buku bersama', gagal);
 })();
 
 // ---------------------------------------------------------------- kategori otomatis dibuat saat bootstrap
