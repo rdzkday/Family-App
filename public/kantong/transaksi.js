@@ -96,17 +96,21 @@ function openBayarSheet(t, onDone) {
       var tuj = ks.filter(function (k) { return k.id !== f.dari; });
       if (!tuj.some(function (k) { return k.id === f.kantong; })) f.kantong = (tuj[0] || {}).id;
       sh.el.innerHTML = '<div class="reim-sum"><div class="t1">' + esc(t.keterangan || 'Pengeluaran') + '</div><div class="num big">' + rp(t.nominal) + '</div></div>' +
-        (ksDari.length ? '<div class="field"><span class="lbl">Uang pengganti dari</span><div class="chips wrap">' +
+        (ksDari.length ? '<div class="field"><span class="lbl">Uang pengganti dari (dompet ' + esc(bx.nama) + ')</span><div class="chips wrap">' +
           ksDari.map(function (k) { return chip('data-bd', k, f.dari === k.id); }).join('') +
           '<button type="button" class="chip" data-bd="" aria-pressed="' + (!f.dari) + '">Pihak luar (kantor, usaha)</button></div></div>' : '') +
-        '<div class="field"><span class="lbl">Uang masuk ke kantong</span><div class="chips wrap">' +
-          tuj.map(function (k) { return chip('data-bk', k, f.kantong === k.id); }).join('') + '</div></div>' +
+        dompetPicker('Uang masuk ke dompet', tuj, f.kantong, 'data-bdm', function (k) { return chip('data-bk', k, f.kantong === k.id); }) +
         '<div class="field"><label for="bt-tgl">Tanggal diterima</label><input id="bt-tgl" class="input" type="date" value="' + esc(f.tanggal) + '"></div>' +
         '<p class="hint">' + (f.dari
           ? 'Tetap dihitung sebagai pengeluaran ' + esc(bx.nama) + ' & budget. Dicatat 1 transfer otomatis ' + rp(t.nominal) + ' dari kantong keluarga, tidak dobel.'
           : 'Pengeluaran ini keluar dari hitungan pengeluaran & budget. Saldo kantong bertambah ' + rp(t.nominal) + ' lewat 1 catatan otomatis, tidak dihitung sebagai pendapatan.') + '</p>' +
         '<button type="button" class="btn" id="bt-save">Tandai sudah terbayar</button>';
       $$('[data-bd]', sh.el).forEach(function (b) { b.addEventListener('click', function () { f.dari = b.getAttribute('data-bd'); draw(); }); });
+      $$('[data-bdm]', sh.el).forEach(function (b) { b.addEventListener('click', function () {
+        var bk = b.getAttribute('data-bdm'), kb = C.byId(ks)[f.kantong];
+        if (kb && kb.buku === bk) return;
+        f.kantong = kantongDiDompet(tuj, bk); draw();
+      }); });
       $$('[data-bk]', sh.el).forEach(function (b) { b.addEventListener('click', function () {
         f.kantong = b.getAttribute('data-bk');
         $$('[data-bk]', sh.el).forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
@@ -322,6 +326,33 @@ function usageRank(buku) {
   });
   return cnt;
 }
+// ================= pilih dompet dulu (Riki / Febie / Rumah Tangga), lalu kantongnya =================
+// Urutan dompet: pribadi dulu, lalu bersama. Dompet terpilih = buku kantong terpilih.
+function dompetList(ks) {
+  var bmap = C.byId(db().Buku), ids = [];
+  ks.forEach(function (k) { if (ids.indexOf(k.buku) < 0 && bmap[k.buku]) ids.push(k.buku); });
+  return ids.map(function (id) { return bmap[id]; }).sort(function (a, b) {
+    return (a.tipe === 'Bersama') - (b.tipe === 'Bersama') || (C.num(a.urutan) - C.num(b.urutan));
+  });
+}
+function kantongDiDompet(ks, buku) {
+  var own = ks.filter(function (k) { return k.buku === buku; });
+  var last = S.prefs.lastKantong && S.prefs.lastKantong[buku];
+  return (own.filter(function (k) { return k.id === last; })[0] || own[0] || {}).id || '';
+}
+// chipFn(k) = tombol kantong; attrD = atribut tombol dompet
+function dompetPicker(lbl, ks, sel, attrD, chipFn) {
+  var ds = dompetList(ks), kmap = C.byId(ks);
+  var cur = kmap[sel] ? kmap[sel].buku : (ds[0] || {}).id;
+  var head = ds.length > 1 ? '<div class="seg dompet" role="group" aria-label="Pilih dompet">' + ds.map(function (b) {
+    return '<button type="button" ' + attrD + '="' + esc(b.id) + '" aria-pressed="' + (cur === b.id) + '"><span class="dot" style="background:' + bukuColor(b.id) + '"></span>' + esc(b.nama) + '</button>';
+  }).join('') + '</div>' : '';
+  var isi = ks.filter(function (k) { return k.buku === cur; });
+  var tag = ds.length === 1 ? ' ' + esc(ds[0].nama) : '';
+  return '<div class="field"><span class="lbl">' + lbl + tag + '</span>' + head +
+    '<div class="chips' + (head ? ' dompet-isi' : '') + '" role="group" aria-label="Kantong">' + (isi.length ? isi.map(chipFn).join('') : '<span class="faint">Belum ada kantong aktif</span>') + '</div></div>';
+}
+
 function defaultKantong(buku) {
   var last = S.prefs.lastKantong && S.prefs.lastKantong[buku];
   var ks = db().Kantong.filter(function (k) { return C.bool(k.aktif) && canWrite(k.buku); });
@@ -362,10 +393,10 @@ function txForm(root, init, opts) {
           return '<button type="button" class="chip" data-fbuku="' + esc(b.id) + '" aria-pressed="' + (f.buku === b.id) + '" style="--c:' + bukuColor(b.id) + '"><span class="dot" style="background:' + bukuColor(b.id) + '"></span>' + (b.tipe === 'Bersama' ? esc(b.nama) : 'Pribadi') + '</button>';
         }).join('') + '</div></div>' : '') +
       (f.tipe !== 'Transfer' ? '<div class="field"><span class="lbl">Kategori</span>' + katBtnHtml() + '</div>' : '') +
-      '<div class="field"><span class="lbl">' + (f.tipe === 'Transfer' ? 'Dari kantong' : f.tipe === 'Pemasukan' ? 'Masuk ke kantong' : 'Bayar pakai') + '</span><div class="chips" role="group">' +
-        wallets.map(function (k) { return walletChip(k, f.kantong, 'data-wal'); }).join('') + '</div></div>' +
-      (f.tipe === 'Transfer' ? '<div class="field"><span class="lbl">Ke kantong</span><div class="chips" role="group">' +
-        dests.map(function (k) { return walletChip(k, f.kantong_tujuan, 'data-dst'); }).join('') + '</div></div>' : '') +
+      dompetPicker(f.tipe === 'Transfer' ? 'Dari dompet' : f.tipe === 'Pemasukan' ? 'Masuk ke dompet' : 'Bayar pakai dompet', wallets, f.kantong, 'data-wd',
+        function (k) { return walletChip(k, f.kantong, 'data-wal'); }) +
+      (f.tipe === 'Transfer' ? dompetPicker('Ke dompet', dests, f.kantong_tujuan, 'data-dd',
+        function (k) { return walletChip(k, f.kantong_tujuan, 'data-dst'); }) : '') +
       '<div class="hint" id="f-hint"></div>' +
       '<div class="field"><label for="f-tgl">Tanggal</label><input id="f-tgl" class="input" type="date" value="' + esc(f.tanggal) + '"></div>' +
       (f.tipe === 'Pengeluaran' ? '<button type="button" class="field toggle" role="switch" id="f-reim" aria-checked="' + !!f.reimburse + '"><span><span style="display:block;font-weight:500">Akan di-reimburse</span><span class="faint" style="font-size:12px">' +
@@ -395,6 +426,17 @@ function txForm(root, init, opts) {
       if (f.tipe === 'Transfer') draw(); else { mark(root, '[data-wal]', b); updateHint(); }
     }); });
     $$('[data-dst]', root).forEach(function (b) { b.addEventListener('click', function () { f.kantong_tujuan = b.getAttribute('data-dst'); mark(root, '[data-dst]', b); updateHint(); }); });
+    $$('[data-wd]', root).forEach(function (b) { b.addEventListener('click', function () {
+      var bk = b.getAttribute('data-wd'), kw = C.byId(db().Kantong)[f.kantong];
+      if (kw && kw.buku === bk) return;
+      f.kantong = kantongDiDompet(wallets, bk); if (f.kantong === f.kantong_tujuan) f.kantong_tujuan = '';
+      draw();
+    }); });
+    $$('[data-dd]', root).forEach(function (b) { b.addEventListener('click', function () {
+      var bk = b.getAttribute('data-dd'), kd = C.byId(db().Kantong)[f.kantong_tujuan];
+      if (kd && kd.buku === bk) return;
+      f.kantong_tujuan = kantongDiDompet(dests, bk); draw();
+    }); });
     var pb = $('#f-paybtn', root);
     if (pb) pb.addEventListener('click', function () {
       if (existing.terbayar) { toggleBayar(existing); if (opts.onDone) opts.onDone(); }
