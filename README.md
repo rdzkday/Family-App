@@ -10,7 +10,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 
 ---
 
-## Fitur aktif — versi terbaru (v1.17.0 · 14 Des 2026)
+## Fitur aktif — versi terbaru (v1.17.1 · 19 Des 2026)
 
 | Status | Fitur | Bisa apa |
 |---|---|---|
@@ -28,6 +28,12 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ✅ Live | **Tema & mode demo** | Gelap/terang berlaku di semua fitur. Mode demo mulai kosong, data hanya di HP |
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
+
+### Rilis v1.17.1 (19 Des 2026) — Kantong: reimburse dari dompet keluarga tetap masuk budget
+- **Perbaikan**: belanja Rumah Tangga yang ditalangi kantong pribadi lalu diganti dari dompet keluarga (mis. Wifi rumah, kategori Sumbangan keluarga) sebelumnya hilang dari pengeluaran & budget setelah ditandai terbayar.
+- Tandai terbayar di buku bersama sekarang punya pilihan **Uang pengganti dari**: kantong keluarga → dicatat 1 transfer otomatis, pengeluaran **tetap dihitung**, tidak dobel; **Pihak luar (kantor, usaha)** → keluar dari hitungan seperti dulu.
+- Ubah nominal / batal terbayar / hapus transaksi ikut memperbarui transfer otomatisnya. Kartu utang antar dompet tidak terpengaruh.
+- Versi app v1.17.1, cache SW `kantong-v59-versi-1-17-1`. Edge Function di-deploy ulang.
 
 ### Rilis v1.17.0 (14 Des 2026) — Journal (dulu Daily Mood)
 - **Ganti nama** Daily Mood → **Journal** (menu, Beranda, Pengaturan, tab Berdua, Panel Admin). Alamat `/daily-mood/` & id fitur `mood` tetap.
