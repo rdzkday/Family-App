@@ -1,6 +1,6 @@
 // Service worker Family App (semua fitur): network-first untuk app shell (update selalu masuk saat online),
 // fallback ke cache saat offline. Request API (POST ke Supabase) tidak disentuh. Satu SW untuk semua fitur (termasuk Daily Mood).
-const CACHE = 'kantong-v59-versi-1-17-1';
+const CACHE = 'kantong-v60-pilih-dompet';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest',
   'shared/env.js', 'shared/fitur.js', 'shared/core.js', 'shared/base.js', 'shared/ui.js', 'shared/shell.js', 'shared/connect.js', 'shared/demo.js', 'shared/start.js',
   'shared/tokens.css', 'shared/styles.css', 'shared/nav.css',
