@@ -13,6 +13,8 @@ const PUBLIC = path.join(__dirname, '..', '..', 'public');
 const TIPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const HALAMAN = ['/', '/kantong/', '/agenda/', '/komitmen/', '/daily-mood/'];
 let gagal = 0;
+// beda < 1px = pembulatan subpiksel, tidak terlihat
+const sama = (a, b) => { const x = JSON.parse(a).flat(), y = JSON.parse(b).flat(); return x.every((v, i) => Math.abs(v - y[i]) < 1); };
 function cek(nama, ok, info) { console.log((ok ? '✓ ' : '✗ ') + nama + (ok ? '' : ' — ' + info)); if (!ok) gagal++; }
 
 const srv = http.createServer((req, res) => {
@@ -40,9 +42,16 @@ const srv = http.createServer((req, res) => {
       })));
       const pos = await ukur();
       if (!acuan) acuan = pos;
-      cek(w + 'px ' + u + ': posisi menu sama dengan Beranda', pos === acuan, pos + ' vs ' + acuan);
+      cek(w + 'px ' + u + ': posisi menu sama dengan Beranda', sama(pos, acuan), pos + ' vs ' + acuan);
       await p.evaluate(() => window.scrollTo(0, 300)); await p.waitForTimeout(100);
-      cek(w + 'px ' + u + ': menu diam saat di-scroll', (await ukur()) === acuan, await ukur());
+      cek(w + 'px ' + u + ': menu diam saat di-scroll', sama(await ukur(), acuan), await ukur());
+      await p.evaluate(() => window.scrollTo(0, 1e6)); await p.waitForTimeout(100);
+      cek(w + 'px ' + u + ': menu tetap di bawah di ujung halaman', sama(await ukur(), acuan), await ukur());
+      if (w < 900 && (u === '/komitmen/' || u === '/daily-mood/')) cek(w + 'px ' + u + ': menu sticky', await p.evaluate(() => getComputedStyle(document.querySelector('.br-nav')).position) === 'sticky', 'bukan sticky');
+      if (u === '/komitmen/' || u === '/daily-mood/') {   // isi pendek: menu tetap di dasar layar, tidak menempel di bawah isi
+        await p.evaluate(() => { document.querySelector('#km, #view').innerHTML = '<p>pendek</p>'; window.scrollTo(0, 0); });
+        cek(w + 'px ' + u + ': isi pendek, menu tetap di bawah', sama(await ukur(), acuan), await ukur());
+      }
       const d = await p.evaluate(() => ({
         meta: ['apple-mobile-web-app-capable', 'apple-mobile-web-app-status-bar-style'].map((n) => (document.querySelector('meta[name="' + n + '"]') || {}).content).join(),
         kotak: Array.from(document.querySelectorAll('#view, #km')).some((e) => /auto|scroll/.test(getComputedStyle(e).overflowY)),

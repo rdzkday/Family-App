@@ -3,6 +3,7 @@
 
 .km { min-height: 100dvh; max-width: 1200px; margin: 0 auto; padding: calc(var(--safe-t) + 20px) var(--gutter) calc(var(--safe-b) + 112px); }
 .demo-bar + .km { padding-top: 16px; }
+@media (max-width: 899.98px) { .km { flex: 1 0 auto; width: 100%; min-height: 0; padding-bottom: 44px; } }   /* menu bawah ikut alur (nav-lengket) */
 .km-list, .km-detail { min-width: 0; }
 .km[data-view="pasal"] .km-list { display: none; }
 .km[data-view="list"] .km-detail { display: none; }
