@@ -18,9 +18,10 @@
   color-scheme: light;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%}
+/* Yang di-scroll dokumen, sama seperti halaman lain: dokumen setinggi layar + scroll di dalam .view membuat menu bawah naik di iPhone (app terpasang) */
+html,body{margin:0;background:var(--app)}
 body{background:var(--app);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.5;display:flex;justify-content:center;overscroll-behavior:none}
-.app{width:100%;max-width:calc(720px + 32px);height:100vh;height:100dvh;background:var(--app);display:flex;flex-direction:column;position:relative}
+.app{width:100%;max-width:calc(720px + 32px);min-height:100vh;min-height:100dvh;background:var(--app);display:flex;flex-direction:column;position:relative}
 header.top{display:flex;align-items:center;padding:calc(20px + env(safe-area-inset-top)) 16px 18px;gap:12px}
 .ph-back{width:44px;height:44px;flex:none;border-radius:50%;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink);text-decoration:none}
 .ph-back svg{width:20px;height:20px}
@@ -28,7 +29,7 @@ header.top{display:flex;align-items:center;padding:calc(20px + env(safe-area-ins
 header.top h1{font-family:var(--font-body);font-size:26px;font-weight:800;letter-spacing:-0.02em;line-height:1.15;color:var(--ink)}
 .brand{font-family:var(--font-display);font-size:1.4rem;font-weight:600;color:var(--accent);text-decoration:none}
 .lock{margin:2px 0 0;font-size:13px;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:4px}
-.view{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px 16px calc(var(--nav-h, 68px) + env(safe-area-inset-bottom) + 24px);display:flex;flex-direction:column;gap:14px}
+.view{flex:1;padding:6px 16px calc(var(--nav-h, 68px) + env(safe-area-inset-bottom) + 24px);display:flex;flex-direction:column;gap:14px}
 nav.tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin:0 16px 8px;padding:5px;border-radius:18px;background:var(--surface-2)}
 nav.tabs button{min-height:40px;border:0;border-radius:14px;background:none;font:800 14px var(--font-body);color:var(--muted);cursor:pointer}
 nav.tabs button[aria-current="page"]{background:var(--surface);color:var(--ink);box-shadow:0 2px 8px rgba(80,60,140,.10)}

@@ -725,7 +725,7 @@
   tabsEl.addEventListener('click', ev => {
     const b = ev.target.closest('button[data-tab]'); if (!b || !b.dataset.tab) return;
     if (tab === 'jurnal') saveAnswer();
-    tab = b.dataset.tab; mode = 'catat'; render(); view.scrollTop = 0;
+    tab = b.dataset.tab; mode = 'catat'; render(); window.scrollTo(0, 0);
   });
 
   view.addEventListener('click', async ev => {
@@ -757,7 +757,7 @@
     if (d.lencana){ const l = LENCANA.find(x => String(x.n) === d.lencana); if (l) toast('Lencana '+l.nama+': '+l.n+' hari beruntun'+(rantai().best >= l.n ? ', sudah diraih' : ''), 2400); return; }
     if (d.ref){ ref.jenis = d.ref; render(); return; }
     switch (d.act){
-      case 'ob-next': persistName(); onboardStep = 1; render(); view.scrollTop = 0; break;
+      case 'ob-next': persistName(); onboardStep = 1; render(); window.scrollTo(0, 0); break;
       case 'ob-back': onboardStep = 0; render(); break;
       case 'ob-done': state.profile = draftProfile; save(); tab = 'jurnal'; render(); toast('Siap mencatat'); break;
       case 'add-tag': { persistName(); const inp = document.getElementById('newTag'); const v = inp.value.trim(); if (!v){ inp.focus(); return; } const p = editableProfile(); if (!p.extraTags.includes(v)) p.extraTags.push(v); if (state.profile) save(); render(); break; }
@@ -768,8 +768,8 @@
       case 'prev': case 'next': { const y = Number(calMonth.slice(0,4)), m = Number(calMonth.slice(5,7)) - 1 + (d.act === 'next' ? 1 : -1); const x = new Date(y, m, 1); calMonth = x.getFullYear()+'-'+pad(x.getMonth()+1); render(); break; }
       case 'cal-today': calMonth = todayIso.slice(0,7); render(); break;
       case 'ke-hari-ini': pilihHari(todayIso); render(); break;
-      case 'refleksi': saveAnswer(); mode = 'refleksi'; ref.bulan = calMonth <= todayIso.slice(0,7) ? calMonth : todayIso.slice(0,7); ref.tahun = Number(ref.bulan.slice(0,4)); render(); view.scrollTop = 0; break;
-      case 'back-jurnal': mode = 'catat'; render(); view.scrollTop = 0; break;
+      case 'refleksi': saveAnswer(); mode = 'refleksi'; ref.bulan = calMonth <= todayIso.slice(0,7) ? calMonth : todayIso.slice(0,7); ref.tahun = Number(ref.bulan.slice(0,4)); render(); window.scrollTo(0, 0); break;
+      case 'back-jurnal': mode = 'catat'; render(); window.scrollTo(0, 0); break;
       case 'ref-prev': case 'ref-next': {
         const s = d.act === 'ref-next' ? 1 : -1;
         if (ref.jenis === 'tahun') ref.tahun += s;

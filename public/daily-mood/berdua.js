@@ -361,7 +361,7 @@
     else html = ({ home: layarHome, harian: layarHarian, mingguan: layarMingguan, bulanan: layarBulanan, atur: layarAtur, preview: layarPreview,
       fondasi: layarFondasi, ekspor: layarEkspor, bantuan: layarBantuan, privasi: layarPrivasi }[S.scr] || layarHome)();
     VIEW.innerHTML = '<div class="cj-root">' + demoBar() + html + '</div>' + (S.pesan ? pesanHtml(S.pesan) : '');
-    if (S.atas) { VIEW.scrollTop = 0; S.atas = false; }
+    if (S.atas) { window.scrollTo(0, 0); S.atas = false; }
     if (S.fokus) { var f = VIEW.querySelector(S.fokus); if (f) f.focus(); S.fokus = null; }
     timer();
   }
@@ -936,7 +936,7 @@
     if (scr === 'bulanan') { S.bstep = null; S.bform = null; S.m = bulanTarget(); }
     if (scr === 'harian') S.tgl = hariIni();
     Object.keys(extra || {}).forEach(function (k) { S[k] = extra[k]; });
-    gambar(); if (VIEW) VIEW.scrollTop = 0;
+    gambar(); if (VIEW) window.scrollTo(0, 0);
   }
   function nilaiInput(id) { var el = VIEW.querySelector('#' + id); return el ? el.value.trim() : ''; }
   function simpanFieldTopik() {
@@ -990,11 +990,11 @@
         var f = S.scr === 'preview' ? S.prevForm : S.form, g = b.getAttribute('data-cj-grup'), qid = b.getAttribute('data-cj-q');
         var val = /^\d$/.test(v) ? +v : v, cur = f[g][qid] || {};
         f[g][qid] = { n: cur.n === val ? undefined : val, c: cur.c || '' };
-        var y = VIEW.scrollTop; gambar(); VIEW.scrollTop = y;
+        var y = window.scrollY; gambar(); window.scrollTo(0, y);
         var nb = VIEW.querySelector('[data-cj="pilih"][data-cj-q="' + qid + '"][data-cj-grup="' + g + '"][data-cj-v="' + v + '"]'); if (nb) nb.focus();
         break;
       }
-      case 'buka-catatan': { var ff = S.scr === 'preview' ? S.prevForm : S.form; ff.buka[b.getAttribute('data-cj-grup') + b.getAttribute('data-cj-q')] = true; S.fokus = '#cj-c-' + b.getAttribute('data-cj-grup') + b.getAttribute('data-cj-q'); var y2 = VIEW.scrollTop; gambar(); VIEW.scrollTop = y2; break; }
+      case 'buka-catatan': { var ff = S.scr === 'preview' ? S.prevForm : S.form; ff.buka[b.getAttribute('data-cj-grup') + b.getAttribute('data-cj-q')] = true; S.fokus = '#cj-c-' + b.getAttribute('data-cj-grup') + b.getAttribute('data-cj-q'); var y2 = window.scrollY; gambar(); window.scrollTo(0, y2); break; }
       case 'simpan-harian': {
         var fh = S.form, nl = S.tgl || hariIni(), e1 = cekForm(fh, nl);
         if (e1) { toast(e1); return; }
@@ -1012,8 +1012,8 @@
         break;
       }
       case 'bagikan': aksi('cj.bagikan', { minggu: v }, 'Isian harian minggu ini dibagikan'); break;
-      case 'm-step': simpanFieldTopik().then(function () { S.mstep = v; S.form = null; gambar(); VIEW.scrollTop = 0; }, function () {}); break;
-      case 't-sub': simpanFieldTopik().then(function () { S.tSub = +v; gambar(); VIEW.scrollTop = 0; }, function () {}); break;
+      case 'm-step': simpanFieldTopik().then(function () { S.mstep = v; S.form = null; gambar(); window.scrollTo(0, 0); }, function () {}); break;
+      case 't-sub': simpanFieldTopik().then(function () { S.tSub = +v; gambar(); window.scrollTo(0, 0); }, function () {}); break;
       case 'pic': { var tt = antrianTopik(S.w)[S.tIdx || 0]; if (!tt) return; simpanFieldTopik().then(function () { return aksi('cj.topik.update', { id: tt.id, pic: v }); }, function () {}); break; }
       case 't-tunda': simpanFieldTopik().then(function () { return aksi('cj.topik.update', { id: v, status: 'ditunda' }, 'Topik ditunda ke minggu depan', function () { S.tIdx = (S.tIdx || 0) + 1; S.tSub = 1; }); }, function () {}); break;
       case 't-tuntas': simpanFieldTopik().then(function () {
@@ -1040,19 +1040,19 @@
         kirimIsian(payloadForm(fb, v, true), function () { S.form = null; S.bstep = 'Rekap'; S.atas = true; });
         break;
       }
-      case 'b-step': S.bstep = v; gambar(); VIEW.scrollTop = 0; break;
+      case 'b-step': S.bstep = v; gambar(); window.scrollTo(0, 0); break;
       case 'b-pilih': {
         var fl = b.getAttribute('data-cj-f'), arr = S.bform[fl], i = arr.indexOf(v);
         if (i >= 0) arr.splice(i, 1); else { if (arr.length >= 2) { toast('Pilih maksimal 2'); return; } arr.push(v); }
-        var y3 = VIEW.scrollTop; gambar(); VIEW.scrollTop = y3; break;
+        var y3 = window.scrollY; gambar(); window.scrollTo(0, y3); break;
       }
       case 'b-tambah': {
         var fl2 = b.getAttribute('data-cj-f'), tx = nilaiInput('cj-b-' + fl2); if (!tx) return;
         if (S.bform[fl2].length >= 2) { toast('Pilih maksimal 2. Lepas salah satu dulu.'); return; }
-        S.bform[fl2].push(tx); var y4 = VIEW.scrollTop; gambar(); VIEW.scrollTop = y4; break;
+        S.bform[fl2].push(tx); var y4 = window.scrollY; gambar(); window.scrollTo(0, y4); break;
       }
-      case 'b-target': S.bform.target[b.getAttribute('data-cj-u')] = v; var y5 = VIEW.scrollTop; gambar(); VIEW.scrollTop = y5; break;
-      case 'b-konselor': S.bform.konselor = v; var y6 = VIEW.scrollTop; gambar(); VIEW.scrollTop = y6; break;
+      case 'b-target': S.bform.target[b.getAttribute('data-cj-u')] = v; var y5 = window.scrollY; gambar(); window.scrollTo(0, y5); break;
+      case 'b-konselor': S.bform.konselor = v; var y6 = window.scrollY; gambar(); window.scrollTo(0, y6); break;
       case 'b-simpan': {
         var bf = S.bform; bf.catatan = nilaiInput('cj-b-catatan');
         if (!bf.fokus.length) { toast('Pilih minimal 1 fokus bulan depan'); return; }

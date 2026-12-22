@@ -41,3 +41,5 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Daily Mood sinkron (browser)
         run: node kantong/tools/test_daily_mood.js
+      - name: Menu bawah sama di semua halaman (browser)
+        run: node kantong/tools/test_nav.js
