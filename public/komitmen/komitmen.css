@@ -1,13 +1,13 @@
 /* Komitmen: kamus kesepakatan (claude/komitmen-brief.md §9). Token warna dari styles.css; aksen = butter (--b-rt). */
 :root { --km: var(--b-rt); }
 
-.km { max-width: 1200px; margin: 0 auto; padding: calc(var(--safe-t) + 20px) var(--gutter) calc(var(--safe-b) + 112px); }
+.km { min-height: 100dvh; max-width: 1200px; margin: 0 auto; padding: calc(var(--safe-t) + 20px) var(--gutter) calc(var(--safe-b) + 112px); }
 .demo-bar + .km { padding-top: 16px; }
 .km-list, .km-detail { min-width: 0; }
 .km[data-view="pasal"] .km-list { display: none; }
 .km[data-view="list"] .km-detail { display: none; }
 @media (min-width: 900px) {
-  .km { display: grid; grid-template-columns: minmax(340px, 400px) 1fr; gap: 28px; align-items: start; padding-left: 32px; padding-right: 32px; padding-top: 40px; }
+  .km { display: grid; grid-template-columns: minmax(340px, 400px) 1fr; gap: 28px; align-items: start; align-content: start; padding-left: 32px; padding-right: 32px; padding-top: 40px; }
   .demo-bar + .km { padding-top: 16px; }
   .km[data-view] .km-list, .km[data-view] .km-detail { display: block; }
   .km-detail { position: sticky; top: 18px; max-height: calc(100vh - 36px); overflow-y: auto; border-radius: var(--r-card); }

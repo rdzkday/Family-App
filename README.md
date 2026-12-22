@@ -10,7 +10,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 
 ---
 
-## Fitur aktif — versi terbaru (v1.17.2 · 19 Des 2026)
+## Fitur aktif — versi terbaru (v1.17.3 · 22 Des 2026)
 
 | Status | Fitur | Bisa apa |
 |---|---|---|
@@ -28,6 +28,11 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ✅ Live | **Tema & mode demo** | Gelap/terang berlaku di semua fitur. Mode demo mulai kosong, data hanya di HP |
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
+
+### Rilis v1.17.3 (22 Des 2026) — Menu bawah Komitmen & Journal
+- **Perbaikan**: menu bawah geser ke atas saat membuka Komitmen & Journal. Komitmen memakai meta app terpasang (iPhone) yang sama dengan halaman lain; Journal men-scroll seluruh halaman, bukan kotak di dalamnya (judul & tab ikut naik saat di-scroll).
+- Tes baru `kantong/tools/test_nav.js`: posisi menu harus sama di semua halaman.
+- Versi app v1.17.3, cache SW `kantong-v62-versi-1-17-3`. Edge Function tidak berubah.
 
 ### Rilis v1.17.2 (19 Des 2026) — Kantong: pilih dompet dulu
 - Form catat (Bayar pakai / Dari / Ke) dan sheet reimburse terbayar: **pilih dompet dulu** (Riki / Febie / Rumah Tangga), baru kantongnya. Ganti dompet = otomatis pilih kantong terakhir di dompet itu. Kalau cuma 1 dompet, namanya tampil di label.
