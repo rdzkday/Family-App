@@ -61,5 +61,7 @@
     var s = setelan(), f = TAMBAHAN.filter(function (x) { return x.id === id; })[0];
     return !!f && !!s && s[id] === true && aktif(f.induk);
   }
+  // Safari iPhone mengabaikan user-scalable=no: gestur cubit ditolak di sini
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
   window.Fitur = { TAMBAHAN: TAMBAHAN, tambahanAktif: tambahanAktif, DAFTAR: DAFTAR, IKON: IKON, aktif: aktif, info: info, url: url, daftar: daftar, navHtml: navHtml, ikonHtml: ikonHtml, jaga: jaga };
 })();

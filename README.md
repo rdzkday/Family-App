@@ -10,7 +10,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 
 ---
 
-## Fitur aktif — versi terbaru (v1.17.3 · 22 Des 2026)
+## Fitur aktif — versi terbaru (v1.17.4 · 22 Des 2026)
 
 | Status | Fitur | Bisa apa |
 |---|---|---|
@@ -28,6 +28,12 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ✅ Live | **Tema & mode demo** | Gelap/terang berlaku di semua fitur. Mode demo mulai kosong, data hanya di HP |
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
+
+### Rilis v1.17.4 (22 Des 2026) — Menu bawah sticky & zoom dikunci
+- **Komitmen & Journal (HP)**: menu bawah sticky, ikut alur halaman (`body.nav-lengket` di `shared/nav.css`), tidak lagi `position: fixed`. Desktop tetap.
+- **Semua halaman app**: tidak bisa di-zoom (cubit, ketuk dua kali, zoom otomatis di kolom isian). Scroll tetap jalan.
+- Tes `kantong/tools/test_nav.js` ditambah: menu di ujung halaman / isi pendek, cubit dua jari di 8 halaman.
+- Versi app v1.17.4, cache SW `kantong-v65-versi-1-17-4`. Edge Function tidak berubah.
 
 ### Rilis v1.17.3 (22 Des 2026) — Menu bawah Komitmen & Journal
 - **Perbaikan**: menu bawah geser ke atas saat membuka Komitmen & Journal. Komitmen memakai meta app terpasang (iPhone) yang sama dengan halaman lain; Journal men-scroll seluruh halaman, bukan kotak di dalamnya (judul & tab ikut naik saat di-scroll).

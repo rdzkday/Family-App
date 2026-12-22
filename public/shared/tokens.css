@@ -101,3 +101,6 @@
 /* Angka sama lebar di semua fitur (nominal, tanggal, jam tidak "goyang"); paragraf tanpa kata yatim di baris terakhir */
 body { font-variant-numeric: tabular-nums; }
 p, li, figcaption { text-wrap: pretty; }
+
+/* Halaman tidak bisa di-zoom (cubit / ketuk dua kali); scroll tegak & samping tetap jalan. Pasangannya: meta viewport tiap halaman + shared/fitur.js */
+html { touch-action: pan-x pan-y; }
