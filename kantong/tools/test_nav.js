@@ -61,6 +61,29 @@ const srv = http.createServer((req, res) => {
     }
     await p.close();
   }
+  // tidak bisa di-zoom: cubit sungguhan (sentuh) di layar HP; scroll tetap jalan
+  const c = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const z = await c.newPage(), cdp = await c.newCDPSession(z);
+  await z.goto(ASAL + '/'); await z.evaluate(() => localStorage.setItem('k_conn', JSON.stringify({ mode: 'demo' })));
+  // jari = fungsi langkah (0..1) -> daftar titik sentuh
+  async function sentuh(jari) {
+    const t = (k) => jari(k).map(([x, y], id) => ({ x, y, id }));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: t(0) });
+    for (let i = 1; i <= 10; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: t(i / 10) }); await z.waitForTimeout(16); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await z.waitForTimeout(150);
+  }
+  for (const u of HALAMAN.concat(['/pengaturan/', '/kantong/mini/', '/kantong/brangkas/'])) {
+    await z.goto(ASAL + u); await z.waitForTimeout(400);
+    await sentuh((k) => [[195, 380 - 150 * k], [195, 420 + 150 * k]]);
+    const r = await z.evaluate(() => {
+      const e = new Event('gesturestart', { bubbles: true, cancelable: true }); document.body.dispatchEvent(e);
+      return { skala: window.visualViewport.scale, ios: e.defaultPrevented, meta: document.querySelector('meta[name=viewport]').content, sentuh: getComputedStyle(document.documentElement).touchAction };
+    });
+    cek('zoom ' + u + ': cubit tidak memperbesar halaman', r.skala === 1 && r.ios && /maximum-scale=1/.test(r.meta) && r.sentuh === 'pan-x pan-y', JSON.stringify(r));
+  }
+  await z.goto(ASAL + '/daily-mood/'); await z.waitForTimeout(400);
+  await sentuh((k) => [[195, 600 - 300 * k]]);
+  cek('zoom dikunci, scroll jari tetap jalan', await z.evaluate(() => window.scrollY) > 100, 'tidak ter-scroll');
   await b.close(); srv.close();
   console.log(gagal ? '\n' + gagal + ' tes GAGAL' : '\nSemua tes lulus');
   process.exit(gagal ? 1 : 0);
