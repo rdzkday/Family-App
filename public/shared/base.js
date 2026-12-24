@@ -244,6 +244,15 @@ function applyLocal(op) {
   } else if (op.action === 'tx.reimburse') {
     var rt = findTx(op.payload.id);
     if (rt) { rt.terbayar = op.payload.bayar ? (op.payload.tanggal || todayISO()) : ''; rt._pending = true; }
+  } else if (op.action === 'kantong.topup') {
+    // id & isi sama dengan server (core.js kantong.topup), jadi tertimpa rapi setelah sinkron
+    var bt = op.payload.tanggal.slice(0, 7), mt = S.months[bt], kt = C.byId(db().Kantong);
+    if (mt) op.payload.items.forEach(function (x) {
+      var k = kt[x.id]; if (!k || mt.transaksi.some(function (t) { return t.id === 'tp-' + bt + '-' + k.id; })) return;
+      mt.transaksi.push({ id: 'tp-' + bt + '-' + k.id, tanggal: op.payload.tanggal, tipe: 'Transfer', nominal: x.nominal, buku: k.buku, kategori: k.saldo_kategori,
+        kantong: op.payload.dari, kantong_tujuan: k.id, keterangan: 'Topup ' + k.nama, reimburse: false, oleh: me().id, sumber: 'app', dibuat: op.at, diubah: '',
+        dihapus: '', terbayar: '', tx_balik: '', saldo_khusus: k.id, _pending: true });
+    });
   } else if (op.action === 'talangan.lunas') {
     var p = op.payload, ids = p.ids || [], tgl = p.tanggal || todayISO();
     var daftar = (S.boot && S.boot.talangan) || [];

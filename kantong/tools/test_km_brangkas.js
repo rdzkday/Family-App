@@ -305,7 +305,9 @@ ok('keterangan di paling bawah form (setelah tanggal)', miniJs.indexOf("teksFiel
 ok('ganti cara bagi: semua member terpilih', /kmBagiSemua\(ids, x\)/.test(miniJs));
 ok('input nominal per orang pakai awalan Rp', /class="rp-in"><span aria-hidden="true">Rp<\/span>/.test(miniJs));
 ok('tombol Buat Kantong Mini ikut kolom tengah di desktop', /\.tb-page #view > \.btn\s*\{\s*display:\s*flex/.test(fsT.readFileSync(WEB + 'kantong/tambahan.css', 'utf8')));
-ok('tombol Kantong Mini/Brangkas di Catat tanpa garis bawah', /text-decoration:none/.test(fsT.readFileSync(WEB + 'kantong/catat.js', 'utf8')));
+ok('tombol Kantong Mini/Brangkas di Catat tanpa garis bawah', /\.pintu \{[^}]*text-decoration:\s*none/.test(fsT.readFileSync(WEB + 'kantong/kantong.css', 'utf8')));
+ok('kartu Kantong Mini & Brangkas di Catat punya ilustrasi sendiri', /kantong_mini: \['mini'/.test(fsT.readFileSync(WEB + 'kantong/catat.js', 'utf8')) && /brangkas: \['brangkas'/.test(fsT.readFileSync(WEB + 'kantong/catat.js', 'utf8')));
+ok('kantong.css dimuat di halaman Kantong & tersimpan offline', /href="kantong\.css"/.test(fsT.readFileSync(WEB + 'kantong/index.html', 'utf8')) && /'kantong\/kantong\.css'/.test(fsT.readFileSync(WEB + 'sw.js', 'utf8')));
 var EMOJI =/[\u{1F300}-\u{1FAFF}☀-⛿✅❌✔✕✖]/u;
 ['kantong/mini.js', 'kantong/brangkas.js', 'kantong/template.js', 'kantong/transaksi.js', 'shared/ui.js', 'daily-mood/berdua.js', 'admin/index.html'].forEach(function (f) {
   var baris = fsT.readFileSync(WEB + f, 'utf8').split('\n').filter(function (l) { return EMOJI.test(l) && !/^\s*\/\//.test(l); });

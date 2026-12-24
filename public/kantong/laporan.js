@@ -29,7 +29,7 @@ function walletsHtml(bukuSel) {
   var total = 0;
   var rows = ks.map(function (k) {
     var v = saldo[k.id] || 0; total += v;
-    var sub = k.jenis + (k.jenis === 'Kredit' && k.limit ? ', sisa limit ' + rp(k.limit + v) : '');
+    var sub = C.isSaldoKhusus(k) ? 'Saldo khusus' : k.jenis + (k.jenis === 'Kredit' && k.limit ? ', sisa limit ' + rp(k.limit + v) : '');
     if (bukuSel === 'all') sub = (bukuById(k.buku) || {}).nama + ', ' + sub;
     return '<button class="wallet" data-kantong="' + esc(k.id) + '"><span class="ic" style="width:10px;height:10px;border-radius:3px;background:' + bukuColor(k.buku) + '"></span><span class="main"><span class="t1" style="display:block">' + esc(k.nama) + '</span><span class="t2">' + esc(sub) + '</span></span><span class="amt num' + (v < 0 ? ' neg' : '') + '">' + rp(v) + '</span></button>';
   }).join('');
@@ -64,6 +64,7 @@ var RingkasanView = {
     var extra = [];
     if (s.transferMasuk) extra.push(['Transfer masuk (tidak dihitung)', '+' + fmt(s.transferMasuk)]);
     if (s.transferKeluar) extra.push(['Transfer keluar (tidak dihitung)', '−' + fmt(s.transferKeluar)]);
+    if (s.dariSaldo) extra.push(['Dipakai dari saldo khusus (tidak dijumlah lagi)', fmt(s.dariSaldo)]);
     if (s.reimburseMenunggu) extra.push(['Menunggu reimburse (sudah dihitung)', fmt(s.reimburseMenunggu)]);
     if (s.reimburse) extra.push(['Sudah terbayar (tidak dihitung)', fmt(s.reimburse)]);
     box.innerHTML = readonlyNote() + '<div id="rk-tal"></div>' +
@@ -87,8 +88,9 @@ var RingkasanView = {
       (s.perMasuk.length ? '<section class="section"><div class="section-h"><h2>Pemasukan</h2></div><div class="list">' + s.perMasuk.map(function (k) {
         return '<button class="cat" data-cat="' + esc(k.id) + '" style="--c:' + k.warna + '"><span class="cat-top" style="margin:0"><span class="dot"></span><span class="name">' + esc(k.nama) + '</span><span class="val num" style="color:var(--in)">' + rp(k.total) + '</span></span></button>';
       }).join('') + '</div></section>' : '') +
-      '<section class="section"><div class="section-h"><h2>Saldo kantong</h2><span class="aside">saat ini</span></div>' + walletsHtml(S.bukuView) + '</section>';
+      '<div id="rk-saldo"></div><section class="section"><div class="section-h"><h2>Saldo kantong</h2><span class="aside">saat ini</span></div>' + walletsHtml(S.bukuView) + '</section>';
     renderTalangan($('#rk-tal', box), S.bukuView);
+    renderSaldoKhusus($('#rk-saldo', box), S.bukuView);
     $$('[data-cat]', box).forEach(function (b) { b.addEventListener('click', function () { goSub({ type: 'cat', id: b.getAttribute('data-cat') }); }); });
     $$('[data-kantong]', box).forEach(function (b) { b.addEventListener('click', function () { openKantongSheet(C.byId(db().Kantong)[b.getAttribute('data-kantong')]); }); });
   }
@@ -118,8 +120,8 @@ var CatDetail = {
     var d = db();
     // induk: ikut transaksi semua sub-nya
     var kmapD = C.byId(d.Kategori);
-    var semua = m.transaksi.filter(function (t) { return (t.kategori === id || C.indukDari(kmapD, t.kategori) === id) && (S.bukuView === 'all' || t.buku === S.bukuView); });
-    var dihitung = function (t) { return t.tipe === 'Pengeluaran' ? isCounted(t) : t.tipe === 'Pemasukan'; };
+    var semua = m.transaksi.filter(function (t) { return (t.kategori === id || C.indukDari(kmapD, t.kategori) === id) && (S.bukuView === 'all' || C.bukuBiaya(d, t) === S.bukuView); });
+    var dihitung = function (t) { return t.tipe === 'Pemasukan' || isCounted(t); };
     // filter per dompet: hanya dompet yang punya transaksi di kategori ini bulan ini
     var perDompet = {}, urutDompet = [];
     semua.forEach(function (t) {

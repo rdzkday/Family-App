@@ -14,9 +14,9 @@ var HomeView = {
       return;
     }
     el.innerHTML = fiturHead(longToday()) + menungguTemplateHtml() +
-      '<div id="home-budget"></div>' + tambahanHtml() +
+      '<div id="home-budget"></div><div id="home-topup"></div>' + tambahanHtml() +
       '<section class="section"><div class="entry" id="entry"></div></section>' +
-      '<div id="home-utang"></div><div id="home-reim"></div>' +
+      '<div id="home-saldo"></div><div id="home-utang"></div><div id="home-reim"></div>' +
       '<section class="section"><div class="section-h"><h2>Catatan hari ini</h2><span class="aside" id="today-total"></span></div><div id="today"></div></section>';
     txForm($('#entry', el), null, { allowAdd: true });
     this.update(el);
@@ -46,6 +46,8 @@ var HomeView = {
     todayEl.innerHTML = list.length ? '<div class="list">' + list.sort(function (a, b) { return String(b.dibuat || '9').localeCompare(String(a.dibuat || '9')); })
       .map(function (x) { return txRow(x, null); }).join('') + '</div>' : '<div class="list">' + emptyIl('kosong-transaksi', 'Hari ini masih bersih. Catat jajan pertamamu di atas.', { size: 'sm' }) + '</div>';
     bindTxRows(todayEl);
+    renderTopupIngat($('#home-topup', el));
+    renderSaldoKhusus($('#home-saldo', el));
     renderTalangan($('#home-utang', el), null);
     var waits = [];
     Object.keys(S.months).forEach(function (b) { (S.months[b].transaksi || []).forEach(function (x) { if (reimStatus(x) === 'wait' && canWrite(x.buku)) waits.push(x); }); });
@@ -57,12 +59,38 @@ var HomeView = {
   }
 };
 
+// kartu pintu masuk: [kelas (kantong.css), keterangan, ilustrasi 96x72 satu warna aksen berlapis opacity]
+var PINTU = {
+  // pouch serut dengan uang kertas & koin yang menyembul
+  kantong_mini: ['mini', 'Trip & acara',
+    '<ellipse cx="50" cy="68" rx="38" ry="3" opacity=".18"/>' +
+    '<rect x="32" y="3" width="20" height="26" rx="2.5" opacity=".45" transform="rotate(-14 42 16)"/><path d="M37 8l8-2" stroke="var(--br-agenda-bg)" stroke-width="2" stroke-linecap="round"/>' +
+    '<circle cx="58" cy="12" r="11" fill="var(--br-agenda-bg)"/><circle cx="58" cy="12" r="10" opacity=".8"/><path d="M58 7.5v9" stroke="var(--br-agenda-bg)" stroke-width="2.5" stroke-linecap="round"/>' +
+    '<path d="M33 17q17 7 34 0l-4 12H37z" fill="var(--br-agenda-bg)"/><path d="M33 17q17 7 34 0l-4 12H37z" opacity=".55"/>' +
+    '<path d="M37 30h26c13 8 20 19 18 30-1 6-5 8-11 8H30c-6 0-10-2-11-8-2-11 5-22 18-30z" fill="var(--br-agenda-bg)"/>' +
+    '<path d="M37 30h26c13 8 20 19 18 30-1 6-5 8-11 8H30c-6 0-10-2-11-8-2-11 5-22 18-30z" opacity=".75"/>' +
+    '<rect x="33" y="26" width="34" height="6" rx="3"/>' +
+    '<path d="M66 29c8-1 12 3 11 10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="77" cy="42" r="3"/>' +
+    '<path d="M36 46h28v8c0 5-6 8-14 8s-14-3-14-8z" fill="none" stroke="var(--br-agenda-bg)" stroke-width="2" stroke-dasharray="4 3" stroke-linejoin="round"/>'],
+  // brankas dengan roda kunci + batang emas & koin di sampingnya
+  brangkas: ['brangkas', 'Investasi',
+    '<ellipse cx="48" cy="69" rx="44" ry="2.6" opacity=".18"/>' +
+    '<rect x="36" y="62" width="9" height="7" rx="2"/><rect x="77" y="62" width="9" height="7" rx="2"/>' +
+    '<rect x="30" y="4" width="62" height="60" rx="8" fill="var(--br-komit-bg)"/><rect x="30" y="4" width="62" height="60" rx="8" opacity=".75"/>' +
+    '<rect x="37" y="11" width="48" height="46" rx="4" fill="none" stroke="var(--br-komit-bg)" stroke-width="2"/>' +
+    '<circle cx="61" cy="34" r="14" fill="var(--br-komit-bg)"/><circle cx="61" cy="34" r="9.5" fill="none" stroke="currentColor" stroke-width="2.5"/>' +
+    '<path d="M61 21v26M48 34h26M52 25l18 18M70 25L52 43" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="61" cy="34" r="4.5"/>' +
+    '<path d="M8 58h20l4 11H4z" fill="var(--br-komit-bg)"/><path d="M8 58h20l4 11H4z" opacity=".9"/>' +
+    '<path d="M13 46h20l4 11H9z" fill="var(--br-komit-bg)"/><path d="M13 46h20l4 11H9z"/><path d="M17 50h12" stroke="var(--br-komit-bg)" stroke-width="2" stroke-linecap="round"/>']
+};
 // Pintu masuk fitur tambahan (Kantong Mini, Brangkas). Kosong kalau keduanya mati (bawaan), tampilan Catat tidak berubah.
 function tambahanHtml() {
   var f = S.boot && S.boot.fitur, on = (Fitur.TAMBAHAN || []).filter(function (x) { return C.fiturAktif(f || null, x.id); });
   if (!on.length) return '';
-  return '<section class="section"><div style="display:grid;grid-template-columns:repeat(' + on.length + ',1fr);gap:10px">' + on.map(function (x) {
-    return '<a class="btn ghost" style="margin:0;text-decoration:none" href="' + esc(x.path.replace(/^kantong\//, '')) + '">' + esc(x.nama) + '</a>';
+  return '<section class="section"><div class="pintu-row">' + on.map(function (x) {
+    var p = PINTU[x.id] || ['', '', ''];
+    return '<a class="pintu ' + p[0] + '" href="' + esc(x.path.replace(/^kantong\//, '')) + '"><b>' + esc(x.nama) + '</b><small>' + p[1] + '</small>' +
+      '<svg viewBox="0 0 96 72" fill="currentColor" aria-hidden="true" focusable="false">' + p[2] + '</svg></a>';
   }).join('') + '</div></section>';
 }
 

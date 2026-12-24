@@ -505,3 +505,31 @@ textarea.input { resize: vertical; min-height: 96px; line-height: 1.5; font-fami
 .sheet.sheet-full { --nv-bg: var(--bg); }
 body.br-page .sheet.sheet-full { --nv-bg: var(--br-surface); border-top: 0; }
 .sheet.sheet-full .nv-foot { background: var(--nv-bg); box-shadow: 0 -14px 14px -4px var(--nv-bg); }
+
+/* ---------- saldo khusus (kantong/saldo.js) ---------- */
+.section-h button.aside.lnk svg { width: 16px; height: 16px; }
+.sk-ingat { display: flex; align-items: center; gap: 12px; }
+.sk-ingat .main { flex: 1; min-width: 0; }
+.sk-ingat h2 { font-size: 16px; font-weight: 800; margin: 0 0 2px; }
+.sk-ingat p { margin: 0; font-size: 13px; color: var(--text-2); font-weight: 600; }
+.sk-ingat p b { color: var(--text); }
+.sk-ingat .btn { min-height: 44px; flex: none; }
+.sk-kosong p { margin: 0 0 14px; font-size: 14px; color: var(--text-2); }
+.sk-kosong .btn { margin: 0; }
+.sk-min { color: var(--over); }
+.sk-meter { margin-top: 12px; }
+.sk-rinci { margin-top: 16px; }
+.sk-rinci .wallet { min-height: 48px; font-size: 14px; }
+.sk-aksi { margin-top: 14px; }
+.sk-aksi .btn { margin: 0; }
+.sk-h { margin-top: 24px; }
+.sk-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+.sk-row:last-child { border-bottom: 0; }
+.sk-cek { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; }
+.sk-cek input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.sk-cek .main { min-width: 0; }
+.sk-cek .t1 { display: block; font-weight: 800; font-size: 14px; }
+.sk-cek .t2 { display: block; font-size: 12px; color: var(--text-3); font-weight: 600; margin-top: 2px; }
+.sk-nom { position: relative; flex: none; width: 138px; }
+.sk-nom > span { position: absolute; left: 14px; top: 0; bottom: 0; display: flex; align-items: center; color: var(--text-2); font-weight: 700; font-size: 14px; pointer-events: none; }
+.sk-nom .input { padding-left: 38px; text-align: right; }
