@@ -10,14 +10,14 @@ Data keuangan pribadi tidak disertakan di repo ini.
 
 ---
 
-## Fitur aktif — versi terbaru (v1.20.0 · 24 Des 2026)
+## Fitur aktif — versi terbaru (v1.21.0 · 24 Des 2026)
 
 | Status | Fitur | Bisa apa |
 |---|---|---|
 | ✅ Live | **Beranda** (`/`) | Sapaan + status sinkron, pintasan ke semua fitur, ringkasan Kantong (sisa dompet RT, budget terpakai, saldo pribadi, 3 transaksi terakhir), catat transaksi cepat, to-do & catatan + tambah cepat, pengingat evaluasi bulanan, pilih mood → lanjut ke Journal |
 | ✅ Live | **Pengaturan** (`/pengaturan/`, akses dari ikon gear di Beranda) | Halaman sendiri, expand-collapse per fitur, tombol kembali ke Beranda di kanan atas: Umum (tema, akun, sinkron, putuskan koneksi) · Kantong (budget, kantong, kategori) · Agenda (filter awal, status Google Calendar, jadwalkan evaluasi) · Komitmen · Journal (profil, kondisi, prompt, cadangan) |
 | ✅ Live | **Kantong** (`/kantong/`) | Catat pengeluaran/pemasukan/transfer, 3 buku (Riki, Febie, Rumah Tangga), budget bulanan, saldo khusus (topup bulanan & batas), talangan, reimburse, Ringkasan (donut per kategori), Riwayat + pencarian |
-| ✅ Live | **Agenda** (`/agenda/`) | Tab **To-do** (tanpa waktu, tercatat tanggal dibuat; input melayang di bawah), **Catatan** (satu daftar berdua, cari + filter, tag pembuat), **Kalender** (grid bulan + tanggal merah libur nasional & cuti bersama, bisa tampil/sembunyi + agenda terdekat; agenda = tanggal-jam-durasi, masuk Google Calendar). To-do untuk sendiri atau pasangan, berjam = notifikasi HP; agenda Riki/Febie/Bersama |
+| ✅ Live | **Agenda** (`/agenda/`) | Tab **To-do** (Pomodoro + musik lofi, tercatat tanggal dibuat; input melayang di bawah), **Catatan** (satu daftar berdua, cari + filter, tag pembuat), **Kalender** (grid bulan + tanggal merah libur nasional & cuti bersama, bisa tampil/sembunyi + agenda terdekat; agenda = tanggal-jam-durasi, masuk Google Calendar). To-do untuk sendiri atau pasangan, berjam = notifikasi HP; agenda Riki/Febie/Bersama |
 | 🆕 Server siap, app menunggu merge | **Notifikasi HP (push)** (Pengaturan › Agenda › Notifikasi HP) | Pengingat agenda ke HP walau app ditutup: agenda berjam N menit sebelum (saat mulai/10/30/60/120, bawaan 30), agenda seharian jam 07.00 (bisa diubah). Agenda Bersama ke dua orang. Aktifkan per HP + kirim tes. iPhone: iOS 16.4+ dari Layar Utama. Setup: PANDUAN §9 |
 | ✅ Live | **Siklus** (lapisan di Kalender Agenda + kartu Beranda + Pengaturan › Siklus) | Catatan haid Febie: mulai/selesai/catatan, perkiraan berikutnya (rata-rata 6 jarak terakhir, ±2 hari). Mati secara default; Febie setuju teks privasi lalu memilih bagikan jadwal (default ya) & catatan (default tidak) ke Riki. Tiap orang bisa menampilkan/menyembunyikan Siklus untuk dirinya sendiri. Aturan dijalankan di server |
 | ✅ Live | **Komitmen** (`/komitmen/`) | Baca & cari pasal (Kesepakatan + Definisi A–Z), filter (pranikah, usulan, dicabut). Usul **pasal baru, ubah, cabut, keterangan** (baru/ganti/cabut) → **Lembar Pengesahan** (sebelum vs sesudah + alasan) → **tanda tangan dengan jari** berdua → berlaku. "Diskusikan dulu" menunda item; isi lembar berubah = TTD batal. Riwayat versi per pasal. Pasal pranikah hanya bisa diberi keterangan |
@@ -28,6 +28,13 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ✅ Live | **Tema & mode demo** | Gelap/terang berlaku di semua fitur. Mode demo mulai kosong, data hanya di HP |
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
+
+### Rilis v1.21.0 (24 Des 2026) — Pomodoro di To-do
+- **Tombol timer di tiap to-do** (untukku & Bersama, belum selesai): fokus lalu istirahat, bawaan **25-5**, bisa diubah (maks 180 / 60 menit) dan diingat di HP itu.
+- **Musik lofi**, 3 pilihan (Tenang, Beat, Hujan), berulang selama fokus, berhenti saat istirahat / dijeda, bisa dimatikan. Istirahat mulai otomatis; fokus berikutnya menunggu diketuk.
+- Bar timer tampil di semua tab Agenda. Waktu dihitung dari jam selesai, jadi tetap benar walau app ditutup. Musik berhenti kalau pindah ke fitur lain.
+- Lagu CC0 dari OpenGameArt: "Chill lofi inspired" (omfgdude/qubodup), "Letting Go Of The Past" & "Love" (HoliznaCC0). Sumber & cara mengganti: `kantong/tools/make_suara.py`.
+- File: `public/agenda/pomodoro.js` + `.css`, tes `test_pomodoro.js`. Tanpa perubahan database; Edge Function hanya nomor versi. Versi app v1.21.0, cache SW `kantong-v77-versi-1-21-0`.
 
 ### Rilis v1.20.0 (24 Des 2026) — Catatan & To-do
 - **Catatan**: tab Untukku/Bersama/Semua diganti **cari + filter** (pembuat, jenis). Satu daftar untuk berdua, tag = siapa yang membuat. Catatan baru bisa diubah berdua (`pemilik = bersama`); catatan lama tetap hanya bisa diubah pemiliknya.

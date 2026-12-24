@@ -1,6 +1,6 @@
 // Service worker Family App (semua fitur): network-first untuk app shell (update selalu masuk saat online),
 // fallback ke cache saat offline. Request API (POST ke Supabase) tidak disentuh. Satu SW untuk semua fitur (termasuk Daily Mood).
-const CACHE = 'kantong-v74-versi-1-20-0';
+const CACHE = 'kantong-v77-versi-1-21-0';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest',
   'shared/env.js', 'shared/fitur.js', 'shared/core.js', 'shared/base.js', 'shared/ui.js', 'shared/shell.js', 'shared/connect.js', 'shared/demo.js', 'shared/start.js',
   'shared/tokens.css', 'shared/styles.css', 'shared/nav.css',
@@ -9,7 +9,7 @@ const SHELL = ['./', 'index.html', 'manifest.webmanifest',
   'daily-mood/', 'daily-mood/index.html', 'daily-mood/app.js', 'daily-mood/data.js', 'daily-mood/styles.css', 'daily-mood/berdua.js', 'daily-mood/berdua.css', 'daily-mood/vendor/jspdf.umd.min.js',
   'kantong/', 'kantong/index.html', 'kantong/kantong.css', 'kantong/transaksi.js', 'kantong/saldo.js', 'kantong/talangan.js', 'kantong/laporan.js', 'kantong/catat.js', 'kantong/atur.js', 'kantong/template.js', 'kantong/tambahan.js', 'kantong/mini.js',
   'pengaturan/', 'pengaturan/index.html',
-  'agenda/', 'agenda/index.html', 'agenda/todo.js', 'agenda/libur.js', 'agenda/agenda.js', 'agenda/siklus.js',
+  'agenda/', 'agenda/index.html', 'agenda/todo.js', 'agenda/pomodoro.js', 'agenda/pomodoro.css', 'agenda/libur.js', 'agenda/agenda.js', 'agenda/siklus.js',
   'komitmen/', 'komitmen/index.html', 'komitmen/komitmen.js', 'komitmen/komitmen.css',
   'fonts/jakarta.woff2', 'icons/icon.svg', 'icons/icon-animated.svg', 'icons/icon-32.png', 'icons/icon-192.png', 'icons/badge-96.png', 'icons/apple-touch-icon.png'];
 
@@ -24,6 +24,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
+  if (req.headers.has('range')) return;   // potongan audio: biarkan browser yang mengatur
   if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/admin')) return;   // admin panel tidak di-cache
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);

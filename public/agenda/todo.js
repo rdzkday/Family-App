@@ -130,6 +130,8 @@ function todoRow(t) {
     '<span class="t2">' + todoStatusHtml(t) + clProgresHtml(t.isi) + tags + '</span>' +
     (gagal ? '<button type="button" class="td-retry" data-tretry="' + esc(t.id) + '"' + (bisa ? '' : ' disabled') + '>' + (lewatNetral ? ICON.cal + 'Kirim ke kalender' : ICON.calx + 'Gagal masuk kalender. Coba lagi') + '</button>' : '') +
     '</div>' +
+    // pomodoro (hanya halaman Agenda): to-do untukku & Bersama yang belum selesai
+    (typeof Pomo !== 'undefined' && isTugas(t) && !selesai && (t.pemilik === me().id || t.pemilik === C.TODO_BERSAMA) ? '<button type="button" class="todo-pomo' + (Pomo.p && Pomo.p.id === t.id ? ' aktif' : '') + '" data-tpomo="' + esc(t.id) + '" aria-label="Pomodoro: ' + esc(t.judul) + '">' + IKON_TIMER + '</button>' : '') +
     // hapus langsung dari daftar: hanya to-do yang boleh diubah (agenda & evaluasi tetap lewat sheet, karena event kalendernya ikut terhapus)
     (bisa && isTugas(t) ? '<button type="button" class="todo-del" data-tdel="' + esc(t.id) + '" aria-label="Hapus: ' + esc(t.judul) + '">' + IKON_HAPUS + '</button>' : '') +
     '</div>';

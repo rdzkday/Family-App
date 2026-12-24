@@ -4,7 +4,11 @@
 
 // judul + tab di atas setiap view Agenda (tab didaftarkan di bawah)
 // status sinkron hanya tampil di tab Kalender (agendaHead(true)); tab lain & Beranda tanpa status
-function agendaHead(denganSync) { return fiturHead(longToday(), denganSync ? syncPill() : ''); }
+// slot pomodoro: bar timer yang sedang berjalan, tampil di semua tab (pomodoro.js)
+function agendaHead(denganSync) {
+  if (typeof Pomo !== 'undefined') setTimeout(function () { Pomo.gambar(); }, 0);
+  return fiturHead(longToday(), denganSync ? syncPill() : '') + '<div class="pomo-slot"></div>';
+}
 function agendaFilterSeg(attr) {
   return '<div class="seg" role="group" aria-label="Filter">' + [['untukku', 'Untukku'], ['bersama', 'Bersama'], ['semua', 'Semua']].map(function (x) {
     return '<button type="button" ' + attr + '="' + x[0] + '" aria-pressed="' + (todoFilter() === x[0]) + '">' + x[1] + '</button>';
@@ -216,3 +220,4 @@ var JadwalView = KalenderView;   // nama lama
 // ---------- daftar halaman (shared/shell.js) ----------
 // id tab 'jadwal' dipertahankan; #kalender & #siklus (link lama/baru) diarahkan ke sana
 daftarHalaman('agenda', [['todo', 'To-do', TodoView], ['catatan', 'Catatan', CatatanView], ['jadwal', 'Kalender', KalenderView]], { kalender: 'jadwal', siklus: 'jadwal' });
+if (typeof Pomo !== 'undefined') Pomo.pulihkan();   // file ini juga dimuat di halaman lain tanpa pomodoro.js
