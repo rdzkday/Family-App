@@ -251,6 +251,7 @@ input.input:disabled { opacity: .5; }
   background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: 999px; font-size: 14px; font-weight: 800;
   opacity: 0; transition: opacity .2s, transform .2s; max-width: calc(100% - 32px); pointer-events: none; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+body:has(.agenda-dock) .toast { width: max-content; }   /* tab To-do: pesan "diingatkan jam ..." cukup satu baris */
 /* aksi di toast (mis. Urungkan) */
 .toast:has(.toast-aksi) { display: flex; align-items: center; gap: 4px; padding: 0 6px 0 18px; white-space: nowrap; }
 .toast.show:has(.toast-aksi) { pointer-events: auto; }
@@ -365,6 +366,24 @@ input.input:disabled { opacity: .5; }
 .td-retry svg { width: 16px; height: 16px; }
 .td-retry:disabled { opacity: .5; cursor: default; }
 .section-h button.aside.lnk { color: var(--todo-ok); font-weight: 800; min-height: 44px; margin: -12px 0; }
+
+/* tab Catatan: cari + filter */
+.ct-alat { display: flex; gap: 8px; }
+.ct-cari { position: relative; flex: 1; min-width: 0; }
+.ct-cari > svg { position: absolute; left: 14px; top: 50%; width: 20px; height: 20px; transform: translateY(-50%); color: var(--text-2); pointer-events: none; }
+.ct-cari .input { min-height: 52px; padding: 0 48px 0 44px; font-size: 16px; }
+.ct-cari input::-webkit-search-cancel-button { display: none; }
+.ct-x { position: absolute; right: 4px; top: 4px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; color: var(--text-2); }
+.ct-x[hidden], .ct-panel[hidden] { display: none; }
+.ct-x svg { width: 16px; height: 16px; }
+.ct-filter { flex: none; width: 52px; height: 52px; display: grid; place-items: center; border-radius: var(--r-field); background: var(--surface-2); color: var(--text-2); }
+.ct-filter svg { width: 22px; height: 22px; }
+.ct-filter[aria-expanded="true"] { color: var(--text); background: var(--surface-3); }
+.ct-filter.aktif { background: var(--accent); color: var(--accent-ink); }
+.ct-panel { display: grid; gap: 14px; padding: 16px 0 2px; }
+.ct-f-g .lbl { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 800; color: var(--text-2); }
+.ct-hasil { display: flex; align-items: center; justify-content: space-between; min-height: 14px; font-size: 13px; font-weight: 700; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.ct-hasil button { min-height: 44px; font-weight: 800; color: var(--todo-ok); }
 
 /* catatan di daftar to-do: tanpa centang */
 .todo-row.note .note-ic { flex: none; width: 44px; height: 44px; margin-top: 2px; display: grid; place-items: center; color: var(--text-3); }

@@ -42,7 +42,8 @@ const srv = http.createServer((req, res) => {
   const ada = async (j) => (await baris(j).count()) > 0;
   const tersimpan = (j) => p.evaluate((x) => todos().some((t) => t.judul === x), j);
 
-  const u = await baris('Tes bayar tagihan').evaluate((r) => {
+  const u = await p.evaluate(() => {   // cari & ukur sekaligus: daftar bisa digambar ulang oleh sinkron di antaranya
+    const r = Array.from(document.querySelectorAll('.todo-row')).find((x) => x.textContent.includes('Tes bayar tagihan'));
     const d = r.querySelector('[data-tdel]').getBoundingClientRect(), m = r.querySelector('.todo-main').getBoundingClientRect(), l = r.parentNode.getBoundingClientRect();
     return { w: d.width, h: d.height, kanan: d.left >= m.right && d.right <= l.right };
   });

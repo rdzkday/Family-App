@@ -379,6 +379,11 @@ q "select kantong_harga_emas_simpan(1800000, '2026-12-05T08:30:00+07:00', 'tes')
 if q "select kantong_harga_emas_simpan(5, '', 'x')" >/dev/null 2>&1; then echo "harga emas tak masuk akal harus ditolak"; exit 1; fi
 if psql -qtA -v ON_ERROR_STOP=1 "$PGURL" -c "set role anon; select kantong_harga_emas_terakhir()" >/dev/null 2>&1; then echo "anon tidak boleh baca harga emas"; exit 1; fi
 echo "✓ Kantong Mini & Brangkas: tabel baru di semua rumah tangga + cetakan, RLS, muat/simpan, fitur bawaan mati, harga emas"
+# Push to-do berjam (20261224100000): tanpa tanggal tapi berjam ikut dimuat; tanpa jam, selesai, dan catatan tidak
+q "insert into rt_2.todo (id, judul, pemilik, jam, dibuat, selesai, tipe) values ('pj1','a','budi','09:00','2026-12-02T08:00:00+07:00',false,'todo'), ('pj2','b','budi','','x',false,'todo'), ('pj3','c','budi','09:00','x',true,'todo'), ('pj4','d','budi','09:00','x',false,'catatan')" >/dev/null
+[ "$(q "select string_agg((t->>'id') || (t->>'dibuat'), ',') from jsonb_array_elements(kantong_push_muat('2026-12-01','2026-12-03')->'rumah_tangga') r, jsonb_array_elements(r->'todo') t where t->>'id' like 'pj%'")" = "pj12026-12-02T08:00:00+07:00" ] || { echo "push harus memuat to-do berjam saja"; exit 1; }
+if psql -qtA "$PGURL" -c "set role anon; select kantong_push_muat('2026-01-01','2026-01-02')" >/dev/null 2>&1; then echo "anon tidak boleh baca push"; exit 1; fi
+echo "✓ push: to-do berjam ikut dimuat"
 # Saldo khusus: kolom baru di semua rumah tangga; baris dari Edge Function versi lama (tanpa kolom baru) tetap bisa disimpan
 SKB='[{"tabel":"kantong","baris":{"id":"sk1","nama":"Saldo Kesehatan","jenis":"Debit","buku":"rt","saldo_awal":0,"per_tanggal":"2026-12-01","limit":0,"aktif":true,"urutan":9,"saldo_kategori":"kes","topup":500000,"batas":5000000}},
       {"tabel":"transaksi","baris":{"id":"tp1","tanggal":"2026-12-02","tipe":"Transfer","nominal":500000,"buku":"rt","kategori":"kes","kantong":"bca","kantong_tujuan":"sk1","keterangan":"","reimburse":false,"oleh":"riki","sumber":"app","dibuat":"","diubah":"","dihapus":"","terbayar":"","tx_balik":"","saldo_khusus":"sk1"}},

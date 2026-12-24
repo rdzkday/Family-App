@@ -84,7 +84,7 @@ function utangAntara(store, bersama, pribadi) {
 }
 
 // ---------------------------------------------------------------- versi & salinan core
-eq('versi core 1.19.0', C.VERSION, '1.19.0');
+eq('versi core 1.20.0', C.VERSION, '1.20.0');
 (function () {
   // core.mjs (Edge Function Supabase) harus persis hasil build_core.js
   var fs = require('fs'), build = require(path.join(__dirname, 'build_core.js'));
@@ -520,7 +520,14 @@ function todoById(store, id) { return C.byId(store.all('Todo'))[id]; }
   eq('todo.milik Riki tidak berubah', todoById(st, 'tr').judul, 'Punya Riki');
   ok('todo.Febie bisa ubah bersama', !!todoCall(st, 'u-febie', 'todo.save', { id: 'tb', judul: 'Bersama diubah' }).todo);
   ok('todo.Riki bisa buat to-do untuk Febie', !!todoCall(st, 'u-riki', 'todo.save', { id: 'tf2', judul: 'Untuk Febie', pemilik: 'u-febie' }).todo);
-  lempar('todo.setelah dibuat untuk Febie, Riki tidak bisa ubah lagi', function () { todoCall(st, 'u-riki', 'todo.save', { id: 'tf2', judul: 'X' }); });
+  eq('todo.pembuat boleh ubah to-do yang dititipkan', todoCall(st, 'u-riki', 'todo.save', { id: 'tf2', judul: 'X' }).todo.pemilik, 'u-febie');
+  eq('todo.penerima mengubah: pembuat tetap tercatat', todoCall(st, 'u-febie', 'todo.save', { id: 'tf2', judul: 'Y' }).todo.oleh, 'u-riki');
+  todoCall(st, 'u-riki', 'todo.delete', { id: 'tf2' });
+  ok('todo.pembuat boleh hapus to-do yang dititipkan', !!todoById(st, 'tf2').dihapus);
+  todoCall(st, 'u-riki', 'todo.save', { id: 'tf3', judul: 'Agenda Febie', pemilik: 'u-febie', tanggal: '2026-11-20' });
+  lempar('todo.agenda milik Febie tetap hanya Febie yang ubah', function () { todoCall(st, 'u-riki', 'todo.save', { id: 'tf3', judul: 'X' }); });
+  todoCall(st, 'u-riki', 'todo.save', { id: 'tf4', tipe: 'catatan', isi: 'Catatan', pemilik: 'u-febie' });
+  lempar('todo.catatan milik Febie tetap hanya Febie yang ubah', function () { todoCall(st, 'u-riki', 'todo.save', { id: 'tf4', tipe: 'catatan', isi: 'X' }); });
   lempar('todo.pemilik tidak dikenal ditolak', function () { todoCall(st, 'u-riki', 'todo.save', { id: 'tx', judul: 'X', pemilik: 'orang-lain' }); });
 })();
 

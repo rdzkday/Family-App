@@ -96,6 +96,23 @@ function mockPush(gagalUntuk) {
     assert.strictEqual(P.agendaJatuhTempo(td, USERS, [], '2026-12-02T09:30').length, 0);
   });
 
+  await t('to-do berjam: sekali tepat di jamnya, ke pemiliknya saja, tanpa menit pengingat agenda', () => {
+    const td = (o) => [todo(Object.assign({ id: 'j', judul: 'Beli galon', tanggal: null, jam: '09:00', pemilik: 'istri', oleh: 'riki', dibuat: '2026-12-02T08:10:00+07:00' }, o))];
+    const di = (o, kini) => P.agendaJatuhTempo(td(o), USERS, [], kini);
+    assert.strictEqual(di({}, '2026-12-02T08:30').length, 0, 'tidak 30 menit sebelum');
+    const r = di({}, '2026-12-02T09:00');
+    assert.strictEqual(r.length, 1);
+    assert.strictEqual(r[0].kunci, 'istri|j|2026-12-02T09:00');
+    assert.deepStrictEqual([r[0].notif.title, r[0].notif.body, r[0].notif.url], ['To-do: Beli galon', 'Jam 09.00 · dari Riki', 'agenda/']);
+    assert.strictEqual(di({}, '2026-12-03T09:00').length, 0, 'tidak berulang tiap hari');
+    assert.strictEqual(di({ dibuat: '2026-12-02T10:00:00+07:00' }, '2026-12-02T10:00').length, 0, 'jam sudah lewat: bukan hari ini');
+    assert.strictEqual(di({ dibuat: '2026-12-31T10:00:00+07:00' }, '2027-01-01T09:00').length, 1, 'jam sudah lewat: besok');
+    assert.strictEqual(di({ diubah: '2026-12-04T07:00:00+07:00' }, '2026-12-04T09:00').length, 1, 'jam diubah: dihitung dari perubahan');
+    assert.strictEqual(di({ selesai: true }, '2026-12-02T09:00').length, 0);
+    assert.strictEqual(di({ jam: '' }, '2026-12-02T09:00').length, 0);
+    assert.strictEqual(di({ pemilik: 'bersama' }, '2026-12-02T09:00').length, 2, 'to-do lama milik Bersama: dua orang');
+  });
+
   await t('agenda milik pasangan dibuat oleh orang lain diberi keterangan', () => {
     const r = P.agendaJatuhTempo([todo({ id: 'a', pemilik: 'istri', oleh: 'riki', jam: '10:00' })], USERS, [], '2026-12-02T09:30');
     assert.strictEqual(r[0].notif.body, 'Jam 10.00 · 30 menit lagi · dari Riki');
