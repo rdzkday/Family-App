@@ -35,7 +35,7 @@ const srv = http.createServer((req, res) => {
   const lompat = async (ms) => { await p.clock.fastForward(ms); await p.clock.runFor(600); await nyata(200); };
   const jam = () => p.locator('.pomo-jam').textContent();
   const fase = () => p.locator('.pomo-fase strong').textContent();
-  const suara = () => p.evaluate(() => { const e = PomoSuara.el; return { apa: PomoSuara.kini, main: !!e && !e.paused, ulang: !!e && e.loop, bisu: !!e && e.muted, galat: e && e.error ? e.error.message : '' }; });
+  const suara = () => p.evaluate(() => { const e = PomoSuara.el; return { apa: PomoSuara.kini, berkas: PomoSuara.berkas, src: e ? e.src : '', main: !!e && !e.paused, ulang: !!e && e.loop, bisu: !!e && e.muted, galat: e && e.error ? e.error.message : '' }; });
   const foto = async (nama) => {
     if (process.env.SHOT) for (const tema of ['dark', 'light']) {
       await p.evaluate((t) => document.documentElement.setAttribute('data-theme', t), tema); await maju(300);
@@ -58,6 +58,13 @@ const srv = http.createServer((req, res) => {
   let s = await suara();
   cek('dimulai: lofi berbunyi & berulang', s.main && s.apa === 'lofi' && s.ulang && !s.bisu && !s.galat, s);
   cek('waktu mulai dari 25 menit', /^2[45]:\d\d$/.test(await jam()) && (await fase()) === 'Fokus', [await jam(), await fase()]);
+  cek('lagu bawaan: Tenang', s.berkas === 'lofi-tenang', s);
+  for (const l of ['beat', 'hujan', 'tenang', 'hujan']) {
+    const lama = (await suara()).src; await p.click('#pm-lagu-' + l); await nyata(350); s = await suara();
+    cek('ganti lagu saat berjalan: ' + l, s.main && s.apa === 'lofi' && s.berkas === 'lofi-' + l && s.src !== lama && !s.galat && (await p.getAttribute('#pm-lagu-' + l, 'aria-pressed')) === 'true', s);
+  }
+  await p.click('#pm-lagu-tenang'); await p.click('#pm-lagu-beat'); await p.click('#pm-lagu-hujan'); await nyata(400); s = await suara();
+  cek('ganti lagu cepat berturut: yang terakhir berbunyi', s.main && s.apa === 'lofi' && s.berkas === 'lofi-hujan', s);
   await lompat(7 * 60000);
   await foto('pomo-fokus');
 
@@ -85,7 +92,7 @@ const srv = http.createServer((req, res) => {
   await p.goto('about:blank'); await p.goto(URL_AGENDA); await maju(800); await p.waitForSelector('.pomo-bar');
   cek('halaman dibuka ulang: timer lanjut dari waktu yang sama', (await p.evaluate(() => Pomo.p.akhir)) === sebelum, sebelum);
   await p.click('.pomo-bar-m'); await nyata(400); await maju(500);
-  cek('ketukan pertama menyalakan musik lagi', (await suara()).main, await suara());
+  cek('ketukan pertama menyalakan musik lagi, lagu yang sama', (await suara()).main && (await suara()).berkas === 'lofi-hujan', await suara());
 
   // ---------- pergantian fase ----------
   const sisa = await p.evaluate(() => Pomo.p.akhir - Date.now());
@@ -113,6 +120,7 @@ const srv = http.createServer((req, res) => {
   cek('tanpa lofi: tidak ada musik', !(s.main && !s.bisu), s);
   await p.click('#pm-akhiri'); await maju(500);
   await p.locator('[data-tpomo]').first().click(); await maju(400);
+  cek('lofi mati: pilihan lagu disembunyikan, dinyalakan: lagu terakhir terpilih', !(await p.locator('#pm-lagu').isVisible()) && (await p.getAttribute('#pm-lagu-hujan', 'aria-pressed')) === 'true', 'beda');
   cek('durasi & pilihan lofi terakhir diingat', (await p.inputValue('#pm-fokus')) === '50' && (await p.inputValue('#pm-rehat')) === '10' && (await p.getAttribute('#pm-lofi', 'aria-checked')) === 'false', 'tidak');
 
   const izin = await p.evaluate(() => { const t = (o) => /data-tpomo/.test(todoRow(Object.assign({ id: 'x', tipe: 'todo', judul: 'x', isi: '', pemilik: me().id, tanggal: '', jam: '' }, o))); return [t({}), t({ pemilik: 'bersama' }), t({ pemilik: todoOrang()[1].id, oleh: me().id }), t({ tanggal: '2026-12-24' })].join(); });

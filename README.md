@@ -31,10 +31,10 @@ Data keuangan pribadi tidak disertakan di repo ini.
 
 ### Berikutnya (24 Des 2026) — Pomodoro di To-do · STAGING, menunggu persetujuan
 - **Tombol timer di tiap to-do** (untukku & Bersama, belum selesai): fokus lalu istirahat, bawaan **25-5**, bisa diubah (maks 180 / 60 menit) dan diingat di HP itu.
-- **Musik lofi** berulang selama fokus, berhenti saat istirahat / dijeda, bisa dimatikan. Istirahat mulai otomatis; fokus berikutnya menunggu diketuk.
+- **Musik lofi**, 3 pilihan (Tenang, Beat, Hujan), berulang selama fokus, berhenti saat istirahat / dijeda, bisa dimatikan. Istirahat mulai otomatis; fokus berikutnya menunggu diketuk.
 - Bar timer tampil di semua tab Agenda. Waktu dihitung dari jam selesai, jadi tetap benar walau app ditutup. Musik berhenti kalau pindah ke fitur lain.
-- Lagu dibuat sendiri oleh `kantong/tools/make_lofi.py` (tanpa lisensi pihak lain); ganti lagu = timpa `public/agenda/suara/lofi.mp3`.
-- File: `public/agenda/pomodoro.js` + `.css`, tes `test_pomodoro.js`. Tanpa perubahan database & Edge Function. Cache SW `kantong-v75-pomodoro`.
+- Lagu CC0 dari OpenGameArt: "Chill lofi inspired" (omfgdude/qubodup), "Letting Go Of The Past" & "Love" (HoliznaCC0). Sumber & cara mengganti: `kantong/tools/make_suara.py`.
+- File: `public/agenda/pomodoro.js` + `.css`, tes `test_pomodoro.js`. Tanpa perubahan database & Edge Function. Cache SW `kantong-v76-pomodoro-lagu`.
 
 ### Rilis v1.20.0 (24 Des 2026) — Catatan & To-do
 - **Catatan**: tab Untukku/Bersama/Semua diganti **cari + filter** (pembuat, jenis). Satu daftar untuk berdua, tag = siapa yang membuat. Catatan baru bisa diubah berdua (`pemilik = bersama`); catatan lama tetap hanya bisa diubah pemiliknya.

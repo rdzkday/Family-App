@@ -1,6 +1,6 @@
 /* Agenda — Pomodoro untuk to-do: fokus lalu istirahat (bawaan 25-5, bisa diubah) dengan musik lofi selama fokus.
    Waktu dihitung dari jam selesai (bukan hitungan detik), jadi tetap benar walau layar terkunci atau pindah halaman.
-   Skrip biasa (bukan modul): nama top-level dipakai bersama file js/ lain. Suara dibuat kantong/tools/make_lofi.py. */
+   Skrip biasa (bukan modul): nama top-level dipakai bersama file js/ lain. Asal & lisensi suara: kantong/tools/make_suara.py. */
 'use strict';
 
 var IKON_TIMER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5M12 2.5V6"/></svg>';
@@ -20,29 +20,38 @@ function pomoSisa(p, kini) { return p.fase === 'siap' ? 0 : Math.max(0, p.sisa !
 function pomoJam(ms) { var d = Math.ceil(ms / 1000), j = Math.floor(d / 3600); return (j ? j + ':' : '') + pad(Math.floor(d / 60) % 60) + ':' + pad(d % 60); }
 function pomoMenit(v, maks, baku) { var n = Math.round(Number(v)); return n >= 1 ? Math.min(n, maks) : baku; }
 
+// ---------- lagu ----------
+var POMO_LAGU = [['tenang', 'Tenang'], ['beat', 'Beat'], ['hujan', 'Hujan']];   // suara/lofi-<id>.mp3
+function pomoLagu(v) { return POMO_LAGU.some(function (l) { return l[0] === v; }) ? v : 'tenang'; }
+function pomoLaguSeg(v) {
+  return '<div class="seg pomo-lagu" role="group" aria-label="Pilih lagu">' + POMO_LAGU.map(function (l) {
+    return '<button type="button" id="pm-lagu-' + l[0] + '" data-lagu="' + l[0] + '" aria-pressed="' + (l[0] === v) + '">' + l[1] + '</button>'; }).join('') + '</div>';
+}
+
 // ---------- suara: satu elemen <audio> supaya tetap boleh berbunyi saat layar terkunci ----------
 var PomoSuara = {
-  el: null, url: {}, kini: '',
-  muat: function () {   // ambil utuh lebih dulu: diputar dari memori, jadi jalan juga saat offline
+  el: null, url: {}, kini: '', berkas: '', ke: 0,
+  muat: function (lagu) {   // hanya lagu yang dipilih (hemat kuota); ambil utuh lebih dulu: diputar dari memori, jadi jalan juga saat offline
     var self = this;
-    ['lofi', 'selesai'].forEach(function (n) {
+    ['lofi-' + pomoLagu(lagu), 'selesai'].forEach(function (n) {
       if (self.url[n]) return;
       self.url[n] = ROOT + 'agenda/suara/' + n + '.mp3';
       fetch(self.url[n]).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); })
         .then(function (b) { self.url[n] = URL.createObjectURL(b); }).catch(function () { delete self.url[n]; });
     });
   },
-  putar: function (n) {
-    var self = this;
+  putar: function (n) {   // n: 'lofi' (lagu yang dipilih) | 'selesai'
+    var self = this, ke = ++this.ke, f = n === 'lofi' ? 'lofi-' + pomoLagu(Pomo.p && Pomo.p.lagu) : n;
     if (!this.el) {
       this.el = new Audio(); this.el.preload = 'auto';
       this.el.addEventListener('timeupdate', function () { Pomo.detak(); });   // tetap berdetak saat timer browser dibekukan
       this.el.addEventListener('pause', function () { Pomo.gambar(); });       // mis. ada telepon masuk
       this.el.addEventListener('playing', function () { Pomo.gambar(); });
     }
-    if (this.kini !== n || this.el.ended) { this.el.src = this.url[n] || ROOT + 'agenda/suara/' + n + '.mp3'; this.kini = n; }
+    if (this.kini !== n || this.berkas !== f || this.el.ended) { this.el.src = this.url[f] || ROOT + 'agenda/suara/' + f + '.mp3'; this.berkas = f; }
+    this.kini = n;
     this.el.loop = n === 'lofi'; this.el.muted = false;
-    return Promise.resolve(this.el.play()).then(function () { return true; }, function () { self.kini = ''; return false; });
+    return Promise.resolve(this.el.play()).then(function () { return true; }, function () { if (ke === self.ke) self.kini = ''; return false; });
   },
   // tanpa musik: elemen tetap "dibuka" di dalam ketukan supaya bunyi selesai diizinkan browser
   siapkan: function () { var self = this; this.putar('selesai').then(function () { if (self.kini === 'selesai') self.henti(); }); this.el.muted = true; },
@@ -55,14 +64,14 @@ var Pomo = {
   p: null, sig: '', sheet: null, timer: null,
   aktif: function () { return !!this.p; },
   simpan: function () { if (this.p) LS.set('k_pomo', this.p); else LS.del('k_pomo'); },
-  atur: function () { var a = S.prefs.pomo || {}; return { fokus: pomoMenit(a.fokus, 180, 25), rehat: pomoMenit(a.rehat, 60, 5), suara: a.suara !== false }; },
+  atur: function () { var a = S.prefs.pomo || {}; return { fokus: pomoMenit(a.fokus, 180, 25), rehat: pomoMenit(a.rehat, 60, 5), suara: a.suara !== false, lagu: pomoLagu(a.lagu) }; },
   // dipanggil sekali saat halaman dibuka: lanjutkan yang sedang berjalan
   pulihkan: function () {
     var p = LS.get('k_pomo', null), self = this;
     if (!p || !p.id || !(p.akhir || p.sisa !== undefined)) return;
     this.p = p; this.jalan();
     if (p.fase !== 'fokus' || p.sisa !== undefined || !p.suara) return;
-    PomoSuara.muat();
+    PomoSuara.muat(p.lagu);
     // browser menahan suara sampai layar disentuh: nyala lagi di ketukan pertama
     document.addEventListener('click', function sekali() {
       document.removeEventListener('click', sekali, true);
@@ -71,7 +80,7 @@ var Pomo = {
   },
   jalan: function () { var self = this; clearInterval(this.timer); this.timer = setInterval(function () { self.detak(); }, 500); this.detak(); this.gambar(); },
   mulai: function (t, a) {
-    this.p = { user: me().id, id: t.id, judul: t.judul, fase: 'fokus', akhir: Date.now() + a.fokus * 60000, fokus: a.fokus, rehat: a.rehat, sesi: 0, suara: a.suara };
+    this.p = { user: me().id, id: t.id, judul: t.judul, fase: 'fokus', akhir: Date.now() + a.fokus * 60000, fokus: a.fokus, rehat: a.rehat, sesi: 0, suara: a.suara, lagu: a.lagu };
     this.bunyi(); this.simpan(); this.jalan();
   },
   fokusLagi: function () { var p = this.p; p.fase = 'fokus'; delete p.sisa; p.akhir = Date.now() + p.fokus * 60000; this.bunyi(); this.simpan(); this.gambar(); },
@@ -87,6 +96,12 @@ var Pomo = {
     var p = this.p; if (!p) return;
     if (p.suara && (PomoSuara.main() || p.sisa !== undefined)) { p.suara = false; PomoSuara.henti(); } else { p.suara = true; if (p.sisa === undefined) this.bunyi(); }
     S.prefs.pomo = Object.assign({}, S.prefs.pomo, { suara: p.suara }); persist(); this.simpan(); this.gambar();
+  },
+  gantiLagu: function (v) {
+    var p = this.p; if (!p) return;
+    p.lagu = pomoLagu(v); PomoSuara.muat(p.lagu); S.prefs.pomo = Object.assign({}, S.prefs.pomo, { lagu: p.lagu }); persist();
+    if (p.sisa === undefined) this.bunyi();
+    this.simpan(); this.gambar();
   },
   akhiri: function () {
     this.p = null; clearInterval(this.timer); PomoSuara.henti(); this.simpan();
@@ -151,7 +166,7 @@ var Pomo = {
         : '<button type="button" class="btn" id="pm-jeda">' + (jeda ? IKON_MULAI + 'Lanjutkan' : IKON_JEDA + 'Jeda') + '</button>') +
       (p.fase === 'istirahat' ? '<button type="button" class="btn ghost" id="pm-lewati">Lewati istirahat</button>' : '') +
       (p.fase === 'fokus' ? '<button type="button" class="btn ghost" id="pm-suara" aria-pressed="' + (p.suara && (main || jeda)) + '">' + IKON_SUARA +
-        (!p.suara ? 'Nyalakan lofi' : main || jeda ? 'Matikan lofi' : 'Lanjutkan lofi') + '</button>' : '') +
+        (!p.suara ? 'Nyalakan lofi' : main || jeda ? 'Matikan lofi' : 'Lanjutkan lofi') + '</button>' + (p.suara ? pomoLaguSeg(pomoLagu(p.lagu)) : '') : '') +
       (t && canWriteTodo(t) && !C.bool(t.selesai) ? '<button type="button" class="btn ghost" id="pm-selesai">' + ICON.check + 'To-do selesai</button>' : '') +
       '<button type="button" class="btn danger" id="pm-akhiri">Akhiri pomodoro</button></div>';
     var on = function (id, fn) { var b = $('#' + id, el); if (b) b.addEventListener('click', fn); };
@@ -159,12 +174,13 @@ var Pomo = {
     on('pm-jeda', function () { self.tukar(); }); on('pm-suara', function () { self.suara(); });
     on('pm-akhiri', function () { self.akhiri(); });
     on('pm-selesai', function () { var x = findTodo(p.id); self.akhiri(); if (x && !C.bool(x.selesai)) toggleTodoDone(x); refresh(); });
+    $$('[data-lagu]', el).forEach(function (b) { b.addEventListener('click', function () { self.gantiLagu(b.getAttribute('data-lagu')); }); });
     var f = fokusId && $('#' + fokusId, el); if (f) f.focus({ preventScroll: true });
   }
 };
 // tanpa t (atau to-do yang sedang berjalan) = lihat timer; selain itu = atur durasi lalu mulai
 function openPomoSheet(t) {
-  PomoSuara.muat();
+  PomoSuara.muat(t && !(Pomo.p && t.id === Pomo.p.id) ? Pomo.atur().lagu : Pomo.p && Pomo.p.lagu);
   openSheet('Pomodoro', function (sh) {
     Pomo.sheet = sh;
     if (Pomo.p && (!t || t.id === Pomo.p.id)) { Pomo.gambarSheet(); Pomo.angka(); return; }
@@ -176,7 +192,7 @@ function openPomoSheet(t) {
         '<button type="button" class="iconbtn" data-lk="' + id + '" data-d="5" aria-label="Tambah ' + label.toLowerCase() + '">' + ICON.plus + '</button></div></div>';
     }
     sh.el.innerHTML = '<p class="pomo-judul">' + esc(t.judul) + '</p>' + langkah('pm-fokus', 'Fokus', a.fokus) + langkah('pm-rehat', 'Istirahat', a.rehat) +
-      toggleHtml('pm-lofi', 'Musik lofi saat fokus', 'Berhenti otomatis saat istirahat', a.suara) +
+      toggleHtml('pm-lofi', 'Musik lofi saat fokus', 'Berhenti otomatis saat istirahat', a.suara) + '<div id="pm-lagu"' + (a.suara ? '' : ' hidden') + '>' + pomoLaguSeg(a.lagu) + '</div>' +
       (Pomo.p ? '<div class="hint">Pomodoro "' + esc(Pomo.p.judul) + '" masih berjalan dan akan diganti.</div>' : '') +
       '<button type="button" class="btn" id="pm-mulai">' + IKON_MULAI + 'Mulai fokus</button>';
     var maks = { 'pm-fokus': 180, 'pm-rehat': 60 }, baku = { 'pm-fokus': 25, 'pm-rehat': 5 };
@@ -187,10 +203,14 @@ function openPomoSheet(t) {
       $('#' + id, sh.el).value = Math.max(1, Math.min(maks[id], v));
     }); });
     Object.keys(maks).forEach(function (id) { $('#' + id, sh.el).addEventListener('change', function () { this.value = nilai(id); }); });
-    $('#pm-lofi', sh.el).addEventListener('click', function () { a.suara = !a.suara; this.setAttribute('aria-checked', String(a.suara)); });
+    $('#pm-lofi', sh.el).addEventListener('click', function () { a.suara = !a.suara; this.setAttribute('aria-checked', String(a.suara)); $('#pm-lagu', sh.el).hidden = !a.suara; });
+    $$('[data-lagu]', sh.el).forEach(function (b) { b.addEventListener('click', function () {
+      a.lagu = b.getAttribute('data-lagu'); PomoSuara.muat(a.lagu);
+      $$('[data-lagu]', sh.el).forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    }); });
     $('#pm-mulai', sh.el).addEventListener('click', function () {
       a.fokus = nilai('pm-fokus'); a.rehat = nilai('pm-rehat');
-      S.prefs.pomo = { fokus: a.fokus, rehat: a.rehat, suara: a.suara }; persist();
+      S.prefs.pomo = { fokus: a.fokus, rehat: a.rehat, suara: a.suara, lagu: a.lagu }; persist();
       Pomo.sheet = sh; Pomo.mulai(t, a);
     });
   });

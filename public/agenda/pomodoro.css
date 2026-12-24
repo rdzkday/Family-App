@@ -28,6 +28,8 @@
 .pomo .btn svg, #pm-mulai svg { width: 20px; height: 20px; }
 .pomo .btn.ghost { margin-top: 10px; }
 #pm-mulai { margin-top: 18px; }
+.pomo-lagu { margin-top: 10px; }
+.pomo-lagu button { min-height: 44px; }
 .pomo-lk { display: flex; align-items: center; gap: 8px; }
 .pomo-lk .iconbtn { flex: none; width: 52px; height: 52px; background: var(--surface-2); }
 .pomo-lk .iconbtn:active { background: var(--surface-3); }
