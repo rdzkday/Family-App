@@ -29,6 +29,12 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
+### Berikutnya (24 Des 2026) — Catatan & To-do · STAGING, menunggu persetujuan
+- **Catatan**: tab Untukku/Bersama/Semua diganti **cari + filter** (pembuat, jenis). Satu daftar untuk berdua, tag = siapa yang membuat. Catatan baru bisa diubah berdua (`pemilik = bersama`); catatan lama tetap hanya bisa diubah pemiliknya.
+- **To-do**: untuk diri sendiri atau pasangan saja (Agenda & Beranda). To-do lama milik Bersama tampil di dua daftar. Agenda & evaluasi tetap boleh Bersama.
+- **To-do berjam = notifikasi HP** sekali tepat di jamnya (jam sudah lewat = besok). Migrasi `20261224100000_push_todo_jam.sql`, Edge Function berubah (`push.mjs`). Cron push hanya jalan di production.
+- Tes baru `test_catatan_todo.js`. Cache SW `kantong-v69-catatan-todo`.
+
 ### Rilis v1.18.1 (24 Des 2026) — Agenda: hapus to-do langsung dari daftar
 - **To-do**: ikon hapus di kanan setiap to-do, sekali ketuk langsung terhapus, bisa **Urungkan** 5 detik. Hanya to-do sendiri & Bersama; agenda & catatan tetap dihapus lewat detailnya.
 - Tes baru `test_todo_hapus.js`. Versi app v1.18.1, cache SW `kantong-v68-versi-1-18-1`. Edge Function tidak berubah.

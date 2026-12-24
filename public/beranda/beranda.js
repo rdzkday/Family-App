@@ -157,33 +157,32 @@ var BerandaView = {
     }); });
   },
   renderTodo: function (box) {
-    var f = todoFilter(), today = todayISO();
+    var untuk = todoUntuk(), today = todayISO();
     var head = '<div class="br-card-h"><h2 id="br-todo-h">' + Fitur.ikonHtml('agenda') + 'To-do</h2>';
     if (S.todos === null) { box.innerHTML = head + '</div><div class="br-skel-line"></div><div class="br-skel-line"></div>'; return; }
-    var semua = todos().filter(function (t) { return todoMatch(t, f); });
-    var tugas = semua.filter(isTugas);
+    var tugas = tugasUntuk(untuk);
     var buka = todoSorted(tugas.filter(function (t) { return !C.bool(t.selesai); }));
     var beres = tugas.filter(function (t) { return C.bool(t.selesai) && String(t.diubah || '').slice(0, 10) === today; });
-    var notes = semua.filter(function (t) { return C.todoTipe(t) === 'catatan'; })
+    var notes = todos().filter(function (t) { return C.todoTipe(t) === 'catatan'; })
       .sort(function (a, b) { return String(b.diubah || b.dibuat || '').localeCompare(String(a.diubah || a.dibuat || '')); });
     var tampil = buka.slice(0, 6).concat(beres.slice(0, 2));
     box.innerHTML = head + '<span class="br-count">' + beres.length + ' dari ' + (buka.length + beres.length) + ' selesai</span></div>' +
-      '<div class="br-chips" role="group" aria-label="Filter to-do">' + [['untukku', 'Untukku'], ['bersama', 'Bersama'], ['semua', 'Semua']].map(function (x) {
-        return '<button type="button" data-brtf="' + x[0] + '" aria-pressed="' + (f === x[0]) + '">' + x[1] + '</button>';
-      }).join('') + '</div>' +
+      (todoOrang().length > 1 ? '<div class="br-chips" role="group" aria-label="To-do untuk siapa">' + todoOrang().map(function (u) {
+        return '<button type="button" data-brtf="' + esc(u.id) + '" aria-pressed="' + (untuk === u.id) + '">' + esc(todoUntukNama(u.id)) + '</button>';
+      }).join('') + '</div>' : '') +
       (tampil.length ? '<div class="br-todos">' + tampil.map(brTodoRow).join('') + '</div>' : '<div class="br-empty">' + (buka.length + beres.length ? '' : 'Belum ada to-do. Tulis satu di bawah.') + '</div>') +
       (buka.length > 6 ? '<a class="br-more" href="' + Fitur.url('agenda') + '">+' + (buka.length - 6) + ' to-do lainnya</a>' : '') +
       (notes.length ? '<div class="br-sub" style="margin-top:6px">Catatan</div><div class="br-todos">' + notes.slice(0, 3).map(brNoteRow).join('') + '</div>' +
         (notes.length > 3 ? '<a class="br-more" href="' + Fitur.url('agenda') + '#catatan">Semua catatan (' + notes.length + ')</a>' : '') : '');
     $$('[data-brtf]', box).forEach(function (b) { b.addEventListener('click', function () {
-      S.prefs.todoFilter = b.getAttribute('data-brtf'); persist(); BerandaView.renderTodo(box);
+      S.prefs.todoUntuk = b.getAttribute('data-brtf'); persist(); BerandaView.renderTodo(box);
     }); });
     $$('[data-tdone]', box).forEach(function (b) { b.addEventListener('click', function () { toggleTodoDone(findTodo(b.getAttribute('data-tdone'))); }); });
     $$('[data-todo]', box).forEach(function (b) { b.addEventListener('click', function () { var t = findTodo(b.getAttribute('data-todo')); if (t) openTodoSheet(t); }); });
   },
   // agenda terdekat: hari ini & mendatang (plus yang terlewat 7 hari terakhir), maksimal 4
   renderAgenda: function (box) {
-    var today = todayISO(), f = todoFilter();
+    var today = todayISO(), f = 'untukku';   // milikku + Bersama; filter lengkap ada di Kalender
     var head = '<div class="br-card-h"><h2 id="br-agenda-h">' + Fitur.ikonHtml('agenda') + 'Agenda terdekat</h2><a class="br-lnk" href="' + Fitur.url('agenda') + '#kalender">Kalender</a></div>';
     if (S.todos === null) { box.innerHTML = head + '<div class="br-skel-line"></div>'; return; }
     var list = todoSorted(todos().filter(function (t) { return isAgenda(t) && todoMatch(t, f) && !C.bool(t.selesai) && t.tanggal >= C.addDays(today, -7); }));
@@ -198,7 +197,7 @@ var BerandaView = {
   },
   renderAdd: function (box) {
     var self = this, a = this.add, user = me();
-    if (!a.pemilik) a.pemilik = user.id;
+    if (!a.pemilik || a.pemilik === C.TODO_BERSAMA) a.pemilik = user.id;
     var p = todoPemilikInfo(a.pemilik), isTodo = a.tipe === 'todo';
     box.innerHTML = '<div class="br-seg" role="group" aria-label="Jenis">' + [['todo', 'To-do'], ['catatan', 'Catatan']].map(function (x) {
         return '<button type="button" data-addt="' + x[0] + '" aria-pressed="' + (a.tipe === x[0]) + '">' + x[1] + '</button>';
@@ -208,21 +207,22 @@ var BerandaView = {
         : '<textarea id="br-add-in" class="br-input" rows="3" maxlength="2000" placeholder="Tulis catatan…" aria-label="Catatan baru"></textarea>') +
       '</div><div class="br-add-opts">' +
         (isTodo ? '<button type="button" class="br-pill blue" id="br-add-time" aria-label="Jadikan agenda (dengan tanggal & jam)">' + ICON.cal + 'Agenda</button>' : '') +
-        '<button type="button" class="br-pill" id="br-add-who" aria-label="Untuk ' + esc(p.nama) + '. Ketuk untuk ganti">' + ICON.user + 'Untuk: ' + esc(p.id === user.id ? user.nama : p.nama) + '</button>' +
+        (!isTodo || todoOrang().length < 2 ? '' : '<button type="button" class="br-pill" id="br-add-who" aria-label="Untuk ' + esc(p.nama) + '. Ketuk untuk ganti">' + ICON.user + 'Untuk: ' + esc(p.id === user.id ? user.nama : p.nama) + '</button>') +
         '<button type="button" class="br-btn primary small" id="br-add-save">Simpan</button>' +
-      '</div><p class="br-help">' + (isTodo ? 'To-do tanpa waktu, tercatat tanggal dibuatnya. Butuh tanggal & jam? Pakai Agenda → masuk Google Calendar.' : 'Catatan tidak masuk kalender. Pilih "Bersama" supaya bisa dibaca berdua.') + '</p>';
+      '</div><p class="br-help">' + (isTodo ? 'To-do tanpa waktu, tercatat tanggal dibuatnya. Butuh tanggal & jam? Pakai Agenda → masuk Google Calendar.' : 'Catatan bisa dibaca dan diubah berdua.') + '</p>';
     var inp = $('#br-add-in', box);
     function simpan() {
       var v = inp.value.trim(); if (!v) { inp.focus(); return; }
       var ok = simpanTodo(isTodo ? { tipe: 'todo', judul: v, pemilik: a.pemilik, aturWaktu: false, durasi: C.TODO_DURASI }
-        : { tipe: 'catatan', isi: v, pemilik: a.pemilik, aturWaktu: false, durasi: C.TODO_DURASI }, null);
+        : { tipe: 'catatan', isi: v, pemilik: C.TODO_BERSAMA, aturWaktu: false, durasi: C.TODO_DURASI }, null);
       if (ok) { inp.value = ''; inp.focus(); }
     }
     $$('[data-addt]', box).forEach(function (b) { b.addEventListener('click', function () { a.tipe = b.getAttribute('data-addt'); var v = inp.value; self.renderAdd(box); $('#br-add-in', box).value = v; }); });
     inp.addEventListener('keydown', function (e) { if (isTodo && e.key === 'Enter') { e.preventDefault(); simpan(); } });
     $('#br-add-save', box).addEventListener('click', simpan);
-    $('#br-add-who', box).addEventListener('click', function () {
-      var list = todoPemilikList().map(function (x) { return x.id; });
+    var who = $('#br-add-who', box);
+    if (who) who.addEventListener('click', function () {
+      var list = todoOrang().map(function (x) { return x.id; });
       a.pemilik = list[(list.indexOf(a.pemilik) + 1) % list.length];
       var v = inp.value; self.renderAdd(box); var ni = $('#br-add-in', box); ni.value = v;
     });
@@ -279,9 +279,8 @@ function brTodoRow(t) {
     '<button type="button" class="br-todo-main" data-todo="' + esc(t.id) + '"><span class="t1">' + esc(t.judul) + '</span><span class="t2">' + meta + '</span></button></div>';
 }
 function brNoteRow(t) {
-  var p = todoPemilikInfo(t.pemilik);
   return '<div class="br-todo note"><span class="br-note-ic">' + ICON.note + '</span>' +
-    '<button type="button" class="br-todo-main" data-todo="' + esc(t.id) + '"><span class="t1">' + esc(catatanJudul(t)) + '</span><span class="t2"><span class="br-owner">' + esc(p.id === me().id ? 'Pribadi' : p.nama) + '</span>' +
+    '<button type="button" class="br-todo-main" data-todo="' + esc(t.id) + '"><span class="t1">' + esc(catatanJudul(t)) + '</span><span class="t2"><span class="br-owner">' + esc(catatanPembuat(t).nama) + '</span>' +
     (clHitung(t.isi).total ? '<span class="br-when">' + ICON.check + clHitung(t.isi).done + '/' + clHitung(t.isi).total + '</span>' : '') + '</span></button></div>';
 }
 var ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
