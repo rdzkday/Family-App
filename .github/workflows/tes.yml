@@ -27,6 +27,8 @@ jobs:
         run: node kantong/tools/test_libur.js
       - name: Saldo khusus
         run: node kantong/tools/test_saldo.js
+      - name: Talangan & uang yang dipegang
+        run: node kantong/tools/test_talangan.js
       - name: Kantong Mini & Brangkas
         run: node kantong/tools/test_km_brangkas.js
       - name: Isi mode demo (semua fitur)
@@ -49,3 +51,5 @@ jobs:
         run: node kantong/tools/test_todo_hapus.js
       - name: Saldo khusus (browser)
         run: node kantong/tools/test_saldo_ui.js
+      - name: Talangan (browser)
+        run: node kantong/tools/test_talangan_ui.js

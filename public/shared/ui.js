@@ -123,7 +123,9 @@ function skeleton(n) { var s = ''; for (var i = 0; i < (n || 4); i++) s += '<div
 function kantongLabel(id) { var k = C.byId(db().Kantong)[id]; return k ? k.nama : C.isVirtual && C.isVirtual(id) ? (String(id).indexOf(C.VK_KM) === 0 ? 'Kantong Mini' : 'Brangkas') : id; }
 function kategoriOf(id) { return C.byId(db().Kategori)[id]; }
 // pengeluaran dihitung kecuali reimburse yang sudah terbayar & belanja dari saldo khusus (sudah dihitung saat topup)
-function isCounted(t) { if (C.isTopupSaldo(t)) return true; return !C.isDariSaldo(t) && t.tipe === 'Pengeluaran' && !(C.bool(t.reimburse) && t.terbayar); }
+// Reimburse yang diganti dari uang keluarga sendiri (transfer / titipan) tetap pengeluaran, sama dengan core.js reimburseInternal.
+function reimInternal(t) { var b = String(t.tx_balik || ''), l; if (b === C.TITIPAN || b.indexOf('ln-') === 0) return true; l = b && findTx(b); return !!(l && l.tipe === 'Transfer'); }
+function isCounted(t) { if (C.isTopupSaldo(t)) return true; return !C.isDariSaldo(t) && t.tipe === 'Pengeluaran' && !(C.bool(t.reimburse) && t.terbayar && !reimInternal(t)); }
 function reimStatus(t) { if (t.tipe !== 'Pengeluaran' || !C.bool(t.reimburse)) return ''; return t.terbayar ? 'paid' : 'wait'; }
 function shortDate(iso) { var p = String(iso).split('-'); return p.length === 3 ? (+p[2]) + ' ' + BULAN[+p[1] - 1].slice(0, 3) : iso; }
 
@@ -151,7 +153,7 @@ function txRow(t, ctxBuku, lewat) {
   } else {
     color = k ? k.warna : '#94A3B8'; letter = '';
     if (t.tipe === 'Pemasukan') { amtCls = 'in'; sign = '+'; }
-    if (reimStatus(t) === 'paid') amtCls += ' dim';
+    if (reimStatus(t) === 'paid' && !reimInternal(t)) amtCls += ' dim';
   }
   var title = t.keterangan || (t.tipe === 'Transfer' ? 'Transfer' : (k ? k.nama : 'Transaksi'));
   var meta = [];

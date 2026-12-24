@@ -313,14 +313,6 @@ input.input:disabled { opacity: .5; }
 .hint:empty { display: none; }
 
 /* talangan Rumah Tangga: daftar per transaksi dengan centang */
-.card.tal { padding-bottom: 10px; }
-.tal-head { display: flex; align-items: flex-start; gap: 12px; }
-.tal-head .main { flex: 1; min-width: 0; }
-.tal-head h2 { font-size: 15px; font-weight: 900; margin: 0 0 4px; }
-.tal-head .t2 { display: block; font-size: 12.5px; color: var(--text-2); font-weight: 600; line-height: 1.45; }
-.tal-head .amt { text-align: right; font-weight: 900; font-size: 15px; flex: none; }
-.tal-head .amt .t2 { display: block; font-size: 11px; color: var(--text-3); font-weight: 600; margin-top: 2px; }
-.tal-list { margin-top: 12px; border-top: 1px dashed var(--line); }
 .tal-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px dashed var(--line);
   cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .tal-row:last-child { border-bottom: 0; }
@@ -330,14 +322,6 @@ input.input:disabled { opacity: .5; }
 .tal-row .t1 { display: block; font-weight: 800; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tal-row .t2 { display: block; font-size: 11.5px; color: var(--text-3); font-weight: 600; margin-top: 2px; }
 .tal-row .amt { flex: none; font-weight: 800; font-size: 14px; }
-.tal-row.on .t1 { color: var(--text-2); text-decoration: line-through; text-decoration-thickness: 1px; }
-.tal-row.on .amt { color: var(--text-2); }
-.tal-more { width: 100%; min-height: 40px; margin-top: 4px; font-size: 13px; font-weight: 800; color: var(--accent); background: none; }
-.tal-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px;
-  padding-top: 12px; border-top: 1px solid var(--line); }
-.tal-foot .main { flex: 1 1 120px; min-width: 0; }
-.tal-foot b { display: block; font-size: 14px; font-weight: 900; }
-.tal-foot .t2 { display: block; font-size: 12px; color: var(--text-2); font-weight: 600; margin-top: 1px; }
 
 /* baris kecil di bawah donut untuk sembunyikan/tampilkan setoran */
 .setoran-note { display: block; width: 100%; text-align: left; margin-top: 10px; padding: 10px 12px;
@@ -533,3 +517,22 @@ body.br-page .sheet.sheet-full { --nv-bg: var(--br-surface); border-top: 0; }
 .sk-nom { position: relative; flex: none; width: 138px; }
 .sk-nom > span { position: absolute; left: 14px; top: 0; bottom: 0; display: flex; align-items: center; color: var(--text-2); font-weight: 700; font-size: 14px; pointer-events: none; }
 .sk-nom .input { padding-left: 38px; text-align: right; }
+
+/* ---------- talangan per orang (kantong/talangan.js) ---------- */
+.tal-kartu { display: block; width: 100%; text-align: left; color: var(--text); padding: 16px 18px; }
+#rk-tal .section:last-child { margin-bottom: 16px; }
+.tal-judul { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.tal-judul b { font-size: 15px; font-weight: 800; }
+.tal-lihat { flex: none; font-size: 13px; font-weight: 800; color: var(--accent); }
+.tal-angka { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 14px; color: var(--text-2); font-weight: 600; }
+.tal-angka b { flex: none; font-size: 16px; font-weight: 800; color: var(--text); }
+.tal-ring p { margin: 8px 0 0; font-size: 14px; color: var(--text-2); line-height: 1.5; }
+.tal-ring p b { color: var(--text); }
+.tal-h { margin-top: 24px; }
+button.tal-row { width: 100%; text-align: left; color: var(--text); }
+.tal-row { min-height: 56px; }
+.tal-row .btn.small { flex: none; margin: 0; min-height: 44px; }
+.tal-bayar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 0; background: var(--surface); border-top: 1px solid var(--line); }
+.tal-bayar .main { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; color: var(--text-2); font-weight: 700; }
+.tal-bayar .main b { font-size: 14px; color: var(--text); }
+.tal-bayar .btn { width: auto; margin: 0; padding: 0 22px; }
