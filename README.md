@@ -29,6 +29,12 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
+### v1.19.0 (24 Des 2026) — Kantong: rincian talangan per orang · STAGING, menunggu persetujuan
+- **Kartu talangan** (Catat & Ringkasan) bisa diketuk. Isinya: belanja yang belum diganti (talangan **dan** reimburse dari kantong pribadi), uang Rumah Tangga yang masih dipegang orang itu per transfer, dan sisa akhirnya.
+- **Tandai dibayar**: pakai uang yang sudah dipegang (tanpa transfer baru), transfer baru, atau gabungan. Penutupan pakai uang yang dipegang bisa dibatalkan.
+- **Perbaikan**: reimburse yang diganti dari uang keluarga sekarang ikut total harian & rincian kategori, sama dengan Ringkasan.
+- Edge Function berubah (aksi `talangan.lunas` + `titipan`, `talangan.batal`, bootstrap `pegangan`), tanpa migrasi. File baru `kantong/talangan.js`. Tes baru `test_talangan.js`, `test_talangan_ui.js`. Cache SW `kantong-v69-versi-1-19-0`.
+
 ### Rilis v1.18.1 (24 Des 2026) — Agenda: hapus to-do langsung dari daftar
 - **To-do**: ikon hapus di kanan setiap to-do, sekali ketuk langsung terhapus, bisa **Urungkan** 5 detik. Hanya to-do sendiri & Bersama; agenda & catatan tetap dihapus lewat detailnya.
 - Tes baru `test_todo_hapus.js`. Versi app v1.18.1, cache SW `kantong-v68-versi-1-18-1`. Edge Function tidak berubah.

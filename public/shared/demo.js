@@ -9,7 +9,7 @@
 'use strict';
 
 // Naikkan angka ini kalau isi awal demo berubah: data demo lama di HP dibuang sekali (lihat demoTables di base.js).
-var DEMO_VERSI = 4;   // 3 = demo langsung berisi data contoh di semua fitur, 4 = saldo khusus
+var DEMO_VERSI = 5;   // 3 = demo langsung berisi data contoh di semua fitur, 4 = saldo khusus, 5 = talangan & uang RT yang dipegang
 
 // Fitur tambahan (bawaan mati di akun asli) ikut menyala di mode demo supaya bisa dicoba.
 var DEMO_FITUR = { kantong_mini: true, brangkas: true };
@@ -111,6 +111,11 @@ var DemoIsi = (function () {
       tx(F, g, 11, 'Pengeluaran', 95000, 'istri', 'Makan/jajan', 'cash-istri', 'Makan siang');
       tx(R, g, 12, 'Pengeluaran', 320000, 'rt', 'Hiburan', 'kas-rt', 'Nonton & makan malam berdua');
       tx(F, g, 13, 'Pengeluaran', 180000, 'rt', 'Laundry', 'kas-rt', 'Laundry kiloan');
+      if (!g) {   // talangan Febie + uang RT yang masih dipegangnya
+        tx(F, g, 1, 'Transfer', 499000, 'rt', '', 'kas-rt', 'Titip bayar BPJS', { kantong_tujuan: 'rek-istri' });
+        tx(F, g, 1, 'Pengeluaran', 165000, 'rt', 'Belanja bulanan', 'rek-istri', 'Sabun & tisu');
+        tx(F, g, 1, 'Pengeluaran', 150000, 'rt', 'Hiburan', 'rek-istri', 'Tiket museum', { reimburse: true });
+      }
       tx(R, g, 14, 'Pengeluaran', 275000, 'rt', 'Kesehatan', 'rek-riki', 'Vitamin & obat (talangan Riki)', { reimburse: true });
       tx(F, g, g ? 20 : 1, 'Pengeluaran', 320000, 'rt', 'Kesehatan', 'sk-kesehatan', 'Kontrol ke dokter gigi');
       tx(R, g, 15, 'Pemasukan', 1750000, 'riki', 'Freelance', 'rek-riki', 'Proyek desain UI');

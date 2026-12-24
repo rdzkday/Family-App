@@ -254,27 +254,35 @@ function applyLocal(op) {
         dihapus: '', terbayar: '', tx_balik: '', saldo_khusus: k.id, _pending: true });
     });
   } else if (op.action === 'talangan.lunas') {
-    var p = op.payload, ids = p.ids || [], tgl = p.tanggal || todayISO();
-    var daftar = (S.boot && S.boot.talangan) || [];
-    var kena = daftar.filter(function (t) { return ids.indexOf(t.id) >= 0; });
-    var bersama = kena.length ? kena[0].buku : '', pemilik = kena.length ? kena[0].pemilik : '';
-    ids.forEach(function (id) { var x = findTx(id); if (x) { x.terbayar = tgl; x._pending = true; } });
-    if (S.boot) {
-      S.boot.talangan = daftar.filter(function (t) { return ids.indexOf(t.id) < 0; });
-      if (bersama) {
-        var ada = false;
-        S.boot.utang = (S.boot.utang || []).map(function (u) {
-          if (u.dari !== bersama || u.ke !== pemilik) return u;
-          ada = true; return { dari: u.dari, ke: u.ke, jumlah: u.jumlah - p.nominal };
-        }).filter(function (u) { return u.jumlah !== 0; });
-        if (!ada) S.boot.utang.push({ dari: bersama, ke: pemilik, jumlah: -p.nominal });
-      }
+    var p = op.payload, ids = p.ids || [], tgl = p.tanggal || todayISO(), nomT = p.titipan ? 0 : C.num(p.nominal), boot = S.boot || {};
+    var kenaId = function (t) { return ids.indexOf(t.id) >= 0; }, kena = (boot.talangan || []).filter(kenaId), dariPeg = null, totReim = 0;
+    (boot.pegangan || []).forEach(function (g) { var x = g.tunggu.filter(kenaId); if (x.length) { dariPeg = g; totReim += x.reduce(function (s, t) { return s + t.nominal; }, 0); } });
+    var bersama = kena.length ? kena[0].buku : dariPeg ? dariPeg.buku : '', pemilik = kena.length ? kena[0].pemilik : dariPeg ? dariPeg.pemilik : '';
+    var totT = kena.reduce(function (s, t) { return s + t.nominal; }, 0) + totReim, idL = 'ln-local-' + uid();
+    ids.forEach(function (id) { var x = findTx(id); if (x) { x.terbayar = tgl; x.tx_balik = p.titipan ? C.TITIPAN : idL; x._pending = true; } });
+    if (S.boot && bersama) {
+      var ada = false, geser = totReim - nomT;
+      S.boot.talangan = (S.boot.talangan || []).filter(function (t) { return !kenaId(t); });
+      S.boot.utang = (S.boot.utang || []).map(function (u) {
+        if (u.dari !== bersama || u.ke !== pemilik) return u;
+        ada = true; return { dari: u.dari, ke: u.ke, jumlah: u.jumlah + geser };
+      }).filter(function (u) { return u.jumlah !== 0; });
+      if (!ada && geser) S.boot.utang.push({ dari: bersama, ke: pemilik, jumlah: geser });
+      S.boot.pegangan = (S.boot.pegangan || []).map(function (g) {
+        if (g.buku !== bersama || g.pemilik !== pemilik) return g;
+        return { buku: g.buku, pemilik: g.pemilik, tunggu: g.tunggu.filter(function (t) { return !kenaId(t); }), pegang: C.pakaiPegangan(g.pegang, Math.max(0, totT - nomT)), baru: g.baru };
+      });
     }
     var ml = S.months[tgl.slice(0, 7)];
-    if (ml) ml.transaksi.push({ id: 'ln-local-' + uid(), tanggal: tgl, tipe: 'Transfer', nominal: p.nominal,
+    if (ml && nomT) ml.transaksi.push({ id: idL, tanggal: tgl, tipe: 'Transfer', nominal: nomT,
       buku: bersama, kategori: '', kantong: p.kantong, kantong_tujuan: p.kantong_tujuan,
       keterangan: 'Ganti talangan', reimburse: false, oleh: me().id, sumber: 'app',
       dibuat: nowIso(), diubah: '', dihapus: '', terbayar: '', tx_balik: '', _pending: true });
+  } else if (op.action === 'talangan.batal') {
+    op.payload.ids.forEach(function (id) { var x = findTx(id); if (x) { x.terbayar = ''; x.tx_balik = ''; x._pending = true; } });
+    if (S.boot) S.boot.pegangan = (S.boot.pegangan || []).map(function (g) {   // daftar lengkapnya menyusul dari server
+      return Object.assign({}, g, { baru: g.baru.filter(function (t) { return op.payload.ids.indexOf(t.id) < 0; }) });
+    });
   } else if (op.action === 'todo.save') {
     var exT = findTodo(op.payload.id);
     upsertTodoLocal(Object.assign({ selesai: false, selesai_oleh: '', gcal_event_id: '', gcal_status: '', gcal_error: '',
