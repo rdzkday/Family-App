@@ -690,10 +690,12 @@ var KantongCore = (function () {
 
   // ---------- to-do rumah tangga ----------
   // pemilik: id user ('riki', 'istri', ...) atau 'bersama'.
-  // Tulis = pemilik sendiri atau bersama; semua orang bisa lihat semua.
+  // Tulis = pemilik sendiri atau bersama; to-do (tanpa tanggal) juga boleh oleh pembuatnya, mis. yang dititipkan ke pasangan.
+  // Semua orang bisa lihat semua.
   function canWriteTodo(user, t) {
     if (!user || !t) return false;
-    return t.pemilik === TODO_BERSAMA || t.pemilik === user.id;
+    if (t.pemilik === TODO_BERSAMA || t.pemilik === user.id) return true;
+    return t.oleh === user.id && !t.tanggal && todoTipe(t) === 'todo';
   }
   function todoPemilikNama(db, pemilik) {
     if (pemilik === TODO_BERSAMA) return 'Bersama';

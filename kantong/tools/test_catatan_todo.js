@@ -80,6 +80,12 @@ const srv = http.createServer((req, res) => {
   const titip = p.locator('.todo-row', { hasText: 'Tes titip paket' });
   cek('masuk daftar pasangan, berlabel jam & pengirim', /Besok 09\.00/.test(await titip.textContent()) && (await titip.textContent()).includes('dari ' + info.aku), await titip.textContent());
   await foto('todo-untuk');
+  await titip.locator('.todo-main').click(); await p.waitForSelector('#td-save');
+  await p.fill('#td-judul', 'Tes titip paket besar'); await p.click('#td-save'); await jeda(600);
+  cek('pembuat bisa mengubah to-do untuk pasangan', /paket besar/.test(await titip.textContent()), await titip.textContent());
+  await titip.locator('[data-tdel]').click(); await jeda(200);
+  cek('pembuat bisa menghapusnya', !(await titip.count()), 'masih ada');
+  await p.click('.toast-aksi'); await jeda(200);
   await p.click('[data-tf]:first-child');
   cek('tidak muncul di daftar Untukku', !(await titip.count()), 'muncul');
   await p.click('#td-jam-tg'); await p.fill('#td-jam-new', '11:30');

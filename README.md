@@ -37,7 +37,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 
 ### Berikutnya (24 Des 2026) — Catatan & To-do · STAGING, menunggu persetujuan
 - **Catatan**: tab Untukku/Bersama/Semua diganti **cari + filter** (pembuat, jenis). Satu daftar untuk berdua, tag = siapa yang membuat. Catatan baru bisa diubah berdua (`pemilik = bersama`); catatan lama tetap hanya bisa diubah pemiliknya.
-- **To-do**: untuk diri sendiri atau pasangan saja (Agenda & Beranda). To-do lama milik Bersama tampil di dua daftar. Agenda & evaluasi tetap boleh Bersama.
+- **To-do**: untuk diri sendiri atau pasangan saja (Agenda & Beranda). To-do lama milik Bersama tampil di dua daftar. Pembuat boleh mengubah & menghapus to-do yang ia titipkan. Agenda & evaluasi tetap boleh Bersama.
 - **To-do berjam = notifikasi HP** sekali tepat di jamnya (jam sudah lewat = besok). Migrasi `20261224100000_push_todo_jam.sql`, Edge Function berubah (`push.mjs`). Cron push hanya jalan di production.
 - Tes baru `test_catatan_todo.js`. Cache SW `kantong-v69-catatan-todo`.
 
