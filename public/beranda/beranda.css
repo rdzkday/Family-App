@@ -72,6 +72,7 @@ body.br-page .btn.ghost { background: transparent; color: var(--br-text); border
 .br-bar i { display: block; height: 100%; border-radius: 99px; background: var(--br-kantong); }
 .br-bar.over i { background: var(--br-bad); }
 .br-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--br-muted); font-weight: 600; }
+.br-foot.br-sk { margin: -4px 0 14px; }
 .br-inset { background: var(--br-inset); border-radius: var(--br-r-in); padding: 12px 14px; }
 .br-pribadi { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; }
 .br-pribadi .num { font-weight: 800; font-size: 16px; }

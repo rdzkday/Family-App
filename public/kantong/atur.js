@@ -17,14 +17,17 @@ var AturKantong = {
         (canWrite(b.id) ? '<button class="btn small ghost" data-addk="' + esc(b.id) + '">' + ICON.plus.replace('<svg', '<svg width="18" height="18" style="vertical-align:-4px;margin-right:6px"') + 'Tambah</button>' : '<span class="aside">hanya lihat</span>') + '</div><div class="list">' +
         (ks.length ? ks.map(function (k) {
           var v = saldo[k.id] || 0;
-          return '<button class="wallet" data-k="' + esc(k.id) + '"' + (C.bool(k.aktif) ? '' : ' style="opacity:.45"') + '><span class="main"><span class="t1" style="display:block">' + esc(k.nama) + '</span><span class="t2">' + k.jenis + (C.bool(k.aktif) ? '' : ', nonaktif') + '</span></span><span class="amt num' + (v < 0 ? ' neg' : '') + '">' + rp(v) + '</span></button>';
-        }).join('') : '<div class="empty">Belum ada kantong.</div>') + '</div></div>';
+          return '<button class="wallet" data-k="' + esc(k.id) + '"' + (C.bool(k.aktif) ? '' : ' style="opacity:.45"') + '><span class="main"><span class="t1" style="display:block">' + esc(k.nama) + '</span><span class="t2">' + (C.isSaldoKhusus(k) ? 'Saldo khusus' : k.jenis) + (C.bool(k.aktif) ? '' : ', nonaktif') + '</span></span><span class="amt num' + (v < 0 ? ' neg' : '') + '">' + rp(v) + '</span></button>';
+        }).join('') : '<div class="empty">Belum ada kantong.</div>') + '</div>' +
+        (b.tipe === 'Bersama' && canWrite(b.id) ? '<button type="button" class="btn ghost" data-addsk>Tambah saldo khusus</button>' : '') + '</div>';
     }).join('');
     $$('[data-k]', el).forEach(function (b) { b.addEventListener('click', function () { openKantongSheet(C.byId(db().Kantong)[b.getAttribute('data-k')]); }); });
+    $$('[data-addsk]', el).forEach(function (b) { b.addEventListener('click', function () { openSaldoAtur(null); }); });
     $$('[data-addk]', el).forEach(function (b) { b.addEventListener('click', function () { openKantongSheet(null, b.getAttribute('data-addk')); }); });
   }
 };
 function openKantongSheet(k, bukuId) {
+  if (C.isSaldoKhusus(k) && C.bool(k.aktif)) { openSaldoSheet(k.id); return; }   // saldo khusus punya halaman sendiri (kantong/saldo.js)
   var editable = canWrite(k ? k.buku : bukuId);
   var f = k ? { id: k.id, nama: k.nama, jenis: k.jenis, limit: k.limit, aktif: C.bool(k.aktif) } : { nama: '', jenis: 'Debit', limit: 0, aktif: true, buku: bukuId };
   var cur = k ? ((S.boot.saldo || {})[k.id] || 0) : 0;

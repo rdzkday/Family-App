@@ -379,5 +379,15 @@ q "select kantong_harga_emas_simpan(1800000, '2026-12-05T08:30:00+07:00', 'tes')
 if q "select kantong_harga_emas_simpan(5, '', 'x')" >/dev/null 2>&1; then echo "harga emas tak masuk akal harus ditolak"; exit 1; fi
 if psql -qtA -v ON_ERROR_STOP=1 "$PGURL" -c "set role anon; select kantong_harga_emas_terakhir()" >/dev/null 2>&1; then echo "anon tidak boleh baca harga emas"; exit 1; fi
 echo "✓ Kantong Mini & Brangkas: tabel baru di semua rumah tangga + cetakan, RLS, muat/simpan, fitur bawaan mati, harga emas"
+# Saldo khusus: kolom baru di semua rumah tangga; baris dari Edge Function versi lama (tanpa kolom baru) tetap bisa disimpan
+SKB='[{"tabel":"kantong","baris":{"id":"sk1","nama":"Saldo Kesehatan","jenis":"Debit","buku":"rt","saldo_awal":0,"per_tanggal":"2026-12-01","limit":0,"aktif":true,"urutan":9,"saldo_kategori":"kes","topup":500000,"batas":5000000}},
+      {"tabel":"transaksi","baris":{"id":"tp1","tanggal":"2026-12-02","tipe":"Transfer","nominal":500000,"buku":"rt","kategori":"kes","kantong":"bca","kantong_tujuan":"sk1","keterangan":"","reimburse":false,"oleh":"riki","sumber":"app","dibuat":"","diubah":"","dihapus":"","terbayar":"","tx_balik":"","saldo_khusus":"sk1"}},
+      {"tabel":"kantong","baris":{"id":"lama1","nama":"Versi lama","jenis":"Debit","buku":"rt","saldo_awal":0,"per_tanggal":"2026-12-01","limit":0,"aktif":true,"urutan":10}},
+      {"tabel":"transaksi","baris":{"id":"lama2","tanggal":"2026-12-02","tipe":"Transfer","nominal":1,"buku":"rt","kategori":"","kantong":"bca","kantong_tujuan":"sk1","keterangan":"","reimburse":false,"oleh":"riki","sumber":"app","dibuat":"","diubah":"","dihapus":"","terbayar":"","tx_balik":""}}]'
+for S in rt_1 "$RTB"; do
+  [ "$(q "select kantong_simpan('$S', '$SKB'::jsonb)")" = "4" ] || { echo "simpan saldo khusus di $S"; exit 1; }
+  [ "$(q "select saldo_kategori || topup || '|' || batas from $S.kantong where id='sk1'")|$(q "select saldo_khusus from $S.transaksi where id='tp1'")" = "kes500000|5000000|sk1" ] || { echo "kolom saldo khusus di $S"; exit 1; }
+done
+echo "✓ saldo khusus: kolom baru di semua rumah tangga (termasuk yang baru dibuat), baris versi lama tetap tersimpan"
 echo
 echo "semua tes SQL lulus"
