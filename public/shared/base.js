@@ -259,7 +259,7 @@ function applyLocal(op) {
     (boot.pegangan || []).forEach(function (g) { var x = g.tunggu.filter(kenaId); if (x.length) { dariPeg = g; totReim += x.reduce(function (s, t) { return s + t.nominal; }, 0); } });
     var bersama = kena.length ? kena[0].buku : dariPeg ? dariPeg.buku : '', pemilik = kena.length ? kena[0].pemilik : dariPeg ? dariPeg.pemilik : '';
     var totT = kena.reduce(function (s, t) { return s + t.nominal; }, 0) + totReim, idL = 'ln-local-' + uid();
-    ids.forEach(function (id) { var x = findTx(id); if (x) { x.terbayar = tgl; x.tx_balik = p.titipan ? C.TITIPAN : idL; x._pending = true; } });
+    ids.forEach(function (id) { var x = findTx(id); if (x) { x.terbayar = tgl; x.tx_balik = p.titipan ? p.transfer || C.TITIPAN : idL; x._pending = true; } });
     if (S.boot && bersama) {
       var ada = false, geser = totReim - nomT;
       S.boot.talangan = (S.boot.talangan || []).filter(function (t) { return !kenaId(t); });
@@ -270,13 +270,15 @@ function applyLocal(op) {
       if (!ada && geser) S.boot.utang.push({ dari: bersama, ke: pemilik, jumlah: geser });
       S.boot.pegangan = (S.boot.pegangan || []).map(function (g) {
         if (g.buku !== bersama || g.pemilik !== pemilik) return g;
-        return { buku: g.buku, pemilik: g.pemilik, tunggu: g.tunggu.filter(function (t) { return !kenaId(t); }), pegang: C.pakaiPegangan(g.pegang, Math.max(0, totT - nomT)), baru: g.baru };
+        return { buku: g.buku, pemilik: g.pemilik, tunggu: g.tunggu.filter(function (t) { return !kenaId(t); }), pegang: p.transfer
+          ? g.pegang.map(function (x) { return x.id === p.transfer ? Object.assign({}, x, { sisa: x.sisa - totT }) : x; }).filter(function (x) { return x.sisa > 0; })
+          : C.pakaiPegangan(g.pegang, Math.max(0, totT - nomT)), baru: g.baru };
       });
     }
     var ml = S.months[tgl.slice(0, 7)];
     if (ml && nomT) ml.transaksi.push({ id: idL, tanggal: tgl, tipe: 'Transfer', nominal: nomT,
       buku: bersama, kategori: '', kantong: p.kantong, kantong_tujuan: p.kantong_tujuan,
-      keterangan: 'Ganti talangan', reimburse: false, oleh: me().id, sumber: 'app',
+      keterangan: p.keterangan || 'Pengganti talangan', reimburse: false, oleh: me().id, sumber: 'app',
       dibuat: nowIso(), diubah: '', dihapus: '', terbayar: '', tx_balik: '', _pending: true });
   } else if (op.action === 'talangan.batal') {
     op.payload.ids.forEach(function (id) { var x = findTx(id); if (x) { x.terbayar = ''; x.tx_balik = ''; x._pending = true; } });

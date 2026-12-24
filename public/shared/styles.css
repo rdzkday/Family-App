@@ -555,3 +555,9 @@ button.tal-row { width: 100%; text-align: left; color: var(--text); }
 .tal-bayar .main { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; color: var(--text-2); font-weight: 700; }
 .tal-bayar .main b { font-size: 14px; color: var(--text); }
 .tal-bayar .btn { width: auto; margin: 0; padding: 0 22px; }
+.tal-untuk { display: block; font-size: 13px; line-height: 1.45; color: var(--text-2); font-weight: 600; }
+.tal-peg { border-bottom: 1px dashed var(--line); }
+.tal-peg:last-child { border-bottom: 0; }
+.tal-peg .tal-row { border-bottom: 0; }
+.tal-peg .t1 { white-space: normal; }
+.tal-peg > .btn { min-height: 44px; margin: 0 0 12px; width: auto; }

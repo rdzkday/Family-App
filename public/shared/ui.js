@@ -124,7 +124,7 @@ function kantongLabel(id) { var k = C.byId(db().Kantong)[id]; return k ? k.nama 
 function kategoriOf(id) { return C.byId(db().Kategori)[id]; }
 // pengeluaran dihitung kecuali reimburse yang sudah terbayar & belanja dari saldo khusus (sudah dihitung saat topup)
 // Reimburse yang diganti dari uang keluarga sendiri (transfer / titipan) tetap pengeluaran, sama dengan core.js reimburseInternal.
-function reimInternal(t) { var b = String(t.tx_balik || ''), l; if (b === C.TITIPAN || b.indexOf('ln-') === 0) return true; l = b && findTx(b); return !!(l && l.tipe === 'Transfer'); }
+function reimInternal(t) { var b = String(t.tx_balik || ''), l; if (b && b.indexOf('rb-') !== 0) return true; l = b && findTx(b); return !!(l && l.tipe === 'Transfer'); }
 function isCounted(t) { if (C.isTopupSaldo(t)) return true; return !C.isDariSaldo(t) && t.tipe === 'Pengeluaran' && !(C.bool(t.reimburse) && t.terbayar && !reimInternal(t)); }
 function reimStatus(t) { if (t.tipe !== 'Pengeluaran' || !C.bool(t.reimburse)) return ''; return t.terbayar ? 'paid' : 'wait'; }
 function shortDate(iso) { var p = String(iso).split('-'); return p.length === 3 ? (+p[2]) + ' ' + BULAN[+p[1] - 1].slice(0, 3) : iso; }

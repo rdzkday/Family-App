@@ -87,6 +87,25 @@ tx(st, 'inc', { tipe: 'Pemasukan', kategori: 'gaji', nominal: 500000 });
 eq('pemasukan RT di rekening pribadi = dipegang', [pegang(st, 'pr'), cocok(st)], [[['inc', 500000]], true]);
 eq('bootstrap mengirim rincian', Array.isArray(h(st, 'bootstrap', {}).pegangan), true);
 
+// peruntukan: transfer tanpa keterangan dipasangkan ke pengeluaran yang dimaksud, bukan yang terlama
+st = baru();
+tf(st, 'lama', 300000, 'bca', '2026-12-01', { keterangan: 'icloud' }); tf(st, 'pas', 2000000, 'bca', '2026-12-23');
+tx(st, 'modal', { nominal: 2000000, reimburse: true, keterangan: 'Membersamai desember' });
+const satu = (id) => st.all('Transaksi').find((t) => t.id === id);
+lempar('transfer yang dipilih kurang: ditolak', () => h(st, 'talangan.lunas', { ids: ['modal'], titipan: true, transfer: 'lama' }), /tidak cukup/);
+h(st, 'talangan.lunas', { ids: ['modal'], titipan: true, transfer: 'pas' });
+eq('transfer yang tepat terpakai', [pegang(st, 'pr'), utang(st, 'pr'), cocok(st)], [[['lama', 300000]], -300000, true]);
+eq('keterangan transfer terisi peruntukannya', [satu('pas').keterangan, satu('lama').keterangan], ['Pengganti Membersamai desember', 'icloud']);
+eq('tetap pengeluaran, bisa dibatalkan', [keluar(st), grup(st, 'pr').baru.map((t) => t.id)], [2000000, ['modal']]);
+h(st, 'talangan.batal', { ids: ['modal'] });
+eq('batal: transfer & keterangannya kembali', [pegang(st, 'pr').length, satu('pas').keterangan, satu('modal').terbayar], [2, '', '']);
+h(st, 'talangan.lunas', { ids: ['modal'], titipan: true });
+eq('tanpa memilih transfer: yang nominalnya pas dipakai', satu('modal').tx_balik, 'pas');
+tx(st, 'pas', { nominal: 2000000, kantong: 'kas', keterangan: 'ternyata belanja RT' });
+eq('transfer diubah jadi pengeluaran: tandanya lepas', [satu('modal').terbayar, cocok(st)], ['', true]);
+tx(st, 'a1', { nominal: 1000, keterangan: 'Laundry' }); tx(st, 'a2', { nominal: 1000 }); tx(st, 'a3', { nominal: 1000 });
+eq('transfer baru bernama pengeluaran yang diganti', h(st, 'talangan.lunas', { ids: ['a1', 'a2', 'a3'], nominal: 3000, kantong: 'kas', kantong_tujuan: 'bca' }).tx.keterangan, 'Pengganti Laundry, Kesehatan +1 lainnya');
+
 // acak: kartu & rincian selalu cocok, saldo & total tidak pernah berubah karena penutupan pakai titipan
 let bibit = 7; const acak = (n) => { bibit = (bibit * 1103515245 + 12345) % 2147483648; return bibit % n; };
 let rusak = 0;

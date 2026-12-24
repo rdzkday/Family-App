@@ -29,6 +29,11 @@ const srv = http.createServer((req, res) => {
   await p.goto(A + '/kantong/#ringkasan'); await p.waitForSelector('#rk'); await p.click('[data-buku="rt"]'); await p.waitForSelector('[data-tal-open="rt|istri"]');
   const kartu = await T('[data-tal-open="rt|istri"]');
   cek('kartu Febie: belum diganti & uang yang dipegang', /Rp 315\.000/.test(kartu) && /Rp 499\.000/.test(kartu), kartu);
+  cek('kartu menyebut peruntukannya', /Titip bayar BPJS/.test(kartu) && /Sepertinya pengganti Internet rumah/.test(await T('[data-tal-open="rt|riki"]')));
+  await p.click('[data-tal-open="rt|riki"]'); await p.waitForSelector('[data-pasang]'); await foto('0-peruntukan');
+  await p.click('[data-pasang]'); await p.waitForTimeout(900);
+  cek('dipasangkan sekali ketuk', !(await p.locator('[data-pasang]').count()) && /tidak sedang memegang uang/.test(await T('.sheet-b')) && !/belanja/i.test(await T('.sheet-b')));
+  await p.click('.sheet [data-close]'); await p.waitForTimeout(500);
   await p.locator('[data-tal-open="rt|istri"]').scrollIntoViewIfNeeded(); await foto('1-kartu');
   await p.click('[data-tal-open="rt|istri"]'); await p.waitForSelector('[data-peg]');
   const isi = await T('.sheet-b');
@@ -40,7 +45,7 @@ const srv = http.createServer((req, res) => {
   await p.click('[data-lm=""]'); cek('bisa pilih transfer baru', await p.inputValue('#ln-amt') === '315.000'); await foto('5-transfer');
   await p.click('[data-lm="1"]'); await p.click('#ln-save'); await p.waitForTimeout(900);
   const usai = await T('.sheet-b');
-  cek('tertutup, sisa dipegang 184rb', /Tidak ada belanja yang menunggu/.test(usai) && /sisa dari Rp 499\.000/.test(usai) && /Rp 184\.000/.test(usai), usai);
+  cek('tertutup, sisa dipegang 184rb', /Tidak ada pengeluaran yang menunggu/.test(usai) && /sisa dari Rp 499\.000/.test(usai) && /Rp 184\.000/.test(usai), usai);
   await p.click('.sheet [data-close]'); await p.waitForTimeout(500); await p.click('[data-tal-open="rt|istri"]'); await p.waitForSelector('[data-batal]'); await foto('6-ditutup');
   cek('daftar terakhir ditutup', await p.locator('[data-batal]').count() === 2);
   await p.click('[data-batal] >> nth=0'); await p.waitForTimeout(900);
