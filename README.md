@@ -29,7 +29,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
-### v1.19.0 (24 Des 2026) — Kantong: rincian talangan per orang · STAGING, menunggu persetujuan
+### Rilis v1.19.0 (24 Des 2026) — Kantong: rincian talangan per orang
 - **Kartu talangan** (Catat & Ringkasan) ringkas: nama, total yang belum diganti, See more. Setelah diketuk: belanja yang belum diganti (talangan **dan** reimburse dari kantong pribadi), uang Rumah Tangga yang masih dipegang orang itu per transfer, dan sisa akhirnya.
 - **Peruntukan jelas**: uang yang dipegang ditulis sesuai keterangannya. Transfer tanpa keterangan dicocokkan ke pengeluaran yang nominalnya sama ("Sepertinya pengganti …"), sekali ketuk dipasangkan dan keterangannya terisi. Transfer pengganti baru otomatis bernama pengeluaran yang diganti.
 - **Tandai dibayar**: pakai uang yang sudah dipegang (tanpa transfer baru), transfer baru, atau gabungan. Penutupan pakai uang yang dipegang bisa dibatalkan.
