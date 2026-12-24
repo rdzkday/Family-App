@@ -538,10 +538,10 @@ body.br-page .sheet.sheet-full { --nv-bg: var(--br-surface); border-top: 0; }
 .sk-nom .input { padding-left: 38px; text-align: right; }
 
 /* ---------- talangan per orang (kantong/talangan.js) ---------- */
-.tal-kartu { display: block; width: 100%; text-align: left; color: var(--text); padding: 16px 18px; }
-#rk-tal .section:last-child { margin-bottom: 16px; }
-.tal-judul { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-.tal-judul b { font-size: 15px; font-weight: 800; }
+.tal-kartu { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; color: var(--text); padding: 14px 18px; margin: 0 0 10px; }
+.tal-kartu .main { flex: 1; min-width: 0; }
+.tal-kartu b { display: block; font-size: 14px; font-weight: 700; color: var(--text-2); }
+.tal-kartu .num { display: block; margin-top: 2px; font-size: 20px; font-weight: 800; }
 .tal-lihat { flex: none; font-size: 13px; font-weight: 800; color: var(--accent); }
 .tal-angka { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 14px; color: var(--text-2); font-weight: 600; }
 .tal-angka b { flex: none; font-size: 16px; font-weight: 800; color: var(--text); }
@@ -555,7 +555,6 @@ button.tal-row { width: 100%; text-align: left; color: var(--text); }
 .tal-bayar .main { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; color: var(--text-2); font-weight: 700; }
 .tal-bayar .main b { font-size: 14px; color: var(--text); }
 .tal-bayar .btn { width: auto; margin: 0; padding: 0 22px; }
-.tal-untuk { display: block; font-size: 13px; line-height: 1.45; color: var(--text-2); font-weight: 600; }
 .tal-peg { border-bottom: 1px dashed var(--line); }
 .tal-peg:last-child { border-bottom: 0; }
 .tal-peg .tal-row { border-bottom: 0; }

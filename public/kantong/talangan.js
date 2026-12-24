@@ -60,9 +60,8 @@ function talanganUntuk(g, p) {
 function renderTalangan(root, sel) {
   if (!root) return;
   root.innerHTML = talanganGrup(sel).filter(function (g) { return g.items.length || g.saldo; }).map(function (g) {
-    return '<section class="section"><button type="button" class="card tal tal-kartu" data-tal-open="' + esc(g.key) + '">' +
-      '<span class="tal-judul"><b>Talangan ' + esc(bukuById(g.pemilik).nama) + ' buat ' + esc(bukuById(g.bersama).nama) + '</b><span class="tal-lihat">Lihat rincian</span></span>' +
-      talanganAngka(g) + (g.pegang.length ? '<span class="tal-untuk">' + esc(g.pegang.slice(0, 2).map(function (p) { return talanganUntuk(g, p); }).join(', ') + (g.pegang.length > 2 ? ' +' + (g.pegang.length - 2) + ' lainnya' : '')) + '</span>' : '') + '</button></section>';
+    return '<button type="button" class="card tal-kartu" data-tal-open="' + esc(g.key) + '">' +
+      '<span class="main"><b>Talangan ' + esc(bukuById(g.pemilik).nama) + '</b><span class="num">' + rp(g.total + g.kurang) + '</span></span><span class="tal-lihat">See more</span></button>';
   }).join('');
   $$('[data-tal-open]', root).forEach(function (b) {
     b.addEventListener('click', function () { openTalanganSheet(b.getAttribute('data-tal-open')); });
