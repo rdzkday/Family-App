@@ -14,9 +14,9 @@ var HomeView = {
       return;
     }
     el.innerHTML = fiturHead(longToday()) + menungguTemplateHtml() +
-      '<div id="home-budget"></div>' + tambahanHtml() +
+      '<div id="home-budget"></div><div id="home-topup"></div>' + tambahanHtml() +
       '<section class="section"><div class="entry" id="entry"></div></section>' +
-      '<div id="home-utang"></div><div id="home-reim"></div>' +
+      '<div id="home-saldo"></div><div id="home-utang"></div><div id="home-reim"></div>' +
       '<section class="section"><div class="section-h"><h2>Catatan hari ini</h2><span class="aside" id="today-total"></span></div><div id="today"></div></section>';
     txForm($('#entry', el), null, { allowAdd: true });
     this.update(el);
@@ -46,6 +46,8 @@ var HomeView = {
     todayEl.innerHTML = list.length ? '<div class="list">' + list.sort(function (a, b) { return String(b.dibuat || '9').localeCompare(String(a.dibuat || '9')); })
       .map(function (x) { return txRow(x, null); }).join('') + '</div>' : '<div class="list">' + emptyIl('kosong-transaksi', 'Hari ini masih bersih. Catat jajan pertamamu di atas.', { size: 'sm' }) + '</div>';
     bindTxRows(todayEl);
+    renderTopupIngat($('#home-topup', el));
+    renderSaldoKhusus($('#home-saldo', el));
     renderTalangan($('#home-utang', el), null);
     var waits = [];
     Object.keys(S.months).forEach(function (b) { (S.months[b].transaksi || []).forEach(function (x) { if (reimStatus(x) === 'wait' && canWrite(x.buku)) waits.push(x); }); });

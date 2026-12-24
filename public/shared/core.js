@@ -13,10 +13,12 @@ var KantongCore = (function () {
     Users: ['id', 'nama', 'buku', 'peran'],
     // induk = id kategori induk ('' = induk). pos = kebutuhan | cicilan | tabungan | sosial | ''
     Kategori: ['id', 'nama', 'tipe', 'buku', 'warna', 'hitung', 'aktif', 'urutan', 'induk', 'pos'],
-    Kantong: ['id', 'nama', 'jenis', 'buku', 'saldo_awal', 'per_tanggal', 'limit', 'aktif', 'urutan'],
+    // saldo_kategori terisi = kantong ini "saldo khusus" kategori itu. topup = rencana per bulan, batas = saldo penuh (0 = tanpa batas)
+    Kantong: ['id', 'nama', 'jenis', 'buku', 'saldo_awal', 'per_tanggal', 'limit', 'aktif', 'urutan', 'saldo_kategori', 'topup', 'batas'],
     Budget: ['id', 'bulan', 'buku', 'kategori', 'nominal'],
+    // saldo_khusus = id kantong saldo khusus: Transfer = topup (dihitung pengeluaran), Pengeluaran = dibayar dari saldo itu (tidak dijumlah lagi)
     Transaksi: ['id', 'tanggal', 'tipe', 'nominal', 'buku', 'kategori', 'kantong', 'kantong_tujuan',
-      'keterangan', 'reimburse', 'oleh', 'sumber', 'dibuat', 'diubah', 'dihapus', 'terbayar', 'tx_balik'],
+      'keterangan', 'reimburse', 'oleh', 'sumber', 'dibuat', 'diubah', 'dihapus', 'terbayar', 'tx_balik', 'saldo_khusus'],
     Todo: ['id', 'judul', 'pemilik', 'tanggal', 'jam', 'durasi', 'selesai', 'selesai_oleh',
       'gcal_event_id', 'gcal_status', 'gcal_error', 'oleh', 'dibuat', 'diubah', 'dihapus', 'tipe', 'isi', 'ke_gcal'],
     // ---- Komitmen (claude/komitmen-brief.md §10) ----
@@ -60,7 +62,7 @@ var KantongCore = (function () {
   var KAT_SETORAN_MASUK = 'setoran-rt-in';
   var TIPE_TX = ['Pengeluaran', 'Pemasukan', 'Transfer'];
   var JENIS_KANTONG = ['Cash', 'Debit', 'E-wallet', 'Kredit'];
-  var VERSION = '1.17.5';
+  var VERSION = '1.18.0';
   // ---------- to-do ----------
   var TODO_BERSAMA = 'bersama';          // pemilik to-do bersama (selain itu: id user)
   var TODO_DURASI = 30;                  // menit, dipakai kalau jam diisi tapi durasi kosong
@@ -196,6 +198,29 @@ var KantongCore = (function () {
     return '';
   }
 
+  // ---------- saldo khusus (Pendidikan, Kesehatan, Fashion, Dana darurat, ...) ----------
+  // Kantong di buku bersama yang diikat ke satu kategori. Aturan hitung (tidak pernah dobel):
+  //  * topup (Transfer ke saldo khusus)      = pengeluaran kategori itu di bulan topup, memotong budget
+  //  * belanja yang dibayar dari saldo khusus = tercatat, hanya mengurangi saldo itu, tidak dijumlah lagi ke pengeluaran
+  // Tandanya disimpan di transaksi (saldo_khusus), jadi catatan lama tidak berubah saat pengaturan kantong diubah.
+  function isSaldoKhusus(k) { return !!(k && k.saldo_kategori); }
+  function isTopupSaldo(t) { return !!t && t.tipe === 'Transfer' && !!t.saldo_khusus; }
+  function isDariSaldo(t) { return !!t && t.tipe === 'Pengeluaran' && !!t.saldo_khusus; }
+  // buku yang menanggung pengeluaran: topup = buku pemilik saldo khusus, selain itu buku transaksinya
+  function bukuBiaya(db, t) { return (isTopupSaldo(t) && bukuOfKantong(db, t.kantong_tujuan)) || t.buku; }
+  // Talangan / reimburse yang dulu diganti dari saldo khusus: tandanya dilepas saat penggantian dibatalkan
+  function lepasSaldo(t) { if (t.saldo_khusus && t.saldo_khusus !== t.kantong) t.saldo_khusus = ''; }
+  // Keadaan satu saldo khusus bulan ini. saran = nominal topup, dipaskan supaya tidak melewati batas.
+  function statusSaldo(k, saldo, monthTx) {
+    var batas = num(k.batas), rutin = num(k.topup), v = num(saldo);
+    var sudah = (monthTx || []).reduce(function (s, t) { return s + (!t.dihapus && isTopupSaldo(t) && t.saldo_khusus === k.id ? num(t.nominal) : 0); }, 0);
+    var pakai = (monthTx || []).reduce(function (s, t) { return s + (!t.dihapus && isDariSaldo(t) && t.saldo_khusus === k.id ? num(t.nominal) : 0); }, 0);
+    var ruang = batas > 0 ? Math.max(0, batas - v) : Infinity;
+    var saran = Math.min(rutin, ruang);
+    return { saldo: v, batas: batas, topup: rutin, sudah: sudah, pakai: pakai, ruang: ruang, penuh: batas > 0 && v >= batas, saran: saran,
+      perlu: bool(k.aktif) && !sudah && saran > 0 };
+  }
+
   // apakah transaksi relevan untuk tampilan buku tertentu ('all' = semua)
   function txInBuku(db, t, bukuSel) {
     if (bukuSel === 'all') return true;
@@ -220,8 +245,9 @@ var KantongCore = (function () {
     var inSet = function (b) { return bukuSel === 'all' || b === bukuSel; };
     var kmap = byId(db.Kategori);
     var s = { pemasukan: 0, pengeluaran: 0, reimburse: 0, reimburseMenunggu: 0, transferMasuk: 0, transferKeluar: 0,
-      setoran: 0, setoranMasuk: 0, budgetTotal: 0, perKategori: [], perMasuk: [] };
-    var spend = {}, inc = {}, rinci = {}, txmap = byId(db.Transaksi || []);
+      setoran: 0, setoranMasuk: 0, budgetTotal: 0, perKategori: [], perMasuk: [],
+      topupSaldo: 0, dariSaldo: 0, perSaldo: [] };
+    var spend = {}, inc = {}, rinci = {}, pakaiSaldo = {}, txmap = byId(db.Transaksi || []);
     monthTx.forEach(function (t) {
       if (t.dihapus) return;
       var n = num(t.nominal), k = kmap[t.kategori];
@@ -229,6 +255,8 @@ var KantongCore = (function () {
         // reimburse: tetap dihitung selama menunggu; keluar dari hitungan setelah dibayar pihak luar.
         // Diganti dari kantong buku bersama (tx_balik = transfer) = tetap pengeluaran keluarga, tetap dihitung.
         if (bool(t.reimburse) && t.terbayar && !reimburseInternal(txmap, t)) { s.reimburse += n; return; }
+        // dibayar dari saldo khusus: sudah dihitung saat topup, jadi hanya dicatat terpisah
+        if (isDariSaldo(t)) { s.dariSaldo += n; pakaiSaldo[t.saldo_khusus] = (pakaiSaldo[t.saldo_khusus] || 0) + n; return; }
         if (bool(t.reimburse)) s.reimburseMenunggu += n;
         if (k && !bool(k.hitung)) return;
         // pengeluaran di sub dijumlah ke induknya; rincian per sub disimpan terpisah
@@ -247,6 +275,12 @@ var KantongCore = (function () {
         var topup = arahTransfer(db, t) === 'topup';
         if (src && !dst) { s.transferKeluar += n; if (topup) s.setoran += n; }
         if (dst && !src) { s.transferMasuk += n; if (topup) s.setoranMasuk += n; }
+        // pengecualian: topup saldo khusus = pengeluaran kategorinya, di buku pemilik saldo
+        if (isTopupSaldo(t) && dst && !(k && !bool(k.hitung))) {
+          var kt = indukDari(kmap, t.kategori);
+          s.pengeluaran += n; s.topupSaldo += n; spend[kt] = (spend[kt] || 0) + n;
+          rinci[kt] = rinci[kt] || {}; rinci[kt][t.kategori] = (rinci[kt][t.kategori] || 0) + n;
+        }
       }
     });
     var bud = {};
@@ -277,6 +311,8 @@ var KantongCore = (function () {
       var k = kmap[kid] || katBawaan(kid);
       return { id: kid, nama: k.nama, warna: k.warna, total: inc[kid] };
     }).sort(function (a, b) { return b.total - a.total; });
+    s.perSaldo = Object.keys(pakaiSaldo).map(function (id) { return { id: id, total: pakaiSaldo[id] }; })
+      .sort(function (a, b) { return b.total - a.total; });
     s.selisih = s.pemasukan - s.pengeluaran;
     s.sisaBudget = s.budgetTotal - s.pengeluaran;
     return s;
@@ -321,6 +357,7 @@ var KantongCore = (function () {
         ['Work', 's', 'K', []],
         ['Modal usaha', 's', 'T', []],
         ['Bangun rumah', 's', 'T', []],
+        ['Dana darurat', 's', 'T', []],
         ['Tak terduga', 's', 'K', []]
       ],
       // Setoran dari pribadi dibuat otomatis oleh sistem, jadi tidak ada di sini
@@ -477,7 +514,8 @@ var KantongCore = (function () {
       reimburse: bool(input.reimburse),
       // status terbayar hanya diubah lewat aksi tx.reimburse, tidak bisa dari form biasa
       terbayar: existing ? String(existing.terbayar || '') : '',
-      tx_balik: existing ? String(existing.tx_balik || '') : ''
+      tx_balik: existing ? String(existing.tx_balik || '') : '',
+      saldo_khusus: ''   // ditentukan di sini dari kantongnya, tidak pernah dari input
     };
     if (!t.id || t.id.length > 64) throw err('ID transaksi tidak valid');
     if (TIPE_TX.indexOf(t.tipe) < 0) throw err('Tipe transaksi tidak valid');
@@ -495,6 +533,9 @@ var KantongCore = (function () {
       if (dst.id === src.id) throw err('Kantong asal dan tujuan sama');
       if (!bool(dst.aktif) && !keep('kantong_tujuan')) throw err('Kantong tujuan nonaktif');
       t.buku = src.buku; t.kategori = ''; t.reimburse = false; t.terbayar = ''; t.tx_balik = '';
+      if (existing && existing.tipe === 'Transfer' && keep('kantong') && keep('kantong_tujuan')) {
+        t.saldo_khusus = String(existing.saldo_khusus || ''); t.kategori = t.saldo_khusus ? String(existing.kategori || '') : '';
+      } else if (isSaldoKhusus(dst) && !isSaldoKhusus(src)) { t.saldo_khusus = dst.id; t.kategori = dst.saldo_kategori; }
     } else {
       t.kantong_tujuan = '';
       if (!byId(db.Buku)[t.buku]) throw err('Buku tidak valid');
@@ -504,6 +545,16 @@ var KantongCore = (function () {
       if (!bool(k.aktif) && !keep('kategori')) throw err('Kategori "' + k.nama + '" nonaktif');
       if (scopeOf(k).indexOf(t.buku) < 0 && !keep('kategori')) throw err('Kategori "' + k.nama + '" tidak tersedia di buku ini');
       if (t.tipe === 'Pemasukan') { t.reimburse = false; t.terbayar = ''; t.tx_balik = ''; }
+      else {
+        var lama = existing && existing.tipe === 'Pengeluaran' ? String(existing.saldo_khusus || '') : '';
+        var gantiSaldo = lama && lama !== existing.kantong;   // talangan / reimburse yang diganti dari saldo khusus
+        if (existing && existing.tipe === 'Pengeluaran' && keep('kantong')) t.saldo_khusus = lama;
+        else if (isSaldoKhusus(src)) t.saldo_khusus = src.id;
+        else if (gantiSaldo) t.saldo_khusus = lama;
+        if (isSaldoKhusus(src) && t.buku !== src.buku && !(keep('kantong') && keep('buku'))) {
+          throw err(src.nama + ' hanya untuk belanja ' + (byId(db.Buku)[src.buku] || {}).nama);
+        }
+      }
     }
     if (!canWrite(db, user, t.buku)) throw err('Kamu hanya bisa melihat buku ini');
     return t;
@@ -2944,12 +2995,12 @@ var KantongCore = (function () {
               var lt = clone(linked);
               lt.nominal = t.nominal; lt.keterangan = 'Ganti reimburse: ' + (t.keterangan || 'pengeluaran'); lt.diubah = nowIso;
               store.upsert('Transaksi', lt);
-            } else { softDelete(store, linked, nowIso); t.terbayar = ''; t.tx_balik = ''; }
+            } else { softDelete(store, linked, nowIso); t.terbayar = ''; t.tx_balik = ''; lepasSaldo(t); }
           } else if (linked.tipe === 'Transfer') {
             // pelunasan talangan: 1 transfer bisa menutup beberapa transaksi, jadi jangan diubah di sini.
             // Kalau transaksi ini tidak lagi berupa talangan, cukup lepas tandanya.
             var masihTalangan = t.tipe === 'Pengeluaran' && !t.reimburse && t.buku === linked.buku;
-            if (!masihTalangan) { t.terbayar = ''; t.tx_balik = ''; }
+            if (!masihTalangan) { t.terbayar = ''; t.tx_balik = ''; lepasSaldo(t); }
           } else if (!t.reimburse || t.tipe !== 'Pengeluaran') {
             softDelete(store, linked, nowIso); t.terbayar = ''; t.tx_balik = '';
           } else {
@@ -2993,6 +3044,8 @@ var KantongCore = (function () {
               oleh: user.id, sumber: 'auto', dibuat: cur ? cur.dibuat : nowIso, diubah: nowIso, dihapus: '',
               terbayar: '', tx_balik: '' });
             upd.terbayar = tgl; upd.tx_balik = rid; upd.diubah = nowIso;
+            lepasSaldo(upd);
+            if (isSaldoKhusus(dari) && !upd.saldo_khusus) upd.saldo_khusus = dari.id;   // diganti dari saldo khusus = dibayar saldo itu
             store.upsert('Transaksi', upd);
             return { tx: upd };
           }
@@ -3003,10 +3056,10 @@ var KantongCore = (function () {
             oleh: user.id, sumber: 'auto', dibuat: cur ? cur.dibuat : nowIso, diubah: nowIso, dihapus: '',
             terbayar: '', tx_balik: '' };
           store.upsert('Transaksi', masuk);
-          upd.terbayar = tgl; upd.tx_balik = rid;
+          upd.terbayar = tgl; upd.tx_balik = rid; lepasSaldo(upd);
         } else {
           if (cur && !cur.dihapus) softDelete(store, cur, nowIso);
-          upd.terbayar = ''; upd.tx_balik = '';
+          upd.terbayar = ''; upd.tx_balik = ''; lepasSaldo(upd);
         }
         upd.diubah = nowIso;
         store.upsert('Transaksi', upd);
@@ -3051,6 +3104,7 @@ var KantongCore = (function () {
         store.upsert('Transaksi', trf);
         pilih.forEach(function (p2) {
           var up = clone(p2); up.terbayar = tglL; up.tx_balik = tidL; up.diubah = nowIso;
+          if (isSaldoKhusus(srcK)) up.saldo_khusus = srcK.id;   // talangan diganti dari saldo khusus = dibayar saldo itu
           store.upsert('Transaksi', up);
         });
         // selisih lebih/kurang tidak disimpan terpisah: computeUtang sudah menghitungnya
@@ -3073,7 +3127,7 @@ var KantongCore = (function () {
           // hapus transfer pelunasan = batalkan pelunasannya, transaksi balik ke daftar talangan
           db.Transaksi.forEach(function (x) {
             if (x.dihapus || x.tx_balik !== d.id) return;
-            var ub = clone(x); ub.terbayar = ''; ub.tx_balik = ''; ub.diubah = nowIso;
+            var ub = clone(x); ub.terbayar = ''; ub.tx_balik = ''; ub.diubah = nowIso; lepasSaldo(ub);
             store.upsert('Transaksi', ub);
           });
         }
@@ -3149,6 +3203,8 @@ var KantongCore = (function () {
         if (isSistem(kh)) throw err('Kategori otomatis tidak bisa dihapus');
         var scopeH = scopeOf(kh);
         if (!scopeH.every(function (b) { return canWrite(db, user, b); })) throw err('Tidak bisa menghapus kategori buku orang lain');
+        var pakaiK = db.Kantong.filter(function (k) { return k.saldo_kategori === kh.id; })[0];
+        if (pakaiK) throw err('Kategori ini dipakai saldo khusus "' + pakaiK.nama + '". Ganti kategori saldonya dulu.');
         var subsH = db.Kategori.filter(function (x) { return x.induk === kh.id; });
         var subKe = subsH.length ? String(payload.sub_ke || '') : '', indukBaru = null;
         var tujuanSub = null;   // kategori induk tujuan sub (lama atau baru)
@@ -3188,7 +3244,7 @@ var KantongCore = (function () {
           if (!penggantiH) throw err('Ada ' + txH.length + ' transaksi di kategori ini. Pilih kategori pengganti.');
           if (isSistem(penggantiH)) throw err('Kategori otomatis tidak bisa dipilih sebagai pengganti');
           if (penggantiH.tipe !== kh.tipe) throw err('Tipe kategori pengganti harus sama');
-          var bukuTx = {}; txH.forEach(function (t) { if (!t.dihapus) bukuTx[t.buku] = 1; });
+          var bukuTx = {}; txH.forEach(function (t) { if (!t.dihapus) bukuTx[bukuBiaya(db, t)] = 1; });
           Object.keys(bukuTx).forEach(function (b) {
             if (scopeOf(penggantiH).indexOf(b) < 0) throw err('Kategori pengganti tidak tersedia di buku ' + ((byId(db.Buku)[b] || {}).nama || b));
           });
@@ -3267,6 +3323,21 @@ var KantongCore = (function () {
           limit: Math.max(0, num(kin2.limit !== undefined ? kin2.limit : (kx ? kx.limit : 0))),
           aktif: kin2.aktif === undefined ? (kx ? bool(kx.aktif) : true) : bool(kin2.aktif),
           urutan: kin2.urutan !== undefined ? num(kin2.urutan) : (kx ? num(kx.urutan) : db.Kantong.length + 1) };
+        // saldo khusus: field yang tidak dikirim (form kantong biasa) dibiarkan seperti semula
+        k2.saldo_kategori = String((kin2.saldo_kategori !== undefined ? kin2.saldo_kategori : (kx && kx.saldo_kategori)) || '');
+        k2.topup = 0; k2.batas = 0;
+        if (k2.saldo_kategori) {
+          k2.topup = Math.min(1e12, Math.max(0, Math.round(num(kin2.topup !== undefined ? kin2.topup : (kx && kx.topup)))));
+          k2.batas = Math.min(1e12, Math.max(0, Math.round(num(kin2.batas !== undefined ? kin2.batas : (kx && kx.batas)))));
+          if ((byId(db.Buku)[buku] || {}).tipe !== 'Bersama') throw err('Saldo khusus hanya untuk buku bersama');
+          if (jenis === 'Kredit') throw err('Kartu kredit tidak bisa jadi saldo khusus');
+          if (!kx || kx.saldo_kategori !== k2.saldo_kategori) {
+            var ks2 = byId(db.Kategori)[k2.saldo_kategori];
+            if (!ks2 || ks2.tipe !== 'Pengeluaran' || ks2.induk || isSistem(ks2) || !bool(ks2.aktif) || !bool(ks2.hitung) || scopeOf(ks2).indexOf(buku) < 0) throw err('Pilih kategori pengeluaran utama untuk saldo ini');
+          }
+          var dobelK = db.Kantong.filter(function (x) { return x.id !== k2.id && x.buku === buku && bool(x.aktif) && x.saldo_kategori === k2.saldo_kategori; })[0];
+          if (dobelK && k2.aktif) throw err('Kategori itu sudah dipakai saldo "' + dobelK.nama + '"');
+        }
         if (kin2.saldo_sekarang !== undefined && kin2.saldo_sekarang !== null && kin2.saldo_sekarang !== '') {
           var delta = kx ? (computeSaldo(db).delta[kx.id] || 0) : 0;
           k2.saldo_awal = Math.round(num(kin2.saldo_sekarang) - delta);
@@ -3274,6 +3345,31 @@ var KantongCore = (function () {
         store.upsert('Kantong', k2);
         db.Kantong = store.all('Kantong');
         return { kantong: k2, saldo: computeSaldo(db).saldo[k2.id] };
+      }
+      case 'kantong.topup': {
+        // konfirmasi topup bulanan: { tanggal, dari, items: [{ id, nominal }] } -> satu Transfer per saldo khusus.
+        // Satu topup per saldo per bulan (id tetap), jadi aman kalau dikonfirmasi berdua atau terkirim dua kali.
+        // Batas dijaga di layar; di sini yang dicatat = uang yang benar-benar dipindah.
+        var tglT = String(payload.tanggal || today), dariT = byId(db.Kantong)[payload.dari], itT = payload.items || [];
+        if (!isDate(tglT)) throw err('Tanggal tidak valid');
+        if (!itT.length || itT.length > 50) throw err('Pilih saldo yang mau di-topup');
+        if (!dariT || !bool(dariT.aktif) || isSaldoKhusus(dariT)) throw err('Pilih kantong sumber topup');
+        var blT = tglT.slice(0, 7), txT = byId(db.Transaksi), lewatT = [];
+        var barisT = itT.map(function (x) {
+          var kT = byId(db.Kantong)[x && x.id];
+          if (!isSaldoKhusus(kT) || !bool(kT.aktif)) throw err('Saldo khusus tidak ditemukan. Muat ulang dulu.');
+          if (kT.buku !== dariT.buku) throw err('Sumber topup harus dari dompet yang sama');
+          var idT = 'tp-' + blT + '-' + kT.id, exT = txT[idT];
+          if (exT && !exT.dihapus) {
+            if (isTopupSaldo(exT) && exT.saldo_khusus === kT.id && String(exT.tanggal).slice(0, 7) === blT) { lewatT.push(kT.id); return null; }
+            idT = 'tp-' + Math.random().toString(36).slice(2, 10) + nowIso.replace(/\D/g, '').slice(0, 14);   // catatan lamanya sudah dipindah ke bulan / saldo lain
+          }
+          var rT = cleanTx({ id: idT, tanggal: tglT, tipe: 'Transfer', nominal: x.nominal, kantong: dariT.id, kantong_tujuan: kT.id, keterangan: 'Topup ' + kT.nama }, db, user, null);
+          rT.oleh = user.id; rT.sumber = 'app'; rT.dibuat = nowIso; rT.diubah = nowIso; rT.dihapus = '';
+          return rT;
+        }).filter(Boolean);
+        barisT.forEach(function (x) { store.upsert('Transaksi', x); });
+        return { tx: barisT, dilewati: lewatT };
       }
       case 'budget.save': {
         var bl = String(payload.bulan || ''), bk = String(payload.buku || '');
@@ -3362,6 +3458,7 @@ var KantongCore = (function () {
     VERSION: VERSION, SCHEMA: SCHEMA, FITUR: FITUR, fiturDariAksi: fiturDariAksi, fiturAktif: fiturAktif, cekFitur: cekFitur, TIPE_TX: TIPE_TX, JENIS_KANTONG: JENIS_KANTONG,
     canWrite: canWrite, writableBuku: writableBuku, computeSaldo: computeSaldo,
     effectiveBudget: effectiveBudget, addMonth: addMonth, BUDGET_PENDAPATAN: BUDGET_PENDAPATAN, summarize: summarize, txInBuku: txInBuku,
+    isSaldoKhusus: isSaldoKhusus, isTopupSaldo: isTopupSaldo, isDariSaldo: isDariSaldo, bukuBiaya: bukuBiaya, statusSaldo: statusSaldo,
     bukuOfKantong: bukuOfKantong, scopeOf: scopeOf, bool: bool, num: num, byId: byId,
     addDays: addDays, slug: slug, handle: handle, memoryStore: memoryStore, cleanTx: cleanTx,
     computeUtang: computeUtang, computeTalangan: computeTalangan, arahTransfer: arahTransfer, reimburseInternal: reimburseInternal,
