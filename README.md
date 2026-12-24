@@ -10,7 +10,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 
 ---
 
-## Fitur aktif — versi terbaru (v1.17.5 · 24 Des 2026)
+## Fitur aktif — versi terbaru (v1.18.0 · 24 Des 2026)
 
 | Status | Fitur | Bisa apa |
 |---|---|---|
@@ -29,12 +29,13 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
-### v1.18.0 (24 Des 2026) — Saldo khusus · STAGING, menunggu persetujuan
+### Rilis v1.18.0 (24 Des 2026) — Saldo khusus & hapus to-do langsung
 - **Saldo khusus** di Kantong: Pendidikan, Kesehatan, Fashion, Dana darurat (bisa tambah lain). Tiap saldo = rekening sendiri di Rumah Tangga dengan satu kategori, topup per bulan, dan batas.
 - **Topup** = pengeluaran bulan itu & memakai budget kategorinya. **Belanja dari saldo** hanya mengurangi saldo: tetap tercatat dengan label "Dari …", tidak dijumlah lagi. Contoh: topup 500rb + berobat 300rb → total 500rb, dipakai dari saldo 300rb, sisa saldo 200rb.
 - Pengingat topup di halaman Catat (sekali konfirmasi, nominal bisa diubah), topup terakhir dipaskan ke batas, berhenti saat penuh. Saldo boleh minus.
 - Pilih kategori yang punya saldo → otomatis dibayar dari saldo itu (bisa diganti). Beranda: saldo dompet Rumah Tangga tidak termasuk saldo khusus.
-- Backend: migrasi `20261224000000_saldo_khusus.sql` (hanya menambah kolom), aksi baru `kantong.topup`. Tes baru `test_saldo.js`, `test_saldo_ui.js`. Cache SW `kantong-v67-versi-1-18-0`. Edge Function berubah.
+- Backend: migrasi `20261224000000_saldo_khusus.sql` (hanya menambah kolom), aksi baru `kantong.topup`. Tes baru `test_saldo.js`, `test_saldo_ui.js`. Edge Function berubah.
+- **Agenda › To-do**: ikon hapus di kanan setiap to-do, sekali ketuk langsung terhapus, bisa **Urungkan** 5 detik. Hanya to-do sendiri & Bersama; agenda & catatan tetap dihapus lewat detailnya. Tes baru `test_todo_hapus.js`. Cache SW `kantong-v68-hapus-todo`.
 
 ### Rilis v1.17.5 (24 Des 2026) — Kantong: kartu Kantong Mini & Brangkas
 - Tombol di tab Catat jadi **kartu berilustrasi** (tinggi 96px): Kantong Mini = saku denim berjahit + pouch uang, Brangkas = pintu baja + brankas & emas. Tema gelap & terang.
