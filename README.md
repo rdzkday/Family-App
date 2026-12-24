@@ -34,11 +34,11 @@ Data keuangan pribadi tidak disertakan di repo ini.
 - **Peruntukan jelas**: uang yang dipegang ditulis sesuai keterangannya. Transfer tanpa keterangan dicocokkan ke pengeluaran yang nominalnya sama ("Sepertinya pengganti …"), sekali ketuk dipasangkan dan keterangannya terisi. Transfer pengganti baru otomatis bernama pengeluaran yang diganti.
 - **Tandai dibayar**: pakai uang yang sudah dipegang (tanpa transfer baru), transfer baru, atau gabungan. Penutupan pakai uang yang dipegang bisa dibatalkan.
 - **Perbaikan**: reimburse yang diganti dari uang keluarga sekarang ikut total harian & rincian kategori, sama dengan Ringkasan.
-- Edge Function berubah (aksi `talangan.lunas` + `titipan`, `talangan.batal`, bootstrap `pegangan`), tanpa migrasi. File baru `kantong/talangan.js`. Tes baru `test_talangan.js`, `test_talangan_ui.js`. Cache SW `kantong-v71-versi-1-19-0`.
+- Edge Function berubah (aksi `talangan.lunas` + `titipan`, `talangan.batal`, bootstrap `pegangan`), tanpa migrasi. File baru `kantong/talangan.js`. Tes baru `test_talangan.js`, `test_talangan_ui.js`. Cache SW `kantong-v72-versi-1-19-0`.
 
 ### Berikutnya (24 Des 2026) — Catatan & To-do · STAGING, menunggu persetujuan
 - **Catatan**: tab Untukku/Bersama/Semua diganti **cari + filter** (pembuat, jenis). Satu daftar untuk berdua, tag = siapa yang membuat. Catatan baru bisa diubah berdua (`pemilik = bersama`); catatan lama tetap hanya bisa diubah pemiliknya.
-- **To-do**: untuk diri sendiri atau pasangan saja (Agenda & Beranda). To-do lama milik Bersama tampil di dua daftar. Agenda & evaluasi tetap boleh Bersama.
+- **To-do**: untuk diri sendiri atau pasangan saja (Agenda & Beranda). To-do lama milik Bersama tampil di dua daftar. Pembuat boleh mengubah & menghapus to-do yang ia titipkan. Agenda & evaluasi tetap boleh Bersama.
 - **To-do berjam = notifikasi HP** sekali tepat di jamnya (jam sudah lewat = besok). Migrasi `20261224100000_push_todo_jam.sql`, Edge Function berubah (`push.mjs`). Cron push hanya jalan di production.
 - Tes baru `test_catatan_todo.js`. Cache SW `kantong-v69-catatan-todo`.
 
