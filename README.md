@@ -30,11 +30,11 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
 ### v1.19.0 (24 Des 2026) — Kantong: rincian talangan per orang · STAGING, menunggu persetujuan
-- **Kartu talangan** (Catat & Ringkasan) bisa diketuk. Isinya: belanja yang belum diganti (talangan **dan** reimburse dari kantong pribadi), uang Rumah Tangga yang masih dipegang orang itu per transfer, dan sisa akhirnya.
+- **Kartu talangan** (Catat & Ringkasan) ringkas: nama, total yang belum diganti, See more. Setelah diketuk: belanja yang belum diganti (talangan **dan** reimburse dari kantong pribadi), uang Rumah Tangga yang masih dipegang orang itu per transfer, dan sisa akhirnya.
 - **Peruntukan jelas**: uang yang dipegang ditulis sesuai keterangannya. Transfer tanpa keterangan dicocokkan ke pengeluaran yang nominalnya sama ("Sepertinya pengganti …"), sekali ketuk dipasangkan dan keterangannya terisi. Transfer pengganti baru otomatis bernama pengeluaran yang diganti.
 - **Tandai dibayar**: pakai uang yang sudah dipegang (tanpa transfer baru), transfer baru, atau gabungan. Penutupan pakai uang yang dipegang bisa dibatalkan.
 - **Perbaikan**: reimburse yang diganti dari uang keluarga sekarang ikut total harian & rincian kategori, sama dengan Ringkasan.
-- Edge Function berubah (aksi `talangan.lunas` + `titipan`, `talangan.batal`, bootstrap `pegangan`), tanpa migrasi. File baru `kantong/talangan.js`. Tes baru `test_talangan.js`, `test_talangan_ui.js`. Cache SW `kantong-v71-versi-1-19-0`.
+- Edge Function berubah (aksi `talangan.lunas` + `titipan`, `talangan.batal`, bootstrap `pegangan`), tanpa migrasi. File baru `kantong/talangan.js`. Tes baru `test_talangan.js`, `test_talangan_ui.js`. Cache SW `kantong-v73-versi-1-19-0`.
 
 ### Berikutnya (24 Des 2026) — Catatan & To-do · STAGING, menunggu persetujuan
 - **Catatan**: tab Untukku/Bersama/Semua diganti **cari + filter** (pembuat, jenis). Satu daftar untuk berdua, tag = siapa yang membuat. Catatan baru bisa diubah berdua (`pemilik = bersama`); catatan lama tetap hanya bisa diubah pemiliknya.

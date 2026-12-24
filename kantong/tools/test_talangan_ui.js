@@ -28,9 +28,9 @@ const srv = http.createServer((req, res) => {
   await p.evaluate(() => { localStorage.setItem('k_conn', JSON.stringify({ mode: 'demo' })); localStorage.setItem('k_onboard', '1'); });
   await p.goto(A + '/kantong/#ringkasan'); await p.waitForSelector('#rk'); await p.click('[data-buku="rt"]'); await p.waitForSelector('[data-tal-open="rt|istri"]');
   const kartu = await T('[data-tal-open="rt|istri"]');
-  cek('kartu Febie: belum diganti & uang yang dipegang', /Rp 315\.000/.test(kartu) && /Rp 499\.000/.test(kartu), kartu);
-  cek('kartu menyebut peruntukannya', /Titip bayar BPJS/.test(kartu) && /Sepertinya pengganti Internet rumah/.test(await T('[data-tal-open="rt|riki"]')));
+  cek('kartu ringkas: nama, total, See more', /^\s*Talangan Febie\s*Rp 315\.000\s*See more\s*$/.test(kartu), kartu);
   await p.click('[data-tal-open="rt|riki"]'); await p.waitForSelector('[data-pasang]'); await foto('0-peruntukan');
+  cek('rincian menyebut peruntukannya', /Sepertinya pengganti Internet rumah/.test(await T('.sheet-b')));
   await p.click('[data-pasang]'); await p.waitForTimeout(900);
   cek('dipasangkan sekali ketuk', !(await p.locator('[data-pasang]').count()) && /tidak sedang memegang uang/.test(await T('.sheet-b')) && !/belanja/i.test(await T('.sheet-b')));
   await p.click('.sheet [data-close]'); await p.waitForTimeout(500);
