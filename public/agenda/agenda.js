@@ -23,26 +23,63 @@ function agendaDockKeyboard(dock) {
   vv.addEventListener('resize', atur); vv.addEventListener('scroll', atur); atur();
 }
 
-// ---------- Catatan: teks bebas, tidak masuk kalender ----------
+// ---------- Catatan: teks bebas, tidak masuk kalender. Satu daftar untuk berdua: cari + filter pembuat & jenis ----------
+var IKON_CARI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
+var IKON_FILTER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>';
 var CatatanView = {
+  q: '', pembuat: '', jenis: '', buka: false,
+  adaFilter: function () { return !!(this.pembuat || this.jenis); },
+  cocok: function (t) {
+    if (this.pembuat && catatanPembuat(t).id !== this.pembuat) return false;
+    var cl = clHitung(t.isi).total > 0;
+    if (this.jenis === 'checklist' && !cl || this.jenis === 'teks' && cl) return false;
+    var teks = C.normCari(t.judul + ' ' + t.isi);   // semua kata harus ada, urutan bebas
+    return C.normCari(this.q).split(' ').every(function (k) { return teks.indexOf(k) >= 0; });
+  },
   render: function (el) {
-    el.innerHTML = agendaHead() + agendaFilterSeg('data-cf') +
-      '<div id="ct-list" style="margin-top:14px"></div>' +
+    var self = this;
+    function chips(attr, label, pil, aktif) {
+      return '<div class="ct-f-g"><span class="lbl">' + label + '</span><div class="chips wrap" role="group" aria-label="' + label + '">' + pil.map(function (x) {
+        return '<button type="button" class="chip" ' + attr + '="' + esc(x[0]) + '" aria-pressed="' + (aktif === x[0]) + '">' + esc(x[1]) + '</button>';
+      }).join('') + '</div></div>';
+    }
+    el.innerHTML = agendaHead() +
+      '<div class="ct-alat"><div class="ct-cari">' + IKON_CARI + '<input class="input" id="ct-q" type="search" placeholder="Cari catatan" autocomplete="off" enterkeyhint="search" aria-label="Cari catatan" value="' + esc(this.q) + '">' +
+      '<button type="button" class="ct-x" id="ct-qx" aria-label="Hapus pencarian" hidden>' + ICON.x + '</button></div>' +
+      '<button type="button" class="ct-filter" id="ct-f" aria-expanded="' + this.buka + '" aria-controls="ct-panel">' + IKON_FILTER + '</button></div>' +
+      '<div class="ct-panel" id="ct-panel"' + (this.buka ? '' : ' hidden') + '>' +
+      (todoOrang().length > 1 ? chips('data-cp', 'Dibuat oleh', [['', 'Semua']].concat(todoOrang().map(function (u) { return [u.id, u.nama]; })), this.pembuat) : '') +
+      chips('data-cj', 'Jenis', [['', 'Semua'], ['teks', 'Teks'], ['checklist', 'Checklist']], this.jenis) + '</div>' +
+      '<div class="ct-hasil" id="ct-hasil" role="status"></div><div id="ct-list"></div>' +
       '<button type="button" class="agenda-fab" id="ct-new">' + ICON.plus + '<span>Tulis catatan</span></button>';
-    $$('[data-cf]', el).forEach(function (b) { b.addEventListener('click', function () {
-      S.prefs.todoFilter = b.getAttribute('data-cf'); persist(); CatatanView.render(el);
-    }); });
+    var q = $('#ct-q', el), f = $('#ct-f', el);
+    q.addEventListener('input', function () { self.q = q.value; self.update(el); });
+    $('#ct-qx', el).addEventListener('click', function () { q.value = self.q = ''; self.update(el); q.focus(); });
+    f.addEventListener('click', function () { self.buka = !self.buka; f.setAttribute('aria-expanded', String(self.buka)); $('#ct-panel', el).hidden = !self.buka; });
+    [['data-cp', 'pembuat'], ['data-cj', 'jenis']].forEach(function (x) {
+      $$('[' + x[0] + ']', el).forEach(function (b) { b.addEventListener('click', function () { self[x[1]] = b.getAttribute(x[0]); self.update(el); }); });
+    });
     $('#ct-new', el).addEventListener('click', function () { openTodoSheet(null, { tipe: 'catatan' }); });
     this.update(el);
   },
   update: function (el) {
-    var box = $('#ct-list', el); if (!box) return this.render(el);
-    if (S.todos === null) { box.innerHTML = skeleton(3); return; }
-    var f = todoFilter();
-    var notes = todos().filter(function (t) { return C.todoTipe(t) === 'catatan' && todoMatch(t, f); })
+    var self = this, box = $('#ct-list', el), hasil = $('#ct-hasil', el); if (!box) return this.render(el);
+    [['data-cp', 'pembuat'], ['data-cj', 'jenis']].forEach(function (x) {
+      $$('[' + x[0] + ']', el).forEach(function (b) { b.setAttribute('aria-pressed', String(self[x[1]] === b.getAttribute(x[0]))); });
+    });
+    var ada = this.adaFilter(), cari = !!this.q.trim();
+    $('#ct-qx', el).hidden = !this.q;
+    $('#ct-f', el).classList.toggle('aktif', ada);
+    $('#ct-f', el).setAttribute('aria-label', ada ? 'Filter catatan, sedang aktif' : 'Filter catatan');
+    if (S.todos === null) { hasil.innerHTML = ''; box.innerHTML = skeleton(3); return; }
+    var semua = todos().filter(function (t) { return C.todoTipe(t) === 'catatan'; });
+    var notes = semua.filter(function (t) { return self.cocok(t); })
       .sort(function (a, b) { return String(b.diubah || b.dibuat || '').localeCompare(String(a.diubah || a.dibuat || '')); });
+    hasil.innerHTML = semua.length && (ada || cari) ? '<span>' + notes.length + ' dari ' + semua.length + ' catatan</span><button type="button" id="ct-reset">Tampilkan semua</button>' : '';
+    var rs = $('#ct-reset', el); if (rs) rs.addEventListener('click', function () { self.q = self.pembuat = self.jenis = ''; $('#ct-q', el).value = ''; self.update(el); });
     box.innerHTML = notes.length ? '<div class="list todo-list">' + notes.map(catatanRow).join('') + '</div>'
-      : '<div class="list">' + emptyIl('kosong-catatan', 'Belum ada catatan. Pilih "Bersama" saat menulis supaya bisa dibaca berdua.') + '</div>';
+      : '<div class="list">' + (semua.length ? emptyIl('kosong-pencarian', 'Tidak ada catatan yang cocok. Coba kata lain atau ubah filternya.')
+        : emptyIl('kosong-catatan', 'Belum ada catatan. Tulis satu, bisa dibaca berdua.')) + '</div>';
     bindTodoRows(box);
   }
 };

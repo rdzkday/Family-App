@@ -1,6 +1,7 @@
 /*
  * Push notifikasi Agenda (Web Push, standar PWA).
  *   - HP mendaftar lewat aksi push.daftar (endpoint + kunci dari PushManager.subscribe).
+ *   - To-do berjam (tanpa tanggal) diingatkan sekali, tepat di jamnya: jam pertama yang tiba setelah to-do dibuat/diubah.
  *   - pg_cron memanggil Edge Function tiap menit dengan header x-push-key → jalankanCron():
  *     cari agenda yang jatuh tempo pengingatnya, "klaim" di tabel push_terkirim (anti dobel), lalu kirim.
  * Logika jadwal (agendaJatuhTempo) murni tanpa I/O supaya bisa dites di Node.
@@ -23,6 +24,14 @@ export function geserMenit(tanggal, jam, menit) {
   return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()) + 'T' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());
 }
 const menitAntara = (a, b) => (Date.parse(b + ':00Z') - Date.parse(a + ':00Z')) / 60000;   // b - a
+
+// to-do berjam: 'YYYY-MM-DDTHH:MM' pengingatnya, atau '' kalau tidak punya jam. Stempel dibuat/diubah = waktu Jakarta (nowIsoJakarta).
+export function waktuTugas(t) {
+  const ref = String(t.diubah || t.dibuat || '').slice(0, 16);
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t.jam || '') || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(ref)) return '';
+  const w = ref.slice(0, 10) + 'T' + t.jam;
+  return w >= ref ? w : geserMenit(ref.slice(0, 10), t.jam, 1440);
+}
 
 export function cleanAtur(p) {
   const menit = Math.round(Number(p && p.menit));
@@ -52,18 +61,21 @@ export function agendaJatuhTempo(todos, users, atur, nowLocal, jendela) {
   const out = [];
   const namaUser = (id) => ((users || []).find((u) => u.id === id) || {}).nama || id;
   for (const t of todos || []) {
-    if (!t || t.dihapus || KantongCore.bool(t.selesai) || !t.tanggal) continue;
+    if (!t || t.dihapus || KantongCore.bool(t.selesai)) continue;
     const tipe = KantongCore.todoTipe(t);
     if (tipe === 'catatan') continue;
+    const jamTugas = t.tanggal ? '' : waktuTugas(t);
+    if (!t.tanggal && !jamTugas) continue;
     const penerima = t.pemilik === BERSAMA ? (users || []).map((u) => u.id) : [t.pemilik];
     for (const uid of penerima) {
       if (!(users || []).some((u) => u.id === uid)) continue;
       const a = aturUser(atur, uid);
-      const waktu = t.jam ? geserMenit(t.tanggal, t.jam, -a.menit) : t.tanggal + 'T' + a.pagi;
+      const waktu = jamTugas ? jamTugas : t.jam ? geserMenit(t.tanggal, t.jam, -a.menit) : t.tanggal + 'T' + a.pagi;
       const telat = menitAntara(waktu, nowLocal);          // 0 = tepat waktunya
       if (telat < 0 || telat >= jendela) continue;
       let body;
-      if (t.jam) {
+      if (jamTugas) body = 'Jam ' + jamTitik(t.jam);
+      else if (t.jam) {
         const mulai = t.tanggal + 'T' + t.jam;
         const sisa = Math.round(menitAntara(nowLocal, mulai));
         body = 'Jam ' + jamTitik(t.jam) + ' · ' + sisaLabel(sisa);
@@ -72,7 +84,7 @@ export function agendaJatuhTempo(todos, users, atur, nowLocal, jendela) {
       else if (t.oleh && t.oleh !== uid) body += ' · dari ' + namaUser(t.oleh);
       out.push({
         kunci: uid + '|' + t.id + '|' + waktu, user_id: uid, todo_id: t.id, waktu,
-        notif: { title: (tipe === 'evaluasi' ? 'Evaluasi: ' : 'Agenda: ') + t.judul, body, tag: 'agenda-' + t.id, url: 'agenda/#jadwal' }
+        notif: { title: (jamTugas ? 'To-do: ' : tipe === 'evaluasi' ? 'Evaluasi: ' : 'Agenda: ') + t.judul, body, tag: 'agenda-' + t.id, url: jamTugas ? 'agenda/' : 'agenda/#jadwal' }
       });
     }
   }

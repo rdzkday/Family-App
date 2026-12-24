@@ -147,7 +147,7 @@ var AturAgenda = {
       : gagal.length && /belum disiapkan/i.test(gagal[0].gcal_error || '') ? 'Belum disiapkan. Masukkan email Google'
       : gagal.length ? gagal.length + ' to-do mendatang gagal masuk kalender' : 'Tersinkron ke kalender "Rumah Kita"';
     var subEmail = !kal ? 'Memuat…' : nEmail ? kal.akses.map(function (a) { return a.email; }).join(', ') : 'Belum ada email';
-    el.innerHTML = '<div class="atur-lbl">Filter awal To-do, Catatan & Kalender</div><div class="seg" role="group" aria-label="Filter awal">' +
+    el.innerHTML = '<div class="atur-lbl">Filter awal Kalender</div><div class="seg" role="group" aria-label="Filter awal">' +
         [['untukku', 'Untukku'], ['bersama', 'Bersama'], ['semua', 'Semua']].map(function (x) { return '<button type="button" data-ag-f="' + x[0] + '" aria-pressed="' + (f === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       aturBaris('Google Calendar', esc(status), gagal.length && kal && kal.siap ? '<span class="atur-badge bad">Coba lagi</span>' : '', ' data-ag="gcal"') +
       (S.conn.mode === 'demo' ? '' : aturBaris('Email penerima kalender', esc(subEmail), '', ' data-ag="email"')) +

@@ -90,7 +90,7 @@ function openPushSheet(onBerubah) {
     var st = S.push || null, sibuk = false, aktif = false, pesan = '';
     function selesai(teks, buruk) { sibuk = false; pesan = teks || ''; gambar(buruk); if (onBerubah) onBerubah(); }
     function gambar(buruk) {
-      var h = '<p class="br-help" style="margin:0 0 12px">Pengingat di HP untuk agenda milikmu dan agenda Bersama, walau app sedang ditutup. Aktifkan di tiap HP yang mau menerima.</p>';
+      var h = '<p class="br-help" style="margin:0 0 12px">Pengingat di HP untuk agenda milikmu, agenda Bersama, dan to-do yang diberi jam (tepat di jamnya), walau app sedang ditutup. Aktifkan di tiap HP yang mau menerima.</p>';
       var blok = '';
       if (!S.conn || S.conn.mode === 'demo') blok = 'Notifikasi hanya untuk akun asli, tidak di mode demo.';
       else if (!Push.didukung()) blok = Push.ios() && !Push.standalone()
