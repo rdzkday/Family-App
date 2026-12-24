@@ -31,9 +31,16 @@ Data keuangan pribadi tidak disertakan di repo ini.
 
 ### v1.19.0 (24 Des 2026) — Kantong: rincian talangan per orang · STAGING, menunggu persetujuan
 - **Kartu talangan** (Catat & Ringkasan) bisa diketuk. Isinya: belanja yang belum diganti (talangan **dan** reimburse dari kantong pribadi), uang Rumah Tangga yang masih dipegang orang itu per transfer, dan sisa akhirnya.
+- **Peruntukan jelas**: uang yang dipegang ditulis sesuai keterangannya. Transfer tanpa keterangan dicocokkan ke pengeluaran yang nominalnya sama ("Sepertinya pengganti …"), sekali ketuk dipasangkan dan keterangannya terisi. Transfer pengganti baru otomatis bernama pengeluaran yang diganti.
 - **Tandai dibayar**: pakai uang yang sudah dipegang (tanpa transfer baru), transfer baru, atau gabungan. Penutupan pakai uang yang dipegang bisa dibatalkan.
 - **Perbaikan**: reimburse yang diganti dari uang keluarga sekarang ikut total harian & rincian kategori, sama dengan Ringkasan.
-- Edge Function berubah (aksi `talangan.lunas` + `titipan`, `talangan.batal`, bootstrap `pegangan`), tanpa migrasi. File baru `kantong/talangan.js`. Tes baru `test_talangan.js`, `test_talangan_ui.js`. Cache SW `kantong-v69-versi-1-19-0`.
+- Edge Function berubah (aksi `talangan.lunas` + `titipan`, `talangan.batal`, bootstrap `pegangan`), tanpa migrasi. File baru `kantong/talangan.js`. Tes baru `test_talangan.js`, `test_talangan_ui.js`. Cache SW `kantong-v71-versi-1-19-0`.
+
+### Berikutnya (24 Des 2026) — Catatan & To-do · STAGING, menunggu persetujuan
+- **Catatan**: tab Untukku/Bersama/Semua diganti **cari + filter** (pembuat, jenis). Satu daftar untuk berdua, tag = siapa yang membuat. Catatan baru bisa diubah berdua (`pemilik = bersama`); catatan lama tetap hanya bisa diubah pemiliknya.
+- **To-do**: untuk diri sendiri atau pasangan saja (Agenda & Beranda). To-do lama milik Bersama tampil di dua daftar. Agenda & evaluasi tetap boleh Bersama.
+- **To-do berjam = notifikasi HP** sekali tepat di jamnya (jam sudah lewat = besok). Migrasi `20261224100000_push_todo_jam.sql`, Edge Function berubah (`push.mjs`). Cron push hanya jalan di production.
+- Tes baru `test_catatan_todo.js`. Cache SW `kantong-v69-catatan-todo`.
 
 ### Rilis v1.18.1 (24 Des 2026) — Agenda: hapus to-do langsung dari daftar
 - **To-do**: ikon hapus di kanan setiap to-do, sekali ketuk langsung terhapus, bisa **Urungkan** 5 detik. Hanya to-do sendiri & Bersama; agenda & catatan tetap dihapus lewat detailnya.
