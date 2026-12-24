@@ -51,6 +51,8 @@ jobs:
         run: node kantong/tools/test_todo_hapus.js
       - name: Catatan (cari & filter) dan to-do untuk siapa (browser)
         run: node kantong/tools/test_catatan_todo.js
+      - name: Pomodoro (browser)
+        run: node kantong/tools/test_pomodoro.js
       - name: Saldo khusus (browser)
         run: node kantong/tools/test_saldo_ui.js
       - name: Talangan (browser)

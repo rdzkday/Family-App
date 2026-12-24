@@ -29,6 +29,13 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
+### Berikutnya (24 Des 2026) — Pomodoro di To-do · STAGING, menunggu persetujuan
+- **Tombol timer di tiap to-do** (untukku & Bersama, belum selesai): fokus lalu istirahat, bawaan **25-5**, bisa diubah (maks 180 / 60 menit) dan diingat di HP itu.
+- **Musik lofi** berulang selama fokus, berhenti saat istirahat / dijeda, bisa dimatikan. Istirahat mulai otomatis; fokus berikutnya menunggu diketuk.
+- Bar timer tampil di semua tab Agenda. Waktu dihitung dari jam selesai, jadi tetap benar walau app ditutup. Musik berhenti kalau pindah ke fitur lain.
+- Lagu dibuat sendiri oleh `kantong/tools/make_lofi.py` (tanpa lisensi pihak lain); ganti lagu = timpa `public/agenda/suara/lofi.mp3`.
+- File: `public/agenda/pomodoro.js` + `.css`, tes `test_pomodoro.js`. Tanpa perubahan database & Edge Function. Cache SW `kantong-v75-pomodoro`.
+
 ### Rilis v1.20.0 (24 Des 2026) — Catatan & To-do
 - **Catatan**: tab Untukku/Bersama/Semua diganti **cari + filter** (pembuat, jenis). Satu daftar untuk berdua, tag = siapa yang membuat. Catatan baru bisa diubah berdua (`pemilik = bersama`); catatan lama tetap hanya bisa diubah pemiliknya.
 - **To-do**: untuk diri sendiri atau pasangan saja (Agenda & Beranda). To-do lama milik Bersama tampil di dua daftar. Pembuat boleh mengubah & menghapus to-do yang ia titipkan. Agenda & evaluasi tetap boleh Bersama.
