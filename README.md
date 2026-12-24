@@ -34,7 +34,11 @@ Data keuangan pribadi tidak disertakan di repo ini.
 - **Topup** = pengeluaran bulan itu & memakai budget kategorinya. **Belanja dari saldo** hanya mengurangi saldo: tetap tercatat dengan label "Dari …", tidak dijumlah lagi. Contoh: topup 500rb + berobat 300rb → total 500rb, dipakai dari saldo 300rb, sisa saldo 200rb.
 - Pengingat topup di halaman Catat (sekali konfirmasi, nominal bisa diubah), topup terakhir dipaskan ke batas, berhenti saat penuh. Saldo boleh minus.
 - Pilih kategori yang punya saldo → otomatis dibayar dari saldo itu (bisa diganti). Beranda: saldo dompet Rumah Tangga tidak termasuk saldo khusus.
-- Backend: migrasi `20261224000000_saldo_khusus.sql` (hanya menambah kolom), aksi baru `kantong.topup`. Tes baru `test_saldo.js`, `test_saldo_ui.js`. Cache SW `kantong-v66-versi-1-18-0`. Edge Function berubah.
+- Backend: migrasi `20261224000000_saldo_khusus.sql` (hanya menambah kolom), aksi baru `kantong.topup`. Tes baru `test_saldo.js`, `test_saldo_ui.js`. Cache SW `kantong-v67-versi-1-18-0`. Edge Function berubah.
+
+### Di staging, menunggu persetujuan — Kantong: kartu Kantong Mini & Brangkas
+- Tombol di tab Catat jadi **kartu berilustrasi** (tinggi 96px): Kantong Mini = saku denim berjahit + pouch uang, Brangkas = pintu baja + brankas & emas. Tema gelap & terang.
+- Gaya di file baru `kantong/kantong.css` (hanya halaman Kantong). Cache SW `kantong-v66-kartu-kantong`. Edge Function tidak berubah.
 
 ### Rilis v1.17.4 (22 Des 2026) — Menu bawah sticky & zoom dikunci
 - **Komitmen & Journal (HP)**: menu bawah sticky, ikut alur halaman (`body.nav-lengket` di `shared/nav.css`), tidak lagi `position: fixed`. Desktop tetap.
