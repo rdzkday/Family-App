@@ -81,6 +81,7 @@ function todoStatusHtml(t) {
   if (t.gcal_status === 'ok') return '<span class="td-st ok">' + ICON.cal + waktu + '</span>';
   return '<span class="td-st">' + ICON.cal + waktu + '</span>';
 }
+var IKON_HAPUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
 function todoRow(t) {
   var bisa = canWriteTodo(t), selesai = C.bool(t.selesai), p = todoPemilikInfo(t.pemilik);
   if (C.todoTipe(t) === 'catatan') return catatanRow(t);
@@ -95,7 +96,10 @@ function todoRow(t) {
     (String(t.isi || '').trim() ? '<span class="note-more">' + esc(clRingkas(t.isi).slice(0, 90)) + '</span>' : '') +
     '<span class="t2">' + todoStatusHtml(t) + clProgresHtml(t.isi) + tags + '</span>' +
     (gagal ? '<button type="button" class="td-retry" data-tretry="' + esc(t.id) + '"' + (bisa ? '' : ' disabled') + '>' + (lewatNetral ? ICON.cal + 'Kirim ke kalender' : ICON.calx + 'Gagal masuk kalender. Coba lagi') + '</button>' : '') +
-    '</div></div>';
+    '</div>' +
+    // hapus langsung dari daftar: hanya to-do yang boleh diubah (agenda & evaluasi tetap lewat sheet, karena event kalendernya ikut terhapus)
+    (bisa && isTugas(t) ? '<button type="button" class="todo-del" data-tdel="' + esc(t.id) + '" aria-label="Hapus: ' + esc(t.judul) + '">' + IKON_HAPUS + '</button>' : '') +
+    '</div>';
 }
 function catatanRow(t) {
   var p = todoPemilikInfo(t.pemilik), isi = String(t.isi || t.judul), waktu = catatanWaktuLabel(t);
@@ -245,6 +249,12 @@ function bindTodoRows(root) {
     el.addEventListener('click', buka);
     el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); buka(e); } });
   });
+  $$('[data-tdel]', root).forEach(function (b) { b.addEventListener('click', function () {
+    var i = $$('[data-tdel]', root).indexOf(b);
+    hapusTodoLangsung(findTodo(b.getAttribute('data-tdel')));
+    var sisa = $$('[data-tdel]', root), next = sisa[Math.min(i, sisa.length - 1)];   // fokus keyboard tidak hilang
+    if (next) next.focus({ preventScroll: true });
+  }); });
   $$('[data-tretry]', root).forEach(function (b) { b.addEventListener('click', function (e) {
     e.stopPropagation();
     var t = findTodo(b.getAttribute('data-tretry'));
@@ -252,6 +262,32 @@ function bindTodoRows(root) {
     enqueue('todo.sync', { id: t.id }); toast('Mencoba masuk ke kalender lagi…');
   }); });
 }
+// Hapus langsung dari daftar, bisa diurungkan. Baris disembunyikan dulu; todo.delete baru dikirim setelah waktu urungkan habis
+// (server menolak menyimpan ulang to-do yang sudah dihapus) atau saat app ditinggalkan.
+var HAPUS_JEDA = 5000, hapusTunda = null;   // { id, timer }
+function hapusTodoLangsung(t) {
+  if (!t || !canWriteTodo(t)) return;
+  hapusTodoKirim();
+  hapusTunda = { id: t.id, timer: setTimeout(hapusTodoKirim, HAPUS_JEDA) };
+  refresh();
+  toast('To-do dihapus');
+  var el = $('#toast'), b = document.createElement('button');
+  b.type = 'button'; b.className = 'toast-aksi'; b.textContent = 'Urungkan';
+  b.addEventListener('click', function () {
+    if (!hapusTunda || hapusTunda.id !== t.id) return;
+    clearTimeout(hapusTunda.timer); hapusTunda = null;
+    refresh(); toast('To-do dikembalikan');
+  });
+  el.appendChild(b);
+  clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.className = 'toast'; b.remove(); }, HAPUS_JEDA);
+}
+function hapusTodoKirim() {
+  if (!hapusTunda) return;
+  var id = hapusTunda.id; clearTimeout(hapusTunda.timer); hapusTunda = null;
+  if (S.conn && findTodo(id)) enqueue('todo.delete', { id: id });
+}
+window.addEventListener('pagehide', hapusTodoKirim);
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') hapusTodoKirim(); });
 function toggleTodoDone(t) {
   if (!t) return;
   if (!canWriteTodo(t)) { toast('To-do ini milik ' + todoPemilikInfo(t.pemilik).nama + ', hanya bisa dilihat', true); return; }
@@ -493,7 +529,7 @@ var TodoView = {
   update: function (el) {
     var box = $('#td-list', el); if (!box) return this.render(el);
     if (S.todos === null) { box.innerHTML = skeleton(3); return; }
-    var f = todoFilter(), semua = todos().filter(function (t) { return todoMatch(t, f); });
+    var f = todoFilter(), semua = todos().filter(function (t) { return todoMatch(t, f) && !(hapusTunda && hapusTunda.id === t.id); });
     var list = semua.filter(isTugas);
     var buka = todoSorted(list.filter(function (t) { return !C.bool(t.selesai); }));
     var beres = list.filter(function (t) { return C.bool(t.selesai); })

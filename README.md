@@ -10,7 +10,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 
 ---
 
-## Fitur aktif — versi terbaru (v1.18.0 · 24 Des 2026)
+## Fitur aktif — versi terbaru (v1.18.1 · 24 Des 2026)
 
 | Status | Fitur | Bisa apa |
 |---|---|---|
@@ -28,6 +28,10 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ✅ Live | **Tema & mode demo** | Gelap/terang berlaku di semua fitur. Mode demo mulai kosong, data hanya di HP |
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
+
+### Rilis v1.18.1 (24 Des 2026) — Agenda: hapus to-do langsung dari daftar
+- **To-do**: ikon hapus di kanan setiap to-do, sekali ketuk langsung terhapus, bisa **Urungkan** 5 detik. Hanya to-do sendiri & Bersama; agenda & catatan tetap dihapus lewat detailnya.
+- Tes baru `test_todo_hapus.js`. Versi app v1.18.1, cache SW `kantong-v68-versi-1-18-1`. Edge Function tidak berubah.
 
 ### Rilis v1.18.0 (24 Des 2026) — Kantong: saldo khusus
 - **Saldo khusus** di Kantong: Pendidikan, Kesehatan, Fashion, Dana darurat (bisa tambah lain). Tiap saldo = rekening sendiri di Rumah Tangga dengan satu kategori, topup per bulan, dan batas.
