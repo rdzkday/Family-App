@@ -251,6 +251,11 @@ input.input:disabled { opacity: .5; }
   background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: 999px; font-size: 14px; font-weight: 800;
   opacity: 0; transition: opacity .2s, transform .2s; max-width: calc(100% - 32px); pointer-events: none; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+/* aksi di toast (mis. Urungkan) */
+.toast:has(.toast-aksi) { display: flex; align-items: center; gap: 4px; padding: 0 6px 0 18px; white-space: nowrap; }
+.toast.show:has(.toast-aksi) { pointer-events: auto; }
+.toast-aksi { min-height: 44px; padding: 0 12px; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.toast-aksi:focus-visible { outline-color: currentColor; outline-offset: -4px; }
 .toast.bad { background: #FFADB9; color: var(--ink); }
 
 /* ---------- connect ---------- */
@@ -357,6 +362,10 @@ input.input:disabled { opacity: .5; }
 .todo-chk:disabled { cursor: default; }
 .todo-chk:disabled::before { opacity: .4; }
 .todo-main { flex: 1; min-width: 0; min-height: 44px; padding: 8px 0; text-align: left; cursor: pointer; border-radius: 10px; }
+.todo-del { flex: none; width: 44px; height: 44px; margin: 2px -8px 0 0; display: grid; place-items: center; border-radius: 12px; color: var(--text-3); transition: color .15s, background-color .15s; }
+.todo-del svg { width: 20px; height: 20px; }
+@media (hover: hover) { .todo-del:hover { color: var(--todo-bad); } }
+.todo-del:active { color: var(--todo-bad); background: color-mix(in srgb, var(--todo-bad) 12%, transparent); }
 .todo-main .t1 { display: block; font-weight: 800; font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
 .todo-main .t2 { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 3px; font-size: 12px; font-weight: 700; color: var(--text-2); }
 .todo-main .t2:empty { display: none; }
