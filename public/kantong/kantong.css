@@ -1,0 +1,27 @@
+/* Halaman Kantong (/kantong/): kartu pintu masuk Kantong Mini & Brangkas di tab Catat. Hanya dimuat di kantong/index.html.
+   Kantong Mini = saku denim berjahit, Brangkas = pintu baja berpaku. Warna dari token, aman di tema gelap & terang. */
+.pintu-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+.pintu { --kt: color-mix(in srgb, var(--text) 72%, var(--kc)); position: relative; isolation: isolate; overflow: hidden; display: block;
+  height: 96px; padding: 15px 16px; border-radius: var(--br-r); border: 1px solid color-mix(in srgb, var(--kc) 30%, var(--line));
+  color: var(--text); text-decoration: none; transition: border-color .15s ease, transform .15s ease; }
+.pintu::before { content: ''; position: absolute; z-index: -1; inset: 5px; border-radius: 16px; pointer-events: none; }
+.pintu b { display: block; font-size: 16px; font-weight: 800; line-height: 1.25; letter-spacing: -.01em; white-space: nowrap; }
+.pintu small { display: block; margin-top: 3px; font-size: 12.5px; font-weight: 600; line-height: 1.3; color: var(--kt); white-space: nowrap; }
+.pintu svg { position: absolute; z-index: -1; right: 9px; bottom: 8px; width: 72px; height: 54px; color: var(--kc); pointer-events: none; }
+
+.pintu.mini { --kc: var(--br-agenda);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--kc) 7%, transparent) 0 1px, transparent 1px 4px), var(--br-agenda-bg); }
+.pintu.mini::before { border: 1.5px dashed color-mix(in srgb, var(--kc) 42%, transparent); }
+
+.pintu.brangkas { --kc: var(--br-komit); --paku: color-mix(in srgb, var(--kc) 50%, transparent);
+  background: linear-gradient(115deg, transparent 32%, color-mix(in srgb, var(--kc) 13%, transparent) 32% 46%, transparent 46% 51%, color-mix(in srgb, var(--kc) 13%, transparent) 51% 55%, transparent 55%), var(--br-komit-bg); }
+.pintu.brangkas::before { border: 1.5px solid color-mix(in srgb, var(--kc) 26%, transparent);
+--p: radial-gradient(circle, var(--paku) 1.8px, transparent 2.3px) no-repeat;
+  background: var(--p) left 6px bottom 6px / 8px 8px, var(--p) right 6px top 6px / 8px 8px; }
+
+@media (hover: hover) { .pintu:hover { border-color: var(--kc); } }
+.pintu:active { transform: scale(.98); }
+.pintu:focus-visible { outline: 2px solid var(--kc); outline-offset: 3px; }
+@media (max-width: 359px) { .pintu small { display: none; } .pintu svg { width: 60px; height: 45px; } }   /* HP sempit: teks tidak menimpa ilustrasi */
+@media (min-width: 900px) { .pintu { padding-left: 20px; } .pintu svg { right: 18px; } }
+@media (prefers-reduced-motion: reduce) { .pintu { transition: none; } .pintu:active { transform: none; } }

@@ -10,7 +10,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 
 ---
 
-## Fitur aktif — versi terbaru (v1.17.4 · 22 Des 2026)
+## Fitur aktif — versi terbaru (v1.17.5 · 24 Des 2026)
 
 | Status | Fitur | Bisa apa |
 |---|---|---|
@@ -28,6 +28,10 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ✅ Live | **Tema & mode demo** | Gelap/terang berlaku di semua fitur. Mode demo mulai kosong, data hanya di HP |
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
+
+### Rilis v1.17.5 (24 Des 2026) — Kantong: kartu Kantong Mini & Brangkas
+- Tombol di tab Catat jadi **kartu berilustrasi** (tinggi 96px): Kantong Mini = saku denim berjahit + pouch uang, Brangkas = pintu baja + brankas & emas. Tema gelap & terang.
+- Gaya di file baru `kantong/kantong.css` (hanya halaman Kantong). Versi app v1.17.5, cache SW `kantong-v67-versi-1-17-5`. Edge Function tidak berubah.
 
 ### Rilis v1.17.4 (22 Des 2026) — Menu bawah sticky & zoom dikunci
 - **Komitmen & Journal (HP)**: menu bawah sticky, ikut alur halaman (`body.nav-lengket` di `shared/nav.css`), tidak lagi `position: fixed`. Desktop tetap.
