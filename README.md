@@ -29,6 +29,13 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
+### v1.18.0 (24 Des 2026) — Saldo khusus · STAGING, menunggu persetujuan
+- **Saldo khusus** di Kantong: Pendidikan, Kesehatan, Fashion, Dana darurat (bisa tambah lain). Tiap saldo = rekening sendiri di Rumah Tangga dengan satu kategori, topup per bulan, dan batas.
+- **Topup** = pengeluaran bulan itu & memakai budget kategorinya. **Belanja dari saldo** hanya mengurangi saldo: tetap tercatat dengan label "Dari …", tidak dijumlah lagi. Contoh: topup 500rb + berobat 300rb → total 500rb, dipakai dari saldo 300rb, sisa saldo 200rb.
+- Pengingat topup di halaman Catat (sekali konfirmasi, nominal bisa diubah), topup terakhir dipaskan ke batas, berhenti saat penuh. Saldo boleh minus.
+- Pilih kategori yang punya saldo → otomatis dibayar dari saldo itu (bisa diganti). Beranda: saldo dompet Rumah Tangga tidak termasuk saldo khusus.
+- Backend: migrasi `20261224000000_saldo_khusus.sql` (hanya menambah kolom), aksi baru `kantong.topup`. Tes baru `test_saldo.js`, `test_saldo_ui.js`. Cache SW `kantong-v66-versi-1-18-0`. Edge Function berubah.
+
 ### Rilis v1.17.4 (22 Des 2026) — Menu bawah sticky & zoom dikunci
 - **Komitmen & Journal (HP)**: menu bawah sticky, ikut alur halaman (`body.nav-lengket` di `shared/nav.css`), tidak lagi `position: fixed`. Desktop tetap.
 - **Semua halaman app**: tidak bisa di-zoom (cubit, ketuk dua kali, zoom otomatis di kolom isian). Scroll tetap jalan.
@@ -126,7 +133,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 - Backend: migrasi `20261203000000_rumah_tangga.sql`, Edge Function `kantong` v43.
 
 ### Rilis v1.12.0 (1 Des 2026) — transfer internal bukan pengeluaran
-- Semua **transfer antar kantong** (pindah kantong, setoran pribadi → Rumah Tangga, penggantian talangan) **tidak dihitung** sebagai pengeluaran/pemasukan dan tidak memakai budget. Yang dihitung = belanja nyata. Di Ringkasan tampil terpisah sebagai "Transfer masuk/keluar (tidak dihitung)".
+- Semua **transfer antar kantong** (pindah kantong, setoran pribadi → Rumah Tangga, penggantian talangan) **tidak dihitung** sebagai pengeluaran/pemasukan dan tidak memakai budget, kecuali topup ke saldo khusus. Yang dihitung = belanja nyata. Di Ringkasan tampil terpisah sebagai "Transfer masuk/keluar (tidak dihitung)".
 - Toggle "Tampilkan setoran Rumah Tangga di grafik" dihapus (tidak relevan lagi). Kategori sistem setoran disembunyikan dari daftar kategori & budget; budget setoran lama diabaikan.
 - Server: Edge Function `kantong` v42 (gabungan push agenda + transfer internal).
 

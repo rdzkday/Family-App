@@ -25,6 +25,8 @@ jobs:
         run: node kantong/tools/test_siklus.js
       - name: Libur nasional (Kalender)
         run: node kantong/tools/test_libur.js
+      - name: Saldo khusus
+        run: node kantong/tools/test_saldo.js
       - name: Kantong Mini & Brangkas
         run: node kantong/tools/test_km_brangkas.js
       - name: Isi mode demo (semua fitur)
@@ -43,3 +45,5 @@ jobs:
         run: node kantong/tools/test_daily_mood.js
       - name: Menu bawah sama di semua halaman (browser)
         run: node kantong/tools/test_nav.js
+      - name: Saldo khusus (browser)
+        run: node kantong/tools/test_saldo_ui.js

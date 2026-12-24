@@ -9,7 +9,7 @@
 'use strict';
 
 // Naikkan angka ini kalau isi awal demo berubah: data demo lama di HP dibuang sekali (lihat demoTables di base.js).
-var DEMO_VERSI = 3;   // 3 = demo langsung berisi data contoh di semua fitur
+var DEMO_VERSI = 4;   // 3 = demo langsung berisi data contoh di semua fitur, 4 = saldo khusus
 
 // Fitur tambahan (bawaan mati di akun asli) ikut menyala di mode demo supaya bisa dicoba.
 var DEMO_FITUR = { kantong_mini: true, brangkas: true };
@@ -68,12 +68,20 @@ var DemoIsi = (function () {
       [[R, 'riki', { 'Makan/jajan': 1500000, 'Ojol/taxi': 400000, 'Kendaraan pribadi': 350000, 'Paket data': 150000, 'Cafe/hangout': 400000, 'Lain-lain': 300000 }],
         [F, 'istri', { 'Makan/jajan': 1200000, 'Ojol/taxi': 300000, 'Paket data': 120000, 'Cafe/hangout': 350000, 'Lain-lain': 250000 }],
         [R, 'rt', { 'Cicilan': 2500000, 'Operasional rumah': 1200000, 'Belanja bulanan': 1800000, 'Bahan makanan': 2000000, 'Laundry': 250000,
-          'Kesehatan': 400000, 'Hiburan': 500000, 'Sosial': 300000, 'Subscription': 200000, 'Bangun rumah': 1500000 }]].forEach(function (b) {
+          'Kesehatan': 800000, 'Hiburan': 500000, 'Sosial': 300000, 'Subscription': 200000, 'Pendidikan': 500000, 'Fashion': 300000, 'Dana darurat': 1000000, 'Bangun rumah': 1500000 }]].forEach(function (b) {
         var items = {};
         Object.keys(b[2]).forEach(function (n) { if (k(b[1], n)) items[k(b[1], n)] = b[2][n]; });
         h(b[0], 'budget.save', { bulan: bulan, buku: b[1], items: items }, waktu(awalBulan(g), '08:00'));   // bulan lalu terkunci kalau disimpan sekarang
       });
     });
+
+    // saldo khusus: topup bulan lalu sudah dicatat, bulan ini menunggu konfirmasi (Fashion sudah penuh)
+    [['sk-pendidikan', 'Saldo Pendidikan', 'Pendidikan', 500000, 5000000, 2700000], ['sk-kesehatan', 'Saldo Kesehatan', 'Kesehatan', 500000, 5000000, 1450000],
+      ['sk-fashion', 'Saldo Fashion', 'Fashion', 300000, 3000000, 2700000], ['sk-darurat', 'Dana darurat', 'Dana darurat', 1000000, 30000000, 11000000]].forEach(function (x) {
+      h(R, 'kantong.save', { id: x[0], nama: x[1], jenis: 'Debit', buku: 'rt', saldo_kategori: k('rt', x[2]), topup: x[3], batas: x[4], saldo_sekarang: x[5] }, waktu(awalBulan(-1), '07:00'));
+    });
+    h(R, 'kantong.topup', { tanggal: tglBulan(-1, 2), dari: 'kas-rt', items: [{ id: 'sk-pendidikan', nominal: 500000 }, { id: 'sk-kesehatan', nominal: 500000 },
+      { id: 'sk-fashion', nominal: 300000 }, { id: 'sk-darurat', nominal: 1000000 }] }, waktu(tglBulan(-1, 2), '19:00'));
 
     var n = 0;
     function tx(u, g, tgl, tipe, nominal, buku, katNama, kantongId, ket, extra) {
@@ -104,6 +112,7 @@ var DemoIsi = (function () {
       tx(R, g, 12, 'Pengeluaran', 320000, 'rt', 'Hiburan', 'kas-rt', 'Nonton & makan malam berdua');
       tx(F, g, 13, 'Pengeluaran', 180000, 'rt', 'Laundry', 'kas-rt', 'Laundry kiloan');
       tx(R, g, 14, 'Pengeluaran', 275000, 'rt', 'Kesehatan', 'rek-riki', 'Vitamin & obat (talangan Riki)', { reimburse: true });
+      tx(F, g, g ? 20 : 1, 'Pengeluaran', 320000, 'rt', 'Kesehatan', 'sk-kesehatan', 'Kontrol ke dokter gigi');
       tx(R, g, 15, 'Pemasukan', 1750000, 'riki', 'Freelance', 'rek-riki', 'Proyek desain UI');
       tx(F, g, 16, 'Pengeluaran', 230000, 'rt', 'Bahan makanan', 'kas-rt', 'Belanja mingguan');
       tx(R, g, 17, 'Pengeluaran', 140000, 'riki', 'Cafe/hangout', 'rek-riki', 'Ngopi sambil kerja');

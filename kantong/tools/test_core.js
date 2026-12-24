@@ -84,7 +84,7 @@ function utangAntara(store, bersama, pribadi) {
 }
 
 // ---------------------------------------------------------------- versi & salinan core
-eq('versi core 1.17.4', C.VERSION, '1.17.4');
+eq('versi core 1.18.0', C.VERSION, '1.18.0');
 (function () {
   // core.mjs (Edge Function Supabase) harus persis hasil build_core.js
   var fs = require('fs'), build = require(path.join(__dirname, 'build_core.js'));
@@ -1031,7 +1031,7 @@ function komCall(st, uid, action, payload) {
   var n1 = C.templateDaftar('pribadi', 'simpel').length, n2 = C.templateDaftar('pribadi', 'menengah').length, n3 = C.templateDaftar('pribadi', 'detail').length;
   ok('template 1 daftar: semua level sama', n1 === n2 && n2 === n3, [n1, n2, n3].join(','));
   eq('pribadi = 8 pengeluaran + 6 pemasukan', n1, 14);
-  eq('rt = 19 pengeluaran + 1 pemasukan', C.templateDaftar('rt', 'simpel').length, 20);
+  eq('rt = 20 pengeluaran + 1 pemasukan', C.templateDaftar('rt', 'simpel').length, 21);
   eq('nama sesuai daftar keluarga', C.templateDaftar('pribadi', 'simpel')[0].nama, 'Makan/jajan');
   ok('template rt tidak membuat Setoran', !C.templateDaftar('rt', 'detail').some(function (x) { return /setoran/i.test(x.nama); }));
 
@@ -1065,7 +1065,7 @@ function komCall(st, uid, action, payload) {
   lempar('template buku orang lain ditolak', function () { h(st, 'u-febie', 'kategori.template', { buku: 'riki', level: 'simpel' }); });
   try { h(st, 'u-riki', 'kategori.template', { buku: 'rt', level: 'simpel' }); ok('template rt oleh non-manajer ditolak', false); }
   catch (e) { eq('template rt oleh non-manajer ditolak', e.message, 'Hanya manajer keuangan yang bisa mengatur ini'); }
-  eq('template rt oleh manajer boleh', h(st, 'u-febie', 'kategori.template', { buku: 'rt', level: 'simpel' }).dibuat, 20);
+  eq('template rt oleh manajer boleh', h(st, 'u-febie', 'kategori.template', { buku: 'rt', level: 'simpel' }).dibuat, 21);
   lempar('level tidak dikenal ditolak', function () { h(st, 'u-riki', 'kategori.template', { buku: 'riki', level: 'super' }); });
 
   console.log('\nAnti dobel & sub-kategori');

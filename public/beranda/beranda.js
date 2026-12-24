@@ -13,9 +13,10 @@ function moodSvg(m) {
 function sapaan() { var h = new Date().getHours(); return h < 11 ? 'Pagi' : h < 15 ? 'Siang' : h < 18 ? 'Sore' : 'Malam'; }
 function nowLocal() { return todayISO() + 'T' + nowHM(); }
 function bukuRT() { return db().Buku.filter(function (b) { return b.tipe === 'Bersama'; })[0] || null; }
-function saldoBuku(bukuId) {
+// khusus: false = uang yang bebas dipakai (tanpa saldo khusus), true = hanya saldo khusus
+function saldoBuku(bukuId, khusus) {
   var saldo = (S.boot && S.boot.saldo) || {};
-  return db().Kantong.filter(function (k) { return C.bool(k.aktif) && k.buku === bukuId; })
+  return db().Kantong.filter(function (k) { return C.bool(k.aktif) && k.buku === bukuId && C.isSaldoKhusus(k) === !!khusus; })
     .reduce(function (s, k) { return s + (saldo[k.id] || 0); }, 0);
 }
 // Tombol muat ulang di header Beranda: kirim antrean & ambil data terbaru, cek versi web baru (service worker), lalu reload.
@@ -100,6 +101,7 @@ var BerandaView = {
     var pct = Math.round(used * 100);
     var rtHtml = rt ? '<div class="br-rt"><div class="br-lbl">Saldo dompet ' + esc(rt.nama) + '</div>' +
       '<div class="br-big num">' + rp(saldoBuku(rt.id)) + '</div>' +
+      (saldoKhususList(rt.id).length ? '<div class="br-foot br-sk"><span>Belum termasuk saldo khusus <span class="num">' + rp(saldoBuku(rt.id, true)) + '</span></span></div>' : '') +
       (s.budgetTotal ? '<div class="br-bar' + (used > 1 ? ' over' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.min(pct, 100) + '" aria-label="Budget rumah tangga terpakai ' + pct + ' persen"><i style="width:' + Math.min(100, pct) + '%"></i></div>' +
         '<div class="br-foot"><span>Terpakai ' + pct + '%</span><span>dari budget ' + rp(s.budgetTotal) + '</span></div>'
         : '<div class="br-foot"><span>Budget bulan ini belum diatur</span></div>') + '</div>' : '';

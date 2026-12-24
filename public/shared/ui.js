@@ -122,8 +122,8 @@ function skeleton(n) { var s = ''; for (var i = 0; i < (n || 4); i++) s += '<div
 
 function kantongLabel(id) { var k = C.byId(db().Kantong)[id]; return k ? k.nama : C.isVirtual && C.isVirtual(id) ? (String(id).indexOf(C.VK_KM) === 0 ? 'Kantong Mini' : 'Brangkas') : id; }
 function kategoriOf(id) { return C.byId(db().Kategori)[id]; }
-// pengeluaran dihitung kecuali reimburse yang sudah terbayar
-function isCounted(t) { return t.tipe === 'Pengeluaran' && !(C.bool(t.reimburse) && t.terbayar); }
+// pengeluaran dihitung kecuali reimburse yang sudah terbayar & belanja dari saldo khusus (sudah dihitung saat topup)
+function isCounted(t) { if (C.isTopupSaldo(t)) return true; return !C.isDariSaldo(t) && t.tipe === 'Pengeluaran' && !(C.bool(t.reimburse) && t.terbayar); }
 function reimStatus(t) { if (t.tipe !== 'Pengeluaran' || !C.bool(t.reimburse)) return ''; return t.terbayar ? 'paid' : 'wait'; }
 function shortDate(iso) { var p = String(iso).split('-'); return p.length === 3 ? (+p[2]) + ' ' + BULAN[+p[1] - 1].slice(0, 3) : iso; }
 
@@ -168,6 +168,8 @@ function txRow(t, ctxBuku, lewat) {
   var rs = reimStatus(t);
   if (rs === 'wait') tags += '<span class="tag wait">Menunggu reimburse</span>';
   if (rs === 'paid') tags += '<span class="tag paid">Sudah terbayar</span>';
+  if (C.isTopupSaldo(t)) tags += '<span class="tag">Topup saldo</span>';
+  if (C.isDariSaldo(t)) tags += '<span class="tag">Dari ' + esc(kantongLabel(t.saldo_khusus)) + '</span>';
   if (t.sumber === 'auto') tags += '<span class="tag">Otomatis</span>';
   if (t._pending) tags += '<span class="tag" style="color:var(--accent)">belum terkirim</span>';
   return '<button class="tx' + (lewat && lewat[t.id] ? ' over' : '') + '" data-tx="' + esc(t.id) + '"><span class="ic' + (t.tipe === 'Transfer' ? ' tf' : '') + '" style="--c:' + color + '" aria-hidden="true">' + letter + '</span>' +
@@ -181,7 +183,7 @@ function txGroups(list, ctxBuku, lewat) {
   list.forEach(function (t) { (by[t.tanggal] = by[t.tanggal] || []).push(t); });
   return Object.keys(by).sort().reverse().map(function (d) {
     var items = by[d].sort(function (a, b) { return String(b.dibuat || b.id).localeCompare(String(a.dibuat || a.id)); });
-    var out = items.reduce(function (s, t) { return s + (isCounted(t) ? t.nominal : 0); }, 0);
+    var out = items.reduce(function (s, t) { return s + (isCounted(t) && (!ctxBuku || ctxBuku === 'all' || C.bukuBiaya(db(), t) === ctxBuku) ? t.nominal : 0); }, 0);
     return '<div class="day"><div class="day-h"><span>' + dayLabel(d) + '</span><span class="num">' + (out ? '−' + fmt(out) : '') + '</span></div>' +
       '<div class="list">' + items.map(function (t) { return txRow(t, ctxBuku, lewat); }).join('') + '</div></div>';
   }).join('');
