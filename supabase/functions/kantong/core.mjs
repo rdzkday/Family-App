@@ -63,7 +63,7 @@ var KantongCore = (function () {
   var KAT_SETORAN_MASUK = 'setoran-rt-in';
   var TIPE_TX = ['Pengeluaran', 'Pemasukan', 'Transfer'];
   var JENIS_KANTONG = ['Cash', 'Debit', 'E-wallet', 'Kredit'];
-  var VERSION = '1.22.0';
+  var VERSION = '1.23.0';
   // ---------- to-do ----------
   var TODO_BERSAMA = 'bersama';          // pemilik to-do bersama (selain itu: id user)
   var TODO_DURASI = 30;                  // menit, dipakai kalau jam diisi tapi durasi kosong
@@ -208,7 +208,7 @@ var KantongCore = (function () {
   function isTopupSaldo(t) { return !!t && t.tipe === 'Transfer' && !!t.saldo_khusus; }
   function isDariSaldo(t) { return !!t && t.tipe === 'Pengeluaran' && !!t.saldo_khusus; }
   // buku yang menanggung pengeluaran: topup = buku pemilik saldo khusus, selain itu buku transaksinya
-  function bukuBiaya(db, t) { return (isTopupSaldo(t) && bukuOfKantong(db, t.kantong_tujuan)) || t.buku; }
+  function bukuBiaya(db, t) { return ((isTopupSaldo(t) || (isDeposit(t) && arahTransfer(db, t) === 'topup')) && bukuOfKantong(db, t.kantong_tujuan)) || t.buku; }
   // Talangan / reimburse yang dulu diganti dari saldo khusus: tandanya dilepas saat penggantian dibatalkan
   function lepasSaldo(t) { if (t.saldo_khusus && t.saldo_khusus !== t.kantong) t.saldo_khusus = ''; }
   // Keadaan satu saldo khusus bulan ini. saran = nominal topup, dipaskan supaya tidak melewati batas.
@@ -220,6 +220,64 @@ var KantongCore = (function () {
     var saran = Math.min(rutin, ruang);
     return { saldo: v, batas: batas, topup: rutin, sudah: sudah, pakai: pakai, ruang: ruang, penuh: batas > 0 && v >= batas, saran: saran,
       perlu: bool(k.aktif) && !sudah && saran > 0 };
+  }
+
+  // ---------- deposit: uang dompet bersama yang dititipkan ke dompet pribadi untuk satu kategori ----------
+  // Tanda di tx_balik: 'deposit', atau 'deposit:<id>' kalau uangnya berasal dari saldo khusus <id> (sudah dihitung saat topup).
+  //  * Transfer bersama -> pribadi  = deposit masuk. Belum dihitung sebagai pengeluaran.
+  //  * Pengeluaran buku bersama     = dibelanjakan dari deposit. Dihitung saat ini, dan tidak jadi talangan.
+  //  * Transfer pribadi -> bersama  = sisa deposit dikembalikan.
+  // Kolamnya per dompet bersama + orang + kategori induk + asal saldo, terpisah dari hitungan utang / talangan.
+  var DEPOSIT = 'deposit';
+  function isDeposit(t) { var x = String((t && t.tx_balik) || ''); return x === DEPOSIT || x.indexOf(DEPOSIT + ':') === 0; }
+  function isDariDeposit(t) { return isDeposit(t) && t.tipe === 'Pengeluaran'; }
+  function depositSaldo(t) { return String(t.tx_balik).slice(DEPOSIT.length + 1); }
+  function efekDeposit(db, t) {
+    if (!t || t.dihapus || !isDeposit(t)) return null;
+    var asal = bukuOfKantong(db, t.kantong), tuju = bukuOfKantong(db, t.kantong_tujuan), n = num(t.nominal), masuk = false, b = t.buku, p = asal;
+    if (t.tipe === 'Transfer') { masuk = arahTransfer(db, t) === 'ganti'; b = masuk ? asal : tuju; p = masuk ? tuju : asal; }
+    return { buku: b, pemilik: p, kategori: indukDari(byId(db.Kategori), t.kategori), saldo: depositSaldo(t),
+      sisa: masuk ? n : -n, kantong: masuk ? t.kantong_tujuan : '', asal: masuk ? t.kantong : '', tanggal: masuk ? String(t.tanggal) : '' };
+  }
+  function kunciDeposit(p) { return [p.buku, p.pemilik, p.kategori, p.saldo].join('|'); }
+  // kolam baru setelah transaksi 'buang' dicabut dan 'tambah' dimasukkan (dipakai server & tampilan sebelum tersinkron)
+  function geserDeposit(db, kolam, buang, tambah) {
+    var map = {}, urut = [];
+    function slot(p) { var k = kunciDeposit(p); if (!map[k]) { map[k] = { buku: p.buku, pemilik: p.pemilik, kategori: p.kategori, saldo: p.saldo, sisa: 0, kantong: '', asal: '', tanggal: '' }; urut.push(k); } return map[k]; }
+    (kolam || []).forEach(function (p) { var s = slot(p); Object.keys(p).forEach(function (f) { s[f] = p[f]; }); });
+    function ubah(arah) { return function (t) {
+      var e = efekDeposit(db, t); if (!e) return;
+      var s = slot(e); s.sisa += arah * e.sisa;
+      if (arah > 0 && e.kantong && e.tanggal >= s.tanggal) { s.kantong = e.kantong; s.asal = e.asal; s.tanggal = e.tanggal; }
+    }; }
+    (buang || []).forEach(ubah(-1)); (tambah || []).forEach(ubah(1));
+    return urut.map(function (k) { return map[k]; });
+  }
+  function computeDeposit(db) { return geserDeposit(db, [], [], liveTx(db)).filter(function (p) { return p.sisa !== 0; }); }
+  // tolak perubahan yang membuat deposit minus (mis. menghapus deposit yang sudah dibelanjakan)
+  function cekDeposit(db, lama, baru) {
+    var dulu = {}; lama.forEach(function (p) { dulu[kunciDeposit(p)] = p.sisa; });
+    baru.forEach(function (p) {
+      if (p.sisa >= 0 || p.sisa >= (dulu[kunciDeposit(p)] || 0)) return;
+      throw err('Sisa deposit ' + ((byId(db.Kategori)[p.kategori] || {}).nama || '') + ' kurang Rp ' + String(-p.sisa).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '. Bagian yang sudah dipakai tidak bisa ditarik.');
+    });
+    return baru;
+  }
+  // Belanja yang memakai deposit: sebesar sisanya ditandai dari deposit, kelebihannya jadi catatan talangan sendiri (id pecahId).
+  function bagiDeposit(db, t, kolam, pecahId) {
+    var p = bukuOfKantong(db, t.kantong), ki = indukDari(byId(db.Kategori), t.kategori), sisa = num(t.nominal), out = [];
+    if (t.tipe !== 'Pengeluaran') return [t];
+    function potong(n, tanda, saldo) {
+      var x = clone(t); x.nominal = n; x.reimburse = false; x.terbayar = tanda ? t.tanggal : ''; x.tx_balik = tanda; x.saldo_khusus = saldo;
+      if (out.length) x.id = pecahId + (out.length > 1 ? '-' + out.length : '');
+      out.push(x); sisa -= n;
+    }
+    kolam.forEach(function (k) {
+      if (sisa > 0 && k.sisa > 0 && k.buku === t.buku && k.pemilik === p && k.kategori === ki) potong(Math.min(sisa, k.sisa), DEPOSIT + (k.saldo ? ':' + k.saldo : ''), k.saldo);
+    });
+    if (!out.length) return [t];
+    if (sisa > 0) potong(sisa, '', '');
+    return out;
   }
 
   // apakah transaksi relevan untuk tampilan buku tertentu ('all' = semua)
@@ -276,7 +334,7 @@ var KantongCore = (function () {
         // Transfer internal (pindah antar kantong, setoran pribadi -> dompet bersama, penggantian talangan)
         // BUKAN pengeluaran/pemasukan dan tidak memakai budget. Yang dihitung pengeluaran = belanja nyata.
         // src && dst berarti kedua sisi ada di tampilan ini (mis. buku 'all' atau pindah dalam buku): tidak dicatat.
-        var topup = arahTransfer(db, t) === 'topup';
+        var topup = !isDeposit(t) && arahTransfer(db, t) === 'topup';
         if (src && !dst) { s.transferKeluar += n; if (topup) s.setoran += n; }
         if (dst && !src) { s.transferMasuk += n; if (topup) s.setoranMasuk += n; }
         // pengecualian: topup saldo khusus = pengeluaran kategorinya, di buku pemilik saldo
@@ -540,6 +598,16 @@ var KantongCore = (function () {
       if (existing && existing.tipe === 'Transfer' && keep('kantong') && keep('kantong_tujuan')) {
         t.saldo_khusus = String(existing.saldo_khusus || ''); t.kategori = t.saldo_khusus ? String(existing.kategori || '') : '';
       } else if (isSaldoKhusus(dst) && !isSaldoKhusus(src)) { t.saldo_khusus = dst.id; t.kategori = dst.saldo_kategori; }
+      // deposit: hanya kalau diminta (input.deposit) atau memang sudah deposit
+      var arahD = arahTransfer(db, t), exD = isDeposit(existing) && existing.tipe === 'Transfer' && arahTransfer(db, existing) === arahD ? existing : null;
+      if (arahD && (input.deposit === undefined ? exD : bool(input.deposit))) {
+        var kd = kat[String(input.kategori || (exD || {}).kategori || '')], sal = arahD === 'ganti' ? src : dst;
+        if (!kd || kd.tipe !== 'Pengeluaran') throw err('Pilih kategori deposit');
+        if (scopeOf(kd).indexOf(sal.buku) < 0) throw err('Kategori "' + kd.nama + '" tidak tersedia di ' + (byId(db.Buku)[sal.buku] || {}).nama);
+        t.tx_balik = exD && exD[arahD === 'ganti' ? 'kantong' : 'kantong_tujuan'] === sal.id ? exD.tx_balik : DEPOSIT + (isSaldoKhusus(sal) ? ':' + sal.id : '');
+        if (isSaldoKhusus(sal) && depositSaldo(t) && indukDari(kat, kd.id) !== sal.saldo_kategori) throw err(sal.nama + ' hanya untuk kategori ' + ((kat[sal.saldo_kategori] || {}).nama || ''));
+        t.kategori = kd.id; t.saldo_khusus = '';
+      }
     } else {
       t.kantong_tujuan = '';
       if (!byId(db.Buku)[t.buku]) throw err('Buku tidak valid');
@@ -551,6 +619,8 @@ var KantongCore = (function () {
       if (t.tipe === 'Pemasukan') { t.reimburse = false; t.terbayar = ''; t.tx_balik = ''; }
       else {
         var lama = existing && existing.tipe === 'Pengeluaran' ? String(existing.saldo_khusus || '') : '';
+        // tanda deposit dilepas dulu, lalu dibagi ulang (bagiDeposit) sesuai isi terbarunya
+        if (isDeposit(t)) { if (lama && lama === depositSaldo(t)) lama = ''; t.terbayar = ''; t.tx_balik = ''; }
         var gantiSaldo = lama && lama !== existing.kantong;   // talangan / reimburse yang diganti dari saldo khusus
         if (existing && existing.tipe === 'Pengeluaran' && keep('kantong')) t.saldo_khusus = lama;
         else if (isSaldoKhusus(src)) t.saldo_khusus = src.id;
@@ -577,6 +647,7 @@ var KantongCore = (function () {
     function pribadi(kid) { var k = kmap[kid]; var b = k ? bmap[k.buku] : null; return b && b.tipe === 'Pribadi' ? b : null; }
     function bersama(kid) { var k = kmap[kid]; var b = k ? bmap[k.buku] : null; return b && b.tipe === 'Bersama' ? b : null; }
     liveTx(db).forEach(function (t) {
+      if (isDeposit(t)) return;   // punya hitungan sendiri (computeDeposit)
       var n = num(t.nominal), tb = bmap[t.buku];
       if (t.tipe === 'Pengeluaran' && tb && tb.tipe === 'Bersama' && (!bool(t.reimburse) || reimburseLunasTalangan(t, txmapU))) {
         var p = pribadi(t.kantong); if (p) add(tb.id, p.id, n);
@@ -644,7 +715,7 @@ var KantongCore = (function () {
     var terpasang = {};   // id transfer -> total belanja yang ditutupnya
     live.forEach(function (t) {
       var bb = bmap[t.buku];
-      if (!bb || bb.tipe !== 'Bersama' || t.tipe === 'Transfer') return;
+      if (!bb || bb.tipe !== 'Bersama' || t.tipe === 'Transfer' || isDeposit(t)) return;
       var p = tipeBuku(t.kantong, 'Pribadi'); if (!p) return;
       if (t.tipe === 'Pemasukan') { if (t.sumber !== 'auto') slot(bb.id, p).pegang.push(Object.assign(ringkas(t), { tipe: t.tipe, kantong_tujuan: '', sisa: num(t.nominal) })); return; }
       if (bool(t.reimburse) && !t.terbayar) { slot(bb.id, p).tunggu.push(Object.assign(ringkas(t), { buku: bb.id, pemilik: p })); return; }
@@ -655,7 +726,7 @@ var KantongCore = (function () {
       if (ditutupPegangan(t, tmap)) slot(bb.id, p).baru.push(ringkas(t));
     });
     live.forEach(function (t) {
-      if (t.tipe !== 'Transfer' || String(t.id).indexOf('rb-') === 0) return;
+      if (t.tipe !== 'Transfer' || isDeposit(t) || String(t.id).indexOf('rb-') === 0) return;
       var b = tipeBuku(t.kantong, 'Bersama'), p = tipeBuku(t.kantong_tujuan, 'Pribadi'); if (!b || !p) return;
       var sisa = num(t.nominal) - (terpasang[t.id] || 0);
       if (sisa > 0) slot(b, p).pegang.push(Object.assign(ringkas(t), { tipe: t.tipe, kantong_tujuan: t.kantong_tujuan, sisa: sisa }));
@@ -3071,7 +3142,7 @@ var KantongCore = (function () {
           buku: sortBy(db.Buku, 'urutan'), users: db.Users,
           kategori: sortBy(db.Kategori, 'urutan'), kantong: sortBy(db.Kantong, 'urutan'),
           saldo: computeSaldo(db).saldo, bulan: Object.keys(months).sort().reverse(),
-          utang: computeUtang(db), talangan: computeTalangan(db), pegangan: computePegangan(db), pakai: pakaiKantong(db),
+          utang: computeUtang(db), talangan: computeTalangan(db), pegangan: computePegangan(db), deposit: computeDeposit(db), pakai: pakaiKantong(db),
           rencana: db.Buku.reduce(function (m, b) { m[b.id] = rencanaBuku(b); return m; }, {}),
           fitur: store.fitur || null
         };
@@ -3092,6 +3163,14 @@ var KantongCore = (function () {
         if (ex && ex.sumber === 'auto') throw err('Catatan otomatis. Ubah lewat transaksi reimburse aslinya.');
         if (ex && SUMBER_FITUR[ex.sumber]) throw err('Dicatat oleh ' + SUMBER_FITUR[ex.sumber] + '. Ubah lewat ' + SUMBER_FITUR[ex.sumber] + '.');
         var t = cleanTx(payload, db, user, ex);
+        // belanja pakai deposit: kelebihannya dicatat dengan id dari pengirim. Id itu sudah ada = kiriman ulang, jangan dicatat dua kali.
+        var pecahId = String(payload.pecah_id || '').slice(0, 64), pakaiDep = t.tipe === 'Pengeluaran' && (payload.pakai_deposit === undefined ? isDariDeposit(ex) : bool(payload.pakai_deposit));
+        if (pecahId && byId(db.Transaksi)[pecahId]) return { tx: ex || t };
+        if (pakaiDep && ex && ex.terbayar && !isDeposit(ex)) throw err('Transaksi ini sudah ditandai dibayar. Batalkan dulu sebelum memakai deposit.');
+        // transfer lama jadi deposit: hanya kalau belum dipakai menutup talangan
+        if (ex && ex.tipe === 'Transfer' && isDeposit(t) && !isDeposit(ex) && arahTransfer(db, ex) === 'ganti' &&
+          !computePegangan(db).some(function (g) { return g.pegang.some(function (x) { return x.id === ex.id && x.sisa === num(ex.nominal); }); })) throw err('Transfer ini sudah dipakai mengganti talangan, jadi tidak bisa jadi deposit.');
+        var kolamLama = computeDeposit(db);
         // jika transaksi reimburse yang sudah terbayar diubah, catatan pemasukan otomatisnya ikut
         var linked = ex && ex.tx_balik ? byId(db.Transaksi)[ex.tx_balik] : null;
         if (linked && !linked.dihapus) {
@@ -3127,8 +3206,10 @@ var KantongCore = (function () {
         t.sumber = ex ? (ex.sumber || 'app') : 'app';
         t.dibuat = ex ? ex.dibuat : nowIso;
         t.diubah = nowIso; t.dihapus = '';
-        store.upsert('Transaksi', t);
-        return { tx: t };
+        var bagian = pakaiDep ? bagiDeposit(db, t, geserDeposit(db, kolamLama, ex ? [ex] : [], []), pecahId || t.id + '-t') : [t];
+        cekDeposit(db, kolamLama, geserDeposit(db, kolamLama, ex ? [ex] : [], bagian));
+        bagian.forEach(function (x) { store.upsert('Transaksi', x); });
+        return { tx: bagian[0], pecahan: bagian.slice(1) };
       }
       case 'tx.reimburse': {
         var rx = byId(db.Transaksi)[payload.id];
@@ -3245,6 +3326,7 @@ var KantongCore = (function () {
         if (!canWrite(db, user, d.buku)) throw err('Kamu hanya bisa melihat transaksi ini');
         if (d.sumber === 'auto') throw err('Catatan otomatis. Batalkan lewat transaksi reimburse aslinya.');
         if (SUMBER_FITUR[d.sumber]) throw err('Dicatat oleh ' + SUMBER_FITUR[d.sumber] + '. Hapus lewat ' + SUMBER_FITUR[d.sumber] + '.');
+        if (isDeposit(d)) { var kolamD = computeDeposit(db); cekDeposit(db, kolamD, geserDeposit(db, kolamD, [d], [])); }
         if (d.tx_balik) {
           var dl = byId(db.Transaksi)[d.tx_balik];
           // transfer pelunasan talangan dibiarkan: bisa dipakai transaksi lain.
@@ -3598,6 +3680,7 @@ var KantongCore = (function () {
     isSaldoKhusus: isSaldoKhusus, isTopupSaldo: isTopupSaldo, isDariSaldo: isDariSaldo, bukuBiaya: bukuBiaya, statusSaldo: statusSaldo,
     bukuOfKantong: bukuOfKantong, scopeOf: scopeOf, bool: bool, num: num, byId: byId,
     addDays: addDays, slug: slug, handle: handle, memoryStore: memoryStore, cleanTx: cleanTx,
+    isDeposit: isDeposit, isDariDeposit: isDariDeposit, computeDeposit: computeDeposit, geserDeposit: geserDeposit, cekDeposit: cekDeposit, bagiDeposit: bagiDeposit,
     computeUtang: computeUtang, computeTalangan: computeTalangan, computePegangan: computePegangan, pakaiPegangan: pakaiPegangan, TITIPAN: TITIPAN, namaPeruntukan: namaPeruntukan, arahTransfer: arahTransfer, reimburseInternal: reimburseInternal,
     KAT_REIMBURSE: KAT_REIMBURSE, KAT_SETORAN: KAT_SETORAN, KAT_SETORAN_MASUK: KAT_SETORAN_MASUK,
     TEMPLATE_KATEGORI: TEMPLATE_KATEGORI, TEMPLATE_LEVEL: TEMPLATE_LEVEL, POS: POS, POS_NAMA: POS_NAMA, RASIO_BAKU: RASIO_BAKU,

@@ -29,6 +29,8 @@ jobs:
         run: node kantong/tools/test_saldo.js
       - name: Talangan & uang yang dipegang
         run: node kantong/tools/test_talangan.js
+      - name: Deposit
+        run: node kantong/tools/test_deposit.js
       - name: Kantong Mini & Brangkas
         run: node kantong/tools/test_km_brangkas.js
       - name: Isi mode demo (semua fitur)
@@ -59,5 +61,7 @@ jobs:
         run: node kantong/tools/test_talangan_ui.js
       - name: Pengaturan Kantong (browser)
         run: node kantong/tools/test_atur_kantong.js
+      - name: Layar deposit (browser)
+        run: node kantong/tools/test_deposit_ui.js
       - name: Donat ketuk di Ringkasan (browser)
         run: node kantong/tools/test_donat.js

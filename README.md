@@ -29,12 +29,21 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
-### v1.22.0 (25 Des 2026) — Kantong: pengaturan kantong & saldo khusus · STAGING, menunggu persetujuan
+### Berikutnya (25 Des 2026) — Kantong: donat ketuk di Ringkasan · STAGING, menunggu persetujuan
+- **Donat ketuk di Ringkasan**: ketuk potongan = nama, nominal & persennya tampil di tengah; ketuk tengah = kembali ke total. Isi kartu tetap pemasukan, pengeluaran, selisih. 6 kategori terbesar dapat warna yang pasti berbeda, sisanya abu; daftar Per kategori memakai warna yang sama. Hanya web (`laporan.js`, `kantong.css`), donat Brangkas tidak berubah. Tes `test_donat.js`. Cache SW `kantong-v80-versi-1-23-0`.
+
+### Rilis v1.23.0 (25 Des 2026) — Kantong: deposit per kategori
+- **Transfer Rumah Tangga → dompet Riki/Febie** wajib pilih kategori dan jadi **deposit** kategori itu. Transfernya belum dihitung pengeluaran; baru dihitung saat dibelanjakan.
+- **Catat pengeluaran**: kalau kategorinya masih punya deposit, muncul pilihan **Pakai deposit**. Belanja yang melebihi sisa dicatat jadi 2: dari deposit, dan talangan.
+- Kartu **Deposit** di Catat & Ringkasan: sisa per kategori, Pakai, **Kembalikan** ke dompet Rumah Tangga, riwayat. Deposit yang sudah dipakai tidak bisa dihapus / dikecilkan di bawah pemakaiannya.
+- Terpisah dari Talangan: mengganti talangan tetap lewat kartu Talangan. Transfer lama tidak berubah; yang belum terpakai bisa dijadikan deposit dengan mengisi kategorinya.
+- Edge Function berubah (`tx.save`, `tx.delete`, bootstrap `deposit`), tanpa migrasi. Tes baru `test_deposit.js`, `test_deposit_ui.js`. Cache SW `kantong-v79-versi-1-23-0`.
+
+### Rilis v1.22.0 (25 Des 2026) — Kantong: pengaturan kantong & saldo khusus
 - **Pengaturan › Kantong** dibagi per bagian yang bisa **dibuka-tutup**: kantong per orang, saldo khusus, kategori. Keadaannya diingat di HP.
 - **Hapus kantong** dengan popup konfirmasi, hanya untuk yang belum pernah dipakai (ikon hapus di daftar). Yang punya catatan ditawarkan **nonaktif** supaya riwayat & saldo tetap benar.
 - **Saldo khusus** ditambah, diubah, dan dihapus di Pengaturan. Halaman Kantong hanya menampilkan saldo yang sudah ada.
-- Edge Function berubah (aksi `kantong.delete`, bootstrap `pakai`). Migrasi `20261225000000_hapus_kantong.sql` (fungsi `kantong_simpan`, data tidak disentuh). Tes baru `test_atur_kantong.js`.
-- **Donat ketuk di Ringkasan**: ketuk potongan = nama, nominal & persennya tampil di tengah; ketuk tengah = kembali ke total. Isi kartu tetap pemasukan, pengeluaran, selisih. 6 kategori terbesar dapat warna yang pasti berbeda, sisanya abu; daftar Per kategori memakai warna yang sama. Hanya web (`laporan.js`, `kantong.css`), donat Brangkas tidak berubah. Tes `test_donat.js`. Cache SW `kantong-v79-versi-1-22-0`.
+- Edge Function berubah (aksi `kantong.delete`, bootstrap `pakai`). Migrasi `20261225000000_hapus_kantong.sql` (fungsi `kantong_simpan`, data tidak disentuh). Tes baru `test_atur_kantong.js`. Cache SW `kantong-v78-versi-1-22-0`.
 
 ### Rilis v1.21.0 (24 Des 2026) — Pomodoro di To-do
 - **Tombol timer di tiap to-do** (untukku & Bersama, belum selesai): fokus lalu istirahat, bawaan **25-5**, bisa diubah (maks 180 / 60 menit) dan diingat di HP itu.

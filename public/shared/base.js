@@ -233,13 +233,21 @@ function findTx(id) {
   });
   return found;
 }
+// sisa deposit di layar ikut berubah sebelum tersinkron
+function depositLokal(buang, tambah) {
+  if (S.boot) S.boot.deposit = C.geserDeposit(db(), S.boot.deposit, buang, tambah).filter(function (p) { return p.sisa !== 0; });
+}
 function applyLocal(op) {
   if (op.action === 'tx.save') {
     var t = op.payload, ex = findTx(t.id);
-    removeTxLocal(t.id);
+    var isi = Object.assign({}, t); delete isi.deposit; delete isi.pakai_deposit; delete isi.pecah_id;
+    var bag = t.pakai_deposit ? C.bagiDeposit(db(), isi, C.geserDeposit(db(), (S.boot || {}).deposit, ex ? [ex] : [], []), t.pecah_id) : [isi];
+    depositLokal(ex ? [ex] : [], bag);
+    bag.forEach(function (x) { removeTxLocal(x.id); });
     var m = S.months[t.tanggal.slice(0, 7)];
-    if (m) m.transaksi.push(Object.assign({}, t, { oleh: ex ? ex.oleh : me().id, _pending: true }));
+    if (m) bag.forEach(function (x) { m.transaksi.push(Object.assign({}, x, { oleh: ex ? ex.oleh : me().id, _pending: true })); });
   } else if (op.action === 'tx.delete') {
+    var hps = findTx(op.payload.id); if (hps) depositLokal([hps], []);
     removeTxLocal(op.payload.id);
   } else if (op.action === 'tx.reimburse') {
     var rt = findTx(op.payload.id);
