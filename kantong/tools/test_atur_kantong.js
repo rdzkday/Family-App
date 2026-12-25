@@ -36,13 +36,13 @@ const srv = http.createServer((req, res) => {
   cek('ikon hapus hanya di kantong yang belum dipakai', await p.locator('#lipat-buku-riki [data-hapusk]').count() === 1 && /belum pernah dipakai/.test(await T('#lipat-buku-riki')), await T('#lipat-buku-riki'));
   await foto('2-terbuka');
   await p.click('#lipat-buku-riki [data-hapusk]'); await p.waitForSelector('#hk-ya'); await foto('3-konfirmasi');
-  cek('popup menyebut saldo yang ikut hilang', /Rp 273\.722/.test(await T('.sheet-b')) && /Tidak bisa dibatalkan/.test(await T('.sheet-b')));
+  cek('popup menyebut saldo yang ikut hilang', /Rp 273\.722/.test(await T('.hapus-isi >> nth=-1')) && /Tidak bisa dibatalkan/.test(await T('.hapus-isi >> nth=-1')));
   await p.click('#hk-batal'); await jeda();
   cek('Batal: kantong tetap ada', await p.locator('#lipat-buku-riki [data-hapusk]').count() === 1);
   await p.click('#lipat-buku-riki [data-hapusk]'); await p.click('#hk-ya'); await jeda();
   cek('Hapus: kantong hilang', !/Rekening lama/.test(await T('#lipat-buku-riki')));
   await p.click('[data-k="rek-riki"]'); await p.click('#k-hapus'); await p.waitForSelector('#hk-ya');
-  cek('punya catatan: ditawarkan nonaktif', /tidak bisa dihapus permanen/.test(await T('.sheet.show >> nth=-1')) && (await p.textContent('#hk-ya')) === 'Nonaktifkan'); await foto('4-terpakai');
+  cek('punya catatan: ditawarkan nonaktif', /tidak bisa dihapus permanen/.test(await T('.hapus-isi >> nth=-1')) && (await p.textContent('#hk-ya')) === 'Nonaktifkan'); await foto('4-terpakai');
   await p.click('#hk-ya'); await jeda();
   cek('dinonaktifkan, riwayat tetap ada', /nonaktif/.test(await T('[data-k="rek-riki"]')) && await p.evaluate(() => S.boot.pakai['rek-riki'] > 0));
   await p.click('[data-lipat="buku-riki"]'); cek('bisa ditutup lagi', !(await p.locator('[data-k="rek-riki"]').isVisible()));
