@@ -29,6 +29,13 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
+### Rilis v1.24.0 (25 Des 2026) — Kantong: kategori bersama
+- **Pengaturan > Kategori**: nama yang sama tampil satu baris dengan semua dompet pemakainya. Kategori yang belum dipakai dompetmu punya tombol **Pakai**. Menambah kategori dengan nama yang sudah ada = ikut memakai yang itu, tidak membuat baru. Berlaku untuk Pengeluaran & Pemasukan.
+- Catatan & budget tetap terpisah per dompet. Kategori yang masih dipakai pasangan tidak bisa dinonaktifkan atau dihapus, cukup dilepas dari dompet sendiri.
+- **Ringkasan > Semua**: satu baris & satu garis per nama kategori, dibagi per dompet (Riki, Febie, Rumah Tangga) dengan nominal masing-masing dan totalnya. Rinciannya ikut digabung. Beda tanda baca atau kata "dan" dianggap sama ("Lain lain" = "Lain-lain", "Makan dan jajan" = "Makan/jajan").
+- Kategori lama tidak diubah atau dipindah, hanya digabung di tampilan. Peringatan budget dihitung dari budget dompet masing-masing.
+- Edge Function berubah (`kategori.save`), tanpa migrasi. Tes baru `test_kategori_bersama.js`, `test_kategori_bersama_ui.js`. Cache SW `kantong-v81-versi-1-24-0`.
+
 ### Rilis v1.23.1 (25 Des 2026) — Kantong: donat ketuk di Ringkasan
 - **Donat ketuk di Ringkasan**: ketuk potongan = nama, nominal & persennya tampil di tengah; ketuk tengah = kembali ke total. Isi kartu tetap pemasukan, pengeluaran, selisih. 6 kategori terbesar dapat warna yang pasti berbeda, sisanya abu; daftar Per kategori memakai warna yang sama. Hanya web (`laporan.js`, `kantong.css`), donat Brangkas tidak berubah. Tes `test_donat.js`. Versi app v1.23.1, cache SW `kantong-v80-versi-1-23-1`. Edge Function tidak berubah.
 

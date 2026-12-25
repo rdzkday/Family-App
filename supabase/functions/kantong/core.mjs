@@ -63,7 +63,7 @@ var KantongCore = (function () {
   var KAT_SETORAN_MASUK = 'setoran-rt-in';
   var TIPE_TX = ['Pengeluaran', 'Pemasukan', 'Transfer'];
   var JENIS_KANTONG = ['Cash', 'Debit', 'E-wallet', 'Kredit'];
-  var VERSION = '1.23.1';
+  var VERSION = '1.24.0';
   // ---------- to-do ----------
   var TODO_BERSAMA = 'bersama';          // pemilik to-do bersama (selain itu: id user)
   var TODO_DURASI = 30;                  // menit, dipakai kalau jam diisi tapi durasi kosong
@@ -309,6 +309,7 @@ var KantongCore = (function () {
     var s = { pemasukan: 0, pengeluaran: 0, reimburse: 0, reimburseMenunggu: 0, transferMasuk: 0, transferKeluar: 0,
       setoran: 0, setoranMasuk: 0, budgetTotal: 0, perKategori: [], perMasuk: [],
       topupSaldo: 0, dariSaldo: 0, perSaldo: [] };
+    var bagi = {}, bagiKe = function (kid, b, n) { bagi[kid] = bagi[kid] || {}; bagi[kid][b] = (bagi[kid][b] || 0) + n; };   // per kategori: { buku: total }
     var spend = {}, inc = {}, rinci = {}, pakaiSaldo = {}, txmap = byId(db.Transaksi || []);
     monthTx.forEach(function (t) {
       if (t.dihapus) return;
@@ -323,12 +324,12 @@ var KantongCore = (function () {
         if (k && !bool(k.hitung)) return;
         // pengeluaran di sub dijumlah ke induknya; rincian per sub disimpan terpisah
         var ki = indukDari(kmap, t.kategori);
-        s.pengeluaran += n; spend[ki] = (spend[ki] || 0) + n;
+        s.pengeluaran += n; spend[ki] = (spend[ki] || 0) + n; bagiKe(ki, t.buku, n);
         rinci[ki] = rinci[ki] || {}; rinci[ki][t.kategori] = (rinci[ki][t.kategori] || 0) + n;
       } else if (t.tipe === 'Pemasukan' && inSet(t.buku)) {
         if (k && !bool(k.hitung)) return;
         var km = indukDari(kmap, t.kategori);
-        s.pemasukan += n; inc[km] = (inc[km] || 0) + n;
+        s.pemasukan += n; inc[km] = (inc[km] || 0) + n; bagiKe(km, t.buku, n);
       } else if (t.tipe === 'Transfer') {
         var src = inSet(t.buku), dst = inSet(bukuOfKantong(db, t.kantong_tujuan));
         // Transfer internal (pindah antar kantong, setoran pribadi -> dompet bersama, penggantian talangan)
@@ -340,12 +341,12 @@ var KantongCore = (function () {
         // pengecualian: topup saldo khusus = pengeluaran kategorinya, di buku pemilik saldo
         if (isTopupSaldo(t) && dst && !(k && !bool(k.hitung))) {
           var kt = indukDari(kmap, t.kategori);
-          s.pengeluaran += n; s.topupSaldo += n; spend[kt] = (spend[kt] || 0) + n;
+          s.pengeluaran += n; s.topupSaldo += n; spend[kt] = (spend[kt] || 0) + n; bagiKe(kt, bukuBiaya(db, t), n);
           rinci[kt] = rinci[kt] || {}; rinci[kt][t.kategori] = (rinci[kt][t.kategori] || 0) + n;
         }
       }
     });
-    var bud = {};
+    var bud = {}, budB = {};
     Object.keys(budgets || {}).forEach(function (b) {
       if (!inSet(b)) return;
       var items = budgets[b].items || {};
@@ -353,6 +354,7 @@ var KantongCore = (function () {
       Object.keys(items).forEach(function (kid) {
         if (kid === KAT_SETORAN || kid === KAT_SETORAN_MASUK) return;   // budget setoran lama: transfer, bukan pengeluaran
         var ki = indukDari(kmap, kid); bud[ki] = (bud[ki] || 0) + num(items[kid]);
+        if (num(items[kid])) { budB[ki] = budB[ki] || {}; budB[ki][b] = (budB[ki][b] || 0) + num(items[kid]); }
       });
     });
     var ids = {};
@@ -367,11 +369,11 @@ var KantongCore = (function () {
         return { id: sid, nama: sk.nama, warna: sk.warna, total: rinci[kid][sid], langsung: sid === kid };
       }).sort(function (a, b) { return b.total - a.total; });
       return { id: kid, nama: k.nama, warna: k.warna, total: total, budget: b, sisa: b - total,
-        pct: s.pengeluaran > 0 ? total / s.pengeluaran : 0, pos: k.pos || '', sub: sub };
+        pct: s.pengeluaran > 0 ? total / s.pengeluaran : 0, pos: k.pos || '', sub: sub, perBuku: bagi[kid] || {}, budBuku: budB[kid] || {} };
     }).sort(function (a, b) { return b.total - a.total || b.budget - a.budget; });
     s.perMasuk = Object.keys(inc).map(function (kid) {
       var k = kmap[kid] || katBawaan(kid);
-      return { id: kid, nama: k.nama, warna: k.warna, total: inc[kid] };
+      return { id: kid, nama: k.nama, warna: k.warna, total: inc[kid], perBuku: bagi[kid] || {} };
     }).sort(function (a, b) { return b.total - a.total; });
     s.perSaldo = Object.keys(pakaiSaldo).map(function (id) { return { id: id, total: pakaiSaldo[id] }; })
       .sort(function (a, b) { return b.total - a.total; });
@@ -437,6 +439,29 @@ var KantongCore = (function () {
   var KAT_SISTEM = [KAT_REIMBURSE, KAT_SETORAN, KAT_SETORAN_MASUK, KAT_HASIL_INVESTASI];
 
   // nama dibandingkan tanpa beda huruf besar/kecil & spasi (sama dengan index unik di database)
+  // Kunci nama untuk menyamakan kategori antar dompet: "Lain lain" = "Lain-lain", "Makan dan jajan" = "Makan/jajan".
+  function kunciNama(s) {
+    var n = normNama(s), k = n.replace(/[-\/&+.,_]+/g, ' ').replace(/(^| )dan(?= |$)/g, ' ').replace(/\s+/g, ' ').trim();
+    return k || n;
+  }
+  // Gabungkan baris perKategori / perMasuk (tampilan semua buku) yang namanya sama. Datanya tetap terpisah; pembagiannya ada di perBuku.
+  function gabungKategori(list) {
+    var map = {}, urut = [], total = 0;
+    list.forEach(function (x) {
+      total += x.total;
+      var kn = kunciNama(x.nama), g = map[kn];
+      if (!g) { g = map[kn] = clone(x); g.ids = [x.id]; g.perBuku = clone(x.perBuku || {}); g.budBuku = clone(x.budBuku || {}); g.sub = (x.sub || []).slice(); urut.push(g); return; }
+      g.ids.push(x.id); g.total += x.total; g.pos = g.pos || x.pos;
+      if (x.budget !== undefined) { g.budget += x.budget; g.sisa = g.budget - g.total; }
+      ['perBuku', 'budBuku'].forEach(function (f) { Object.keys(x[f] || {}).forEach(function (b) { g[f][b] = (g[f][b] || 0) + x[f][b]; }); });
+      (x.sub || []).forEach(function (s) {
+        var ada = s.langsung && g.sub.filter(function (y) { return y.langsung; })[0];
+        if (ada) { var i = g.sub.indexOf(ada); g.sub[i] = clone(ada); g.sub[i].total += s.total; } else g.sub.push(s);
+      });
+    });
+    return urut.map(function (g) { g.pct = total > 0 ? g.total / total : 0; return g; })
+      .sort(function (a, b) { return b.total - a.total || num(b.budget) - num(a.budget); });
+  }
   function normNama(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
   function isSistem(k) { return KAT_SISTEM.indexOf(k && k.id) >= 0; }
   function jenisTemplate(b) { return b && b.tipe === 'Bersama' ? 'rt' : 'pribadi'; }
@@ -3381,6 +3406,20 @@ var KantongCore = (function () {
         if (aktifBaru) {
           var kembar = kategoriKembar(db, nama, scope, induk, kex ? kex.id : '');
           if (kembar) throw err('Kategori "' + kembar.nama + '" sudah ada' + (induk ? ' di induk ini' : ' di buku ini'));
+        } else if (kex && bool(kex.aktif)) {
+          var lainH = old.filter(function (b) { return !canWrite(db, user, b); })[0];
+          if (lainH) throw err('Kategori ini masih dipakai ' + byId(db.Buku)[lainH].nama + '. Lepas dari dompetmu saja.');
+        }
+        // kategori baru yang namanya sudah dipakai dompet lain: ikut memakai kategori itu, tidak membuat yang baru
+        if (!kex && !induk && aktifBaru) {
+          var samaN = db.Kategori.filter(function (x) { return bool(x.aktif) && !x.induk && !isSistem(x) && x.tipe === tipe && kunciNama(x.nama) === kunciNama(nama); });
+          if (samaN.length) {
+            var tambahB = scope.filter(function (b) { return !samaN.some(function (x) { return scopeOf(x).indexOf(b) >= 0; }); });
+            if (!tambahB.length) throw err('Kategori "' + samaN[0].nama + '" sudah ada di buku ini');
+            var ikut = clone(sortBy(samaN, 'urutan')[0]); ikut.buku = scopeOf(ikut).concat(tambahB).join(',');
+            store.upsert('Kategori', ikut);
+            return { kategori: ikut, bersama: true };
+          }
         }
         var id = kex ? kex.id : (String(kin.id || '') || slug(nama));
         if (!kex && byId(db.Kategori)[id]) id = id + '-' + Math.random().toString(36).slice(2, 6);
@@ -3680,7 +3719,7 @@ var KantongCore = (function () {
     isSaldoKhusus: isSaldoKhusus, isTopupSaldo: isTopupSaldo, isDariSaldo: isDariSaldo, bukuBiaya: bukuBiaya, statusSaldo: statusSaldo,
     bukuOfKantong: bukuOfKantong, scopeOf: scopeOf, bool: bool, num: num, byId: byId,
     addDays: addDays, slug: slug, handle: handle, memoryStore: memoryStore, cleanTx: cleanTx,
-    isDeposit: isDeposit, isDariDeposit: isDariDeposit, computeDeposit: computeDeposit, geserDeposit: geserDeposit, cekDeposit: cekDeposit, bagiDeposit: bagiDeposit,
+    kunciNama: kunciNama, gabungKategori: gabungKategori, isDeposit: isDeposit, isDariDeposit: isDariDeposit, computeDeposit: computeDeposit, geserDeposit: geserDeposit, cekDeposit: cekDeposit, bagiDeposit: bagiDeposit,
     computeUtang: computeUtang, computeTalangan: computeTalangan, computePegangan: computePegangan, pakaiPegangan: pakaiPegangan, TITIPAN: TITIPAN, namaPeruntukan: namaPeruntukan, arahTransfer: arahTransfer, reimburseInternal: reimburseInternal,
     KAT_REIMBURSE: KAT_REIMBURSE, KAT_SETORAN: KAT_SETORAN, KAT_SETORAN_MASUK: KAT_SETORAN_MASUK,
     TEMPLATE_KATEGORI: TEMPLATE_KATEGORI, TEMPLATE_LEVEL: TEMPLATE_LEVEL, POS: POS, POS_NAMA: POS_NAMA, RASIO_BAKU: RASIO_BAKU,

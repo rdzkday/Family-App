@@ -127,22 +127,49 @@ var AturKategori = {
     var d = db();
     el.innerHTML =
       '<div class="seg" style="margin-bottom:16px">' + ['Pengeluaran', 'Pemasukan'].map(function (t) { return '<button data-ct="' + t + '" aria-pressed="' + (S.catTab === t) + '">' + t + '</button>'; }).join('') + '</div>' +
-      '<div class="list">' + katUrutPohon(d.Kategori.filter(function (k) { return k.tipe === S.catTab && !C.isSistem(k); })).map(function (k) {
-        var sub = !!k.induk && !!kategoriOf(k.induk);
-        return '<button class="wallet' + (sub ? ' kat-sub' : '') + '" data-c="' + esc(k.id) + '"' + (C.bool(k.aktif) ? '' : ' style="opacity:.45"') + '><span style="width:12px;height:12px;border-radius:4px;background:' + k.warna + ';flex:none"></span><span class="main"><span class="t1" style="display:block">' + esc(k.nama) + '</span><span class="t2" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">' +
-          (sub ? '' : C.scopeOf(k).map(function (b) { var bk = bukuById(b); return bk ? '<span class="tag" style="--c:' + bukuColor(b) + '"><i></i>' + esc(bk.nama) + '</span>' : ''; }).join('') +
+      '<div class="list">' + katGabung(katUrutPohon(d.Kategori.filter(function (k) { return k.tipe === S.catTab && !C.isSistem(k); }))).map(function (g) {
+        var k = g.k, sub = !!k.induk && !!kategoriOf(k.induk), punya = g.buku.indexOf(me().buku) >= 0;
+        return '<div class="ak-row"><button class="wallet' + (sub ? ' kat-sub' : '') + '" data-c="' + esc(k.id) + '"' + (C.bool(k.aktif) ? '' : ' style="opacity:.45"') + '><span style="width:12px;height:12px;border-radius:4px;background:' + k.warna + ';flex:none"></span><span class="main"><span class="t1" style="display:block">' + esc(k.nama) + '</span><span class="t2" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">' +
+          (sub ? '' : g.buku.map(function (b) { var bk = bukuById(b); return bk ? '<span class="tag" style="--c:' + bukuColor(b) + '"><i></i>' + esc(bk.nama) + '</span>' : ''; }).join('') +
             (k.pos ? '<span class="tag pos-' + esc(k.pos) + '">' + esc(C.POS_NAMA[k.pos] || k.pos) + '</span>' : '')) +
-          (C.bool(k.hitung) ? '' : '<span class="tag">tidak dihitung</span>') + (C.bool(k.aktif) ? '' : '<span class="tag">nonaktif</span>') + '</span></span>' + ICON.right.replace('<svg', '<svg width="18" height="18" style="color:var(--text-3)"') + '</button>';
+          (C.bool(k.hitung) ? '' : '<span class="tag">tidak dihitung</span>') + (C.bool(k.aktif) ? '' : '<span class="tag">nonaktif</span>') + '</span></span>' + ICON.right.replace('<svg', '<svg width="18" height="18" style="color:var(--text-3)"') + '</button>' +
+          (!sub && !punya && C.bool(k.aktif) ? '<button type="button" class="btn small ghost ak-pakai" data-pakaik="' + esc(k.id) + '" aria-label="Pakai ' + esc(k.nama) + ' di dompetku">Pakai</button>' : '') + '</div>';
       }).join('') + '</div>' +
       '<button class="btn ghost" id="add-cat">' + ICON.plus.replace('<svg', '<svg width="18" height="18" style="vertical-align:-4px;margin-right:6px"') + 'Tambah kategori ' + S.catTab.toLowerCase() + '</button>' +
       '<button class="btn ghost" id="tpl-cat" style="margin-top:8px">Tambah dari template</button>';
     var self = this;
     $$('[data-ct]', el).forEach(function (b) { b.addEventListener('click', function () { S.catTab = b.getAttribute('data-ct'); self.render(el); }); });
-    $$('[data-c]', el).forEach(function (b) { b.addEventListener('click', function () { openKategoriSheet(kategoriOf(b.getAttribute('data-c'))); }); });
+    $$('[data-c]', el).forEach(function (b) { b.addEventListener('click', function () { bukaKategori(kategoriOf(b.getAttribute('data-c'))); }); });
+    $$('[data-pakaik]', el).forEach(function (b) { b.addEventListener('click', function () {
+      var k = kategoriOf(b.getAttribute('data-pakaik')); b.disabled = true;
+      settingCall('kategori.save', { id: k.id, nama: k.nama, tipe: k.tipe, buku: C.scopeOf(k).concat(me().buku).join(',') }, k.nama + ' bisa dipakai di dompetmu').then(refresh, function () { b.disabled = false; });
+    }); });
     $('#add-cat', el).addEventListener('click', function () { openKategoriSheet(null, S.catTab, me().buku); });
     $('#tpl-cat', el).addEventListener('click', openTemplateSheet);
   }
 };
+// kategori utama aktif yang namanya sama di beberapa dompet = satu baris: [{ k, ids, buku }]
+function katGabung(list) {
+  var map = {}, out = [];
+  list.forEach(function (k) {
+    var utama = !k.induk && C.bool(k.aktif), kn = C.kunciNama(k.nama), g = utama && map[kn];
+    if (!g) { g = { k: k, ids: [k.id], buku: C.scopeOf(k) }; out.push(g); if (utama) map[kn] = g; return; }
+    g.ids.push(k.id); C.scopeOf(k).forEach(function (b) { if (g.buku.indexOf(b) < 0) g.buku.push(b); });
+  });
+  return out;
+}
+// kategori lama yang terlanjur dibuat terpisah per dompet: pilih dulu punya dompet mana
+function bukaKategori(k) {
+  var sama = !k.induk && C.bool(k.aktif) ? db().Kategori.filter(function (x) { return x.tipe === k.tipe && !x.induk && !C.isSistem(x) && C.bool(x.aktif) && C.kunciNama(x.nama) === C.kunciNama(k.nama); }) : [k];
+  if (sama.length < 2) { openKategoriSheet(k); return; }
+  openSheet(k.nama, function (sh) {
+    sh.el.innerHTML = '<p class="hint" style="margin-bottom:12px">Dicatat terpisah per dompet, digabung di laporan Semua. Pilih yang mau diatur.</p><div class="list">' + sama.map(function (x) {
+      return '<button type="button" class="wallet" data-ck="' + esc(x.id) + '"><span class="main"><span class="t1" style="display:block">' + esc(C.scopeOf(x).map(function (b) { return (bukuById(b) || {}).nama; }).filter(Boolean).join(' & ')) + '</span><span class="t2">' + esc(x.nama) + '</span></span>' +
+        ICON.right.replace('<svg', '<svg width="18" height="18" style="color:var(--text-3)"') + '</button>';
+    }).join('') + '</div>';
+    $$('[data-ck]', sh.el).forEach(function (b) { b.addEventListener('click', function () { sh.close(); openKategoriSheet(kategoriOf(b.getAttribute('data-ck'))); }); });
+  });
+}
 // urutan pohon: induk (aktif dulu, lalu urutan), tiap induk langsung diikuti sub-nya
 function katUrutPohon(list) {
   var ids = {}; list.forEach(function (k) { ids[k.id] = 1; });
@@ -162,8 +189,17 @@ function openKategoriSheet(k, tipe, bukuId, onSaved) {
     : { nama: '', tipe: tipe || 'Pengeluaran', buku: [bukuId || me().buku], warna: PALETTE[d.Kategori.length % PALETTE.length], hitung: true, aktif: true, induk: '', pos: '' };
   var punyaSub = !!k && d.Kategori.some(function (x) { return x.induk === k.id; });
   var editable = !k || f.buku.some(function (b) { return canWrite(b); });
+  var orang = k ? f.buku.filter(function (b) { return !canWrite(b); }).map(function (b) { return (bukuById(b) || {}).nama; }) : [];   // dipakai juga oleh
   var bolehHapus = !!k && !C.isSistem(k) && f.buku.every(function (b) { return canWrite(b); });
   openSheet(k ? (editable ? 'Ubah kategori' : k.nama) : 'Kategori ' + f.tipe.toLowerCase(), function (sh) {
+    // kategori baru yang namanya sudah dipakai dompet lain: ikut memakai yang itu (server: kategori.save)
+    function ketSama() {
+      var el = $('#c-sama', sh.el), x = !k && !f.induk && f.nama.trim() ? d.Kategori.filter(function (y) {
+        return y.tipe === f.tipe && !y.induk && !C.isSistem(y) && C.bool(y.aktif) && C.kunciNama(y.nama) === C.kunciNama(f.nama) && !C.scopeOf(y).some(function (b) { return f.buku.indexOf(b) >= 0; });
+      })[0] : null;
+      el.textContent = x ? '"' + x.nama + '" sudah dipakai ' + C.scopeOf(x).map(function (b) { return (bukuById(b) || {}).nama; }).join(' & ') + '. Dompetmu ikut memakai kategori itu, catatannya tetap terpisah.' : '';
+      el.style.display = x ? '' : 'none';
+    }
     // pilih induk: kategori induk dengan tipe sama di buku yang bisa ditulis. Kategori yang punya sub tidak bisa jadi sub.
     function indukHtml() {
       if (punyaSub) return '';
@@ -181,7 +217,8 @@ function openKategoriSheet(k, tipe, bukuId, onSaved) {
     }
     function draw() {
       sh.el.innerHTML = (editable ? '' : '<div class="readonly-note">' + ICON.lock + '<span>Kategori ini milik buku lain.</span></div>') +
-        '<div class="field"><label for="c-nama">Nama</label><input id="c-nama" class="input" maxlength="40" value="' + esc(f.nama) + '"' + (editable ? '' : ' disabled') + '></div>' +
+        (editable && orang.length ? '<p class="hint">Dipakai juga oleh ' + esc(orang.join(' & ')) + '. Nama, warna, dan pos berlaku untuk semua. Catatan dan budget tetap terpisah.</p>' : '') +
+        '<div class="field"><label for="c-nama">Nama</label><input id="c-nama" class="input" maxlength="40" value="' + esc(f.nama) + '"' + (editable ? '' : ' disabled') + '></div><p class="hint" id="c-sama" aria-live="polite"></p>' +
         indukHtml() +
         '<div class="field"' + (f.induk ? ' hidden' : '') + '><span class="lbl">Dipakai di buku</span><div class="chips wrap">' + d.Buku.map(function (b) {
           var on = f.buku.indexOf(b.id) >= 0, can = canWrite(b.id) && editable;
@@ -193,11 +230,12 @@ function openKategoriSheet(k, tipe, bukuId, onSaved) {
           }).join('') + '</div></div>' : '') +
         '<div class="field"><span class="lbl">Warna</span><div class="swatches">' + PALETTE.map(function (c) { return '<button type="button" data-cw="' + c + '" aria-label="Warna ' + c + '" aria-pressed="' + (f.warna.toUpperCase() === c) + '" style="--c:' + c + '"' + (editable ? '' : ' disabled') + '></button>'; }).join('') + '</div></div>' +
         (editable ? toggleHtml('c-hitung', f.tipe === 'Pemasukan' ? 'Hitung sebagai pemasukan' : 'Hitung ke pengeluaran & budget', f.tipe === 'Pemasukan' ? 'Matikan untuk uang titipan atau reimburse' : 'Matikan untuk pos yang tidak ingin dianalisis', f.hitung) : '') +
-        (k && editable ? toggleHtml('c-aktif', 'Aktif', 'Kategori nonaktif tetap muncul di riwayat', f.aktif) : '') +
+        (k && editable && !orang.length ? toggleHtml('c-aktif', 'Aktif', 'Kategori nonaktif tetap muncul di riwayat', f.aktif) : '') +
         (editable ? '<div class="err" id="c-err"></div><button class="btn" id="c-save">Simpan kategori</button>' : '') +
         (bolehHapus ? '<button class="btn danger" id="c-hapus">Hapus kategori</button>' : '');
       if (!editable) return;
-      $('#c-nama', sh.el).addEventListener('input', function (e) { f.nama = e.target.value; });
+      $('#c-nama', sh.el).addEventListener('input', function (e) { f.nama = e.target.value; ketSama(); });
+      ketSama();
       $$('[data-ci]', sh.el).forEach(function (b) { b.addEventListener('click', function () {
         f.induk = b.getAttribute('data-ci');
         var ik = kategoriOf(f.induk);

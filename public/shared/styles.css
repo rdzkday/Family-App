@@ -567,3 +567,11 @@ button.tal-row { width: 100%; text-align: left; color: var(--text); }
 #f-depo:empty { display: none; }
 .dep-total { margin-bottom: 14px; }
 #home-saldo:not(:empty) + #home-deposit:not(:empty), #home-saldo:not(:empty) + #home-deposit:empty + #home-utang:not(:empty) { margin-top: 14px; }
+
+/* ---------- kategori yang sama dipakai beberapa dompet: satu garis dibagi per dompet (kantong/laporan.js) ---------- */
+.meter.bagi { display: flex; gap: 2px; }
+.meter.bagi i { border-radius: 0; min-width: 2px; }
+.bagi-ket { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.bagi-ket > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.bagi-ket i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.bagi-ket b { color: var(--text); font-weight: 800; }
