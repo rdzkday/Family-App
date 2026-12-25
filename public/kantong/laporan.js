@@ -67,7 +67,7 @@ var RingkasanView = {
     if (s.dariSaldo) extra.push(['Dipakai dari saldo khusus (tidak dijumlah lagi)', fmt(s.dariSaldo)]);
     if (s.reimburseMenunggu) extra.push(['Menunggu reimburse (sudah dihitung)', fmt(s.reimburseMenunggu)]);
     if (s.reimburse) extra.push(['Sudah terbayar (tidak dihitung)', fmt(s.reimburse)]);
-    box.innerHTML = readonlyNote() + '<div id="rk-tal"></div>' +
+    box.innerHTML = readonlyNote() + '<div id="rk-dep"></div><div id="rk-tal"></div>' +
       '<div class="card overview">' + donut(donutItems, donutTotal, donutLabel) +
       '<div class="stats"><div class="stat"><small>Pemasukan</small><b class="num in">' + rp(s.pemasukan) + '</b></div>' +
       '<div class="stat"><small>Pengeluaran</small><b class="num">' + rp(s.pengeluaran) + '</b></div>' +
@@ -89,6 +89,7 @@ var RingkasanView = {
         return '<button class="cat" data-cat="' + esc(k.id) + '" style="--c:' + k.warna + '"><span class="cat-top" style="margin:0"><span class="dot"></span><span class="name">' + esc(k.nama) + '</span><span class="val num" style="color:var(--in)">' + rp(k.total) + '</span></span></button>';
       }).join('') + '</div></section>' : '') +
       '<div id="rk-saldo"></div><section class="section"><div class="section-h"><h2>Saldo kantong</h2><span class="aside">saat ini</span></div>' + walletsHtml(S.bukuView) + '</section>';
+    renderDeposit($('#rk-dep', box), S.bukuView);
     renderTalangan($('#rk-tal', box), S.bukuView);
     renderSaldoKhusus($('#rk-saldo', box), S.bukuView);
     $$('[data-cat]', box).forEach(function (b) { b.addEventListener('click', function () { goSub({ type: 'cat', id: b.getAttribute('data-cat') }); }); });

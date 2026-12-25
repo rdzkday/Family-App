@@ -517,8 +517,6 @@ body.br-page .sheet.sheet-full { --nv-bg: var(--br-surface); border-top: 0; }
 .sk-ingat p { margin: 0; font-size: 13px; color: var(--text-2); font-weight: 600; }
 .sk-ingat p b { color: var(--text); }
 .sk-ingat .btn { min-height: 44px; flex: none; }
-.sk-kosong p { margin: 0 0 14px; font-size: 14px; color: var(--text-2); }
-.sk-kosong .btn { margin: 0; }
 .sk-min { color: var(--over); }
 .sk-meter { margin-top: 12px; }
 .sk-rinci { margin-top: 16px; }
@@ -560,3 +558,12 @@ button.tal-row { width: 100%; text-align: left; color: var(--text); }
 .tal-peg .tal-row { border-bottom: 0; }
 .tal-peg .t1 { white-space: normal; }
 .tal-peg > .btn { min-height: 44px; margin: 0 0 12px; width: auto; }
+
+/* ---------- deposit (kantong/deposit.js, form transaksi) ---------- */
+.dep-row { border-bottom: 1px dashed var(--line); padding-bottom: 12px; }
+.dep-row:last-child { border-bottom: 0; }
+.dep-row .tal-row { border-bottom: 0; }
+.dep-row .btn { margin: 0; min-height: 44px; }
+#f-depo:empty { display: none; }
+.dep-total { margin-bottom: 14px; }
+#home-saldo:not(:empty) + #home-deposit:not(:empty), #home-saldo:not(:empty) + #home-deposit:empty + #home-utang:not(:empty) { margin-top: 14px; }

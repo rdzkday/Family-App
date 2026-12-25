@@ -7,7 +7,7 @@ var CHEVRON = '<svg class="atur-chev" viewBox="0 0 24 24" fill="none" stroke="cu
 var ATUR_BAGIAN = [
   // id (= id fitur, kecuali 'umum'), judul, ikon, warna, keterangan, isi
   ['umum', 'Umum', 'gear', '--br-muted', 'Tema, akun, sinkron', function (b) { AturUmum.render(b); }],
-  ['kantong', 'Kantong', 'wallet', '--br-kantong', 'Kantong, kategori, budget bulanan', function (b) { AturKantongFitur.render(b); }],
+  ['kantong', 'Kantong', 'wallet', '--br-kantong', 'Kantong, saldo khusus, kategori, budget', function (b) { AturKantongFitur.render(b); }],
   ['agenda', 'Agenda', 'check', '--br-agenda', 'Filter default, Google Calendar, evaluasi', function (b) { AturAgenda.render(b); }],
   ['siklus', 'Siklus', 'drop', '--br-siklus', 'Kalender haid: tampil/sembunyi, berbagi, riwayat', function (b) { AturSiklus.render(b); }],
   ['komitmen', 'Komitmen', 'heart', '--br-komit', 'Kesepakatan & tanda tangan', function (b) { AturKomitmen.render(b); }],
@@ -109,9 +109,8 @@ var AturKantongFitur = {
   render: function (el) {
     var nKat = db().Kategori.filter(function (k) { return C.bool(k.aktif) && !C.isSistem(k); }).length;
     el.innerHTML = manajerAturHtml() + aturBaris('Budget bulanan', 'Atur budget per kategori, bulan berikutnya ikut otomatis', '', ' data-ak="budget"') +
-      '<div class="atur-lbl">Kantong</div><div id="ak-kantong"></div>' +
-      '<div class="atur-lbl">Kategori <span class="faint">· ' + nKat + ' aktif</span></div><div id="ak-kategori"></div>';
-    AturKantong.render($('#ak-kantong', el));
+      AturKantong.html() + aturLipat('kategori', 'Kategori', nKat + ' aktif', '<div id="ak-kategori"></div>');
+    bindLipat(el); AturKantong.bind(el);
     AturKategori.render($('#ak-kategori', el));
     $('[data-ak="budget"]', el).addEventListener('click', openBudgetSheet);
     bindManajerAtur(el);  }

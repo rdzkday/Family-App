@@ -129,5 +129,26 @@ lempar('kategori yang dipakai saldo tidak bisa dihapus', () => h(st, 'kategori.d
 h(st, 'kantong.save', { id: 'sk', nama: 'S', saldo_kategori: '' });
 tx(st, { tipe: 'Transfer', nominal: 1, kantong: 'bca', kantong_tujuan: 'cc' });
 
+// hapus kantong: hanya yang belum pernah dipakai
+(function () {
+  const s = baru();
+  const kan = (id) => s.all('Kantong').some((k) => k.id === id);
+  h(s, 'kantong.save', { id: 'kosong', nama: 'Kosong', buku: 'rt', jenis: 'Debit', saldo_sekarang: 273722 });
+  eq('belum dipakai: jumlah catatan 0', h(s, 'bootstrap', {}).pakai.kosong, 0);
+  h(s, 'kantong.delete', { id: 'kosong' });
+  eq('kantong kosong terhapus', kan('kosong'), false);
+  eq('hapus dua kali aman', h(s, 'kantong.delete', { id: 'kosong' }), { id: 'kosong' });
+  h(s, 'kantong.save', { id: 'dipakai', nama: 'Dipakai', buku: 'rt', jenis: 'Debit' });
+  h(s, 'tx.save', { id: 'hk1', tanggal: '2026-12-10', tipe: 'Transfer', nominal: 1000, buku: 'rt', kantong: 'kas', kantong_tujuan: 'dipakai' });
+  eq('tujuan transfer ikut dihitung', h(s, 'bootstrap', {}).pakai.dipakai, 1);
+  let pesan = ''; try { h(s, 'kantong.delete', { id: 'dipakai' }); } catch (e) { pesan = e.message; }
+  eq('punya catatan: ditolak', [/tidak bisa dihapus/.test(pesan), kan('dipakai')], [true, true]);
+  h(s, 'tx.delete', { id: 'hk1' });
+  h(s, 'kantong.delete', { id: 'dipakai' });
+  eq('catatannya sudah dihapus: boleh', kan('dipakai'), false);
+  pesan = ''; try { h(s, 'kantong.delete', { id: 'bca' }, { id: 'lain', nama: 'L', buku: 'x' }); } catch (e) { pesan = e.message; }
+  eq('kantong orang lain ditolak', /hanya bisa melihat/.test(pesan), true);
+})();
+
 console.log('\n' + lulus + ' cek lulus, ' + gagal + ' gagal.');
 process.exit(gagal ? 1 : 0);

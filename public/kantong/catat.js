@@ -16,7 +16,7 @@ var HomeView = {
     el.innerHTML = fiturHead(longToday()) + menungguTemplateHtml() +
       '<div id="home-budget"></div><div id="home-topup"></div>' + tambahanHtml() +
       '<section class="section"><div class="entry" id="entry"></div></section>' +
-      '<div id="home-saldo"></div><div id="home-utang"></div><div id="home-reim"></div>' +
+      '<div id="home-saldo"></div><div id="home-deposit"></div><div id="home-utang"></div><div id="home-reim"></div>' +
       '<section class="section"><div class="section-h"><h2>Catatan hari ini</h2><span class="aside" id="today-total"></span></div><div id="today"></div></section>';
     txForm($('#entry', el), null, { allowAdd: true });
     this.update(el);
@@ -48,6 +48,7 @@ var HomeView = {
     bindTxRows(todayEl);
     renderTopupIngat($('#home-topup', el));
     renderSaldoKhusus($('#home-saldo', el));
+    renderDeposit($('#home-deposit', el), null);
     renderTalangan($('#home-utang', el), null);
     var waits = [];
     Object.keys(S.months).forEach(function (b) { (S.months[b].transaksi || []).forEach(function (x) { if (reimStatus(x) === 'wait' && canWrite(x.buku)) waits.push(x); }); });

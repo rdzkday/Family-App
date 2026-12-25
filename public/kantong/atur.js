@@ -8,24 +8,83 @@ function settingCall(action, payload, okMsg) {
     .catch(function (e) { toast(e.offline ? 'Perlu koneksi internet untuk menyimpan pengaturan' : e.message, true); throw e; });
 }
 
+// ---------- bagian yang bisa dibuka-tutup (keadaannya diingat di HP) ----------
+function aturLipatan() { S.prefs.aturLipat = S.prefs.aturLipat || {}; return S.prefs.aturLipat; }
+function aturLipat(id, judul, ket, isi) {
+  var on = !!aturLipatan()[id];
+  return '<section class="lipat"><button type="button" class="lipat-h" data-lipat="' + esc(id) + '" aria-expanded="' + on + '" aria-controls="lipat-' + esc(id) + '">' +
+    '<span class="main"><span class="t1">' + judul + '</span><span class="t2">' + ket + '</span></span>' + CHEVRON + '</button>' +
+    '<div class="lipat-b" id="lipat-' + esc(id) + '"' + (on ? '' : ' hidden') + '>' + isi + '</div></section>';
+}
+function bindLipat(el) {
+  $$('[data-lipat]', el).forEach(function (h) { h.addEventListener('click', function () {
+    var id = h.getAttribute('data-lipat'), on = !aturLipatan()[id];
+    aturLipatan()[id] = on; persist();
+    h.setAttribute('aria-expanded', String(on)); h.nextElementSibling.hidden = !on;
+  }); });
+}
+
+var IKON_HAPUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+// jumlah catatan di satu kantong. null = belum diketahui (server lama); servernya tetap menolak kalau terpakai
+function kantongPakai(id) { var p = S.boot && S.boot.pakai; return p && id in p ? p[id] : null; }
+
 var AturKantong = {
-  render: function (el) {
-    var d = db(), saldo = S.boot.saldo || {};
-    el.innerHTML = d.Buku.slice().sort(function (a, b) { return a.urutan - b.urutan; }).map(function (b) {
-      var ks = d.Kantong.filter(function (k) { return k.buku === b.id; });
-      return '<div class="atur-grp"><div class="section-h"><h2 style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:' + bukuColor(b.id) + '"></span>' + esc(b.nama) + '</h2>' +
-        (canWrite(b.id) ? '<button class="btn small ghost" data-addk="' + esc(b.id) + '">' + ICON.plus.replace('<svg', '<svg width="18" height="18" style="vertical-align:-4px;margin-right:6px"') + 'Tambah</button>' : '<span class="aside">hanya lihat</span>') + '</div><div class="list">' +
-        (ks.length ? ks.map(function (k) {
-          var v = saldo[k.id] || 0;
-          return '<button class="wallet" data-k="' + esc(k.id) + '"' + (C.bool(k.aktif) ? '' : ' style="opacity:.45"') + '><span class="main"><span class="t1" style="display:block">' + esc(k.nama) + '</span><span class="t2">' + (C.isSaldoKhusus(k) ? 'Saldo khusus' : k.jenis) + (C.bool(k.aktif) ? '' : ', nonaktif') + '</span></span><span class="amt num' + (v < 0 ? ' neg' : '') + '">' + rp(v) + '</span></button>';
-        }).join('') : '<div class="empty">Belum ada kantong.</div>') + '</div>' +
-        (b.tipe === 'Bersama' && canWrite(b.id) ? '<button type="button" class="btn ghost" data-addsk>Tambah saldo khusus</button>' : '') + '</div>';
+  html: function () {
+    var d = db(), saldo = S.boot.saldo || {}, bb = bukuBersama();
+    function bisaHapus(k) { return canWrite(k.buku) && kantongPakai(k.id) === 0; }
+    // rata = ada kantong lain di daftar ini yang punya ikon hapus, jadi angkanya disejajarkan
+    function baris(k, ket, attr, rata) {
+      var v = saldo[k.id] || 0;
+      return '<div class="ak-row"><button type="button" class="wallet" ' + attr + '="' + esc(k.id) + '"><span class="main"><span class="t1">' + esc(k.nama) + '</span><span class="t2">' + ket + '</span></span>' +
+        '<span class="amt num' + (v < 0 ? ' neg' : '') + '">' + rp(v) + '</span></button>' +
+        (bisaHapus(k) ? '<button type="button" class="ak-hapus" data-hapusk="' + esc(k.id) + '" aria-label="Hapus ' + esc(k.nama) + '">' + IKON_HAPUS + '</button>' : rata ? '<span class="ak-hapus" aria-hidden="true"></span>' : '') + '</div>';
+    }
+    var tambah = function (attr, label) { return '<button type="button" class="btn ghost" ' + attr + '>' + label + '</button>'; };
+    var html = d.Buku.slice().sort(function (a, b) { return a.urutan - b.urutan; }).map(function (b) {
+      var ks = d.Kantong.filter(function (k) { return k.buku === b.id && !(C.isSaldoKhusus(k) && C.bool(k.aktif)); })
+        .sort(function (x, y) { return C.bool(y.aktif) - C.bool(x.aktif) || x.urutan - y.urutan; });
+      var mati = ks.filter(function (k) { return !C.bool(k.aktif); }).length;
+      return aturLipat('buku-' + b.id, 'Kantong ' + esc(b.nama), (ks.length - mati) + ' aktif' + (mati ? ', ' + mati + ' nonaktif' : '') + (canWrite(b.id) ? '' : ', hanya lihat'),
+        '<div class="list">' + (ks.length ? ks.map(function (k) {
+          return baris(k, esc(k.jenis) + (C.bool(k.aktif) ? '' : ', nonaktif') + (kantongPakai(k.id) === 0 ? ', belum pernah dipakai' : ''), 'data-k', ks.some(bisaHapus));
+        }).join('') : '<div class="empty">Belum ada kantong.</div>') + '</div>' + (canWrite(b.id) ? tambah('data-addk="' + esc(b.id) + '"', 'Tambah kantong') : ''));
     }).join('');
-    $$('[data-k]', el).forEach(function (b) { b.addEventListener('click', function () { openKantongSheet(C.byId(db().Kantong)[b.getAttribute('data-k')]); }); });
+    var sk = saldoKhususList();
+    if (bb || sk.length) html += aturLipat('saldo', 'Saldo khusus', sk.length ? sk.length + ' saldo, diisi tiap bulan' : 'Belum ada',
+      (sk.length ? '<div class="list">' + sk.map(function (k) {
+        return baris(k, (C.num(k.topup) ? 'Topup ' + compact(C.num(k.topup)) + ' per bulan' : 'Topup belum diatur') + (C.num(k.batas) ? ', batas ' + compact(C.num(k.batas)) : ''), 'data-ask', sk.some(bisaHapus));
+      }).join('') + '</div>' : '<p class="hint">Pisahkan uang untuk pendidikan, kesehatan, fashion, atau dana darurat. Diisi tiap bulan sampai batas yang kamu tentukan.</p>') +
+      (bb ? tambah('data-addsk', 'Tambah saldo khusus') : ''));
+    return html;
+  },
+  bind: function (el) {
+    var kantong = function (b, attr) { return C.byId(db().Kantong)[b.getAttribute(attr)]; };
+    $$('[data-k]', el).forEach(function (b) { b.addEventListener('click', function () { openKantongSheet(kantong(b, 'data-k')); }); });
+    $$('[data-ask]', el).forEach(function (b) { b.addEventListener('click', function () { var k = kantong(b, 'data-ask'); if (canWrite(k.buku)) openSaldoAtur(k); else openSaldoSheet(k.id); }); });
+    $$('[data-hapusk]', el).forEach(function (b) { b.addEventListener('click', function () { openHapusKantong(kantong(b, 'data-hapusk')); }); });
     $$('[data-addsk]', el).forEach(function (b) { b.addEventListener('click', function () { openSaldoAtur(null); }); });
     $$('[data-addk]', el).forEach(function (b) { b.addEventListener('click', function () { openKantongSheet(null, b.getAttribute('data-addk')); }); });
   }
 };
+
+// ---------- popup konfirmasi hapus. Punya catatan = tidak dihapus permanen, ditawarkan nonaktif supaya riwayat & saldo tetap benar ----------
+function openHapusKantong(k, onDone) {
+  var n = kantongPakai(k.id), v = (S.boot.saldo || {})[k.id] || 0, sk = C.isSaldoKhusus(k), jenis = sk ? 'saldo' : 'kantong';
+  openSheet(n ? 'Nonaktifkan ' + k.nama + '?' : 'Hapus ' + k.nama + '?', function (sh) {
+    sh.el.innerHTML = '<p class="hapus-isi">' + (n
+      ? esc(k.nama) + ' punya <b class="num">' + n + ' catatan</b>, jadi tidak bisa dihapus permanen. Kalau dinonaktifkan, ' + jenis + ' ini tidak muncul lagi saat mencatat dan riwayatnya tetap ada.' + (v ? ' Masih tercatat <b class="num">' + rp(v) + '</b> di dalamnya, pindahkan dulu kalau uangnya masih ada.' : '')
+      : 'Kantong ini belum punya catatan.'.replace('Kantong', sk ? 'Saldo' : 'Kantong') + (v ? ' Angka <b class="num">' + rp(v) + '</b> yang tercatat di dalamnya ikut hilang.' : '') + ' Tidak bisa dibatalkan.') + '</p>' +
+      '<div class="err" id="hk-err" role="alert"></div><div class="row2 hapus-aksi"><button type="button" class="btn ghost" id="hk-batal">Batal</button>' +
+      '<button type="button" class="btn' + (n ? '' : ' bahaya') + '" id="hk-ya">' + (n ? 'Nonaktifkan' : 'Hapus') + '</button></div>';
+    $('#hk-batal', sh.el).addEventListener('click', function () { sh.close(); });
+    $('#hk-ya', sh.el).addEventListener('click', function () {
+      var btn = this; btn.disabled = true;
+      (n ? settingCall('kantong.save', { id: k.id, nama: k.nama, aktif: false, saldo_kategori: '' }, k.nama + ' dinonaktifkan')
+        : settingCall('kantong.delete', { id: k.id }, k.nama + ' dihapus')).then(function () { sh.close(); if (onDone) onDone(); refresh(); },
+        function (e) { btn.disabled = false; $('#hk-err', sh.el).textContent = e.offline ? 'Perlu koneksi internet' : e.message; });
+    });
+  });
+}
 function openKantongSheet(k, bukuId) {
   if (C.isSaldoKhusus(k) && C.bool(k.aktif)) { openSaldoSheet(k.id); return; }   // saldo khusus punya halaman sendiri (kantong/saldo.js)
   var editable = canWrite(k ? k.buku : bukuId);
@@ -41,12 +100,15 @@ function openKantongSheet(k, bukuId) {
         '<div class="faint" style="font-size:12px;margin-top:6px">' + (kredit ? 'Disimpan sebagai saldo minus. ' : '') + 'Isi sesuai angka di aplikasi bank. Transaksi berikutnya otomatis mengubah saldo.</div></div>' +
         (kredit ? '<div class="field"><label for="k-limit">Limit kartu</label><input id="k-limit" class="input num" inputmode="numeric" value="' + fmt(f.limit) + '"' + (editable ? '' : ' disabled') + '></div>' : '') +
         (k && editable ? toggleHtml('k-aktif', 'Aktif', 'Kantong nonaktif tidak muncul saat input', f.aktif) : '') +
-        (editable ? '<div class="err" id="k-err"></div><button class="btn" id="k-save">Simpan kantong</button>' : '');
+        (editable ? '<div class="err" id="k-err"></div><button class="btn" id="k-save">Simpan kantong</button>' : '') +
+        (k && editable ? (kantongPakai(k.id) && !C.bool(k.aktif) ? '<p class="hint">Punya ' + kantongPakai(k.id) + ' catatan, jadi tidak bisa dihapus permanen.</p>' : '<button type="button" class="btn danger" id="k-hapus">Hapus kantong</button>') : '');
       if (!editable) return;
       $('#k-nama', sh.el).addEventListener('input', function (e) { f.nama = e.target.value; });
       ['k-saldo', 'k-limit'].forEach(function (id) { var i = $('#' + id, sh.el); if (i) i.addEventListener('input', function () { var n = parseNum(i.value); i.value = n ? fmt(n) : ''; }); });
       $$('[data-j]', sh.el).forEach(function (b) { b.addEventListener('click', function () { f.jenis = b.getAttribute('data-j'); draw(); }); });
       bindToggle(sh.el, 'k-aktif', f, 'aktif');
+      var hk = $('#k-hapus', sh.el);
+      if (hk) hk.addEventListener('click', function () { openHapusKantong(k, function () { sh.close(); }); });
       $('#k-save', sh.el).addEventListener('click', function () {
         var saldo = parseNum($('#k-saldo', sh.el).value);
         var p = { id: f.id, nama: f.nama, jenis: f.jenis, buku: f.buku, aktif: f.aktif,
