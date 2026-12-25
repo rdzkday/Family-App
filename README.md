@@ -29,14 +29,14 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
-### v1.23.0 (25 Des 2026) — Kantong: deposit per kategori · STAGING, menunggu persetujuan
+### Rilis v1.23.0 (25 Des 2026) — Kantong: deposit per kategori
 - **Transfer Rumah Tangga → dompet Riki/Febie** wajib pilih kategori dan jadi **deposit** kategori itu. Transfernya belum dihitung pengeluaran; baru dihitung saat dibelanjakan.
 - **Catat pengeluaran**: kalau kategorinya masih punya deposit, muncul pilihan **Pakai deposit**. Belanja yang melebihi sisa dicatat jadi 2: dari deposit, dan talangan.
 - Kartu **Deposit** di Catat & Ringkasan: sisa per kategori, Pakai, **Kembalikan** ke dompet Rumah Tangga, riwayat. Deposit yang sudah dipakai tidak bisa dihapus / dikecilkan di bawah pemakaiannya.
 - Terpisah dari Talangan: mengganti talangan tetap lewat kartu Talangan. Transfer lama tidak berubah; yang belum terpakai bisa dijadikan deposit dengan mengisi kategorinya.
 - Edge Function berubah (`tx.save`, `tx.delete`, bootstrap `deposit`), tanpa migrasi. Tes baru `test_deposit.js`, `test_deposit_ui.js`. Cache SW `kantong-v79-versi-1-23-0`.
 
-### v1.22.0 (25 Des 2026) — Kantong: pengaturan kantong & saldo khusus · STAGING, menunggu persetujuan
+### Rilis v1.22.0 (25 Des 2026) — Kantong: pengaturan kantong & saldo khusus
 - **Pengaturan › Kantong** dibagi per bagian yang bisa **dibuka-tutup**: kantong per orang, saldo khusus, kategori. Keadaannya diingat di HP.
 - **Hapus kantong** dengan popup konfirmasi, hanya untuk yang belum pernah dipakai (ikon hapus di daftar). Yang punya catatan ditawarkan **nonaktif** supaya riwayat & saldo tetap benar.
 - **Saldo khusus** ditambah, diubah, dan dihapus di Pengaturan. Halaman Kantong hanya menampilkan saldo yang sudah ada.
