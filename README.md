@@ -29,6 +29,12 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
+### v1.22.0 (25 Des 2026) — Kantong: pengaturan kantong & saldo khusus · STAGING, menunggu persetujuan
+- **Pengaturan › Kantong** dibagi per bagian yang bisa **dibuka-tutup**: kantong per orang, saldo khusus, kategori. Keadaannya diingat di HP.
+- **Hapus kantong** dengan popup konfirmasi, hanya untuk yang belum pernah dipakai (ikon hapus di daftar). Yang punya catatan ditawarkan **nonaktif** supaya riwayat & saldo tetap benar.
+- **Saldo khusus** ditambah, diubah, dan dihapus di Pengaturan. Halaman Kantong hanya menampilkan saldo yang sudah ada.
+- Edge Function berubah (aksi `kantong.delete`, bootstrap `pakai`). Migrasi `20261225000000_hapus_kantong.sql` (fungsi `kantong_simpan`, data tidak disentuh). Tes baru `test_atur_kantong.js`. Cache SW `kantong-v78-versi-1-22-0`.
+
 ### Rilis v1.21.0 (24 Des 2026) — Pomodoro di To-do
 - **Tombol timer di tiap to-do** (untukku & Bersama, belum selesai): fokus lalu istirahat, bawaan **25-5**, bisa diubah (maks 180 / 60 menit) dan diingat di HP itu.
 - **Musik lofi**, 3 pilihan (Tenang, Beat, Hujan), berulang selama fokus, berhenti saat istirahat / dijeda, bisa dimatikan. Istirahat mulai otomatis; fokus berikutnya menunggu diketuk.

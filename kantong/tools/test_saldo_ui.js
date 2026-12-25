@@ -64,15 +64,16 @@ const srv = http.createServer((req, res) => {
   await p.click('[data-sk="sk-kesehatan"]'); await p.waitForSelector('#sk-belanja');
   cek('rincian: riwayat & total bulan ini', /Berobat/.test(await p.textContent('.sheet-b')) && /Topup bulan ini/.test(await p.textContent('.sheet-b')));
   await foto('5-rincian');
-  await p.click('#sk-atur'); await p.waitForSelector('#sa-save'); await p.waitForTimeout(400); await foto('6-atur');
+  cek('tambah saldo tidak ada di halaman Kantong', !(await p.locator('[data-sk-add]').count()));
+  await p.click('#sk-atur'); await p.waitForSelector('[data-ask="sk-kesehatan"]');   // pindah ke Pengaturan, bagian Saldo khusus terbuka
+  await p.click('[data-ask="sk-kesehatan"]'); await p.waitForSelector('#sa-save'); await p.waitForTimeout(400); await foto('6-atur');
   await p.fill('#sa-batas', '6000000'); await p.click('#sa-save'); await jeda();
-  cek('batas tersimpan, saldo tidak berubah', await S(() => { const k = C.byId(db().Kantong)['sk-kesehatan']; return k.batas === 6000000 && k.topup === 500000; }) && (await ringkas()).saldo === t2.saldo);
-
-  await p.click('#home-saldo [data-sk-add]'); await p.waitForSelector('#sa-save');
+  cek('batas tersimpan, saldo tidak berubah', await S(() => { const k = C.byId(db().Kantong)['sk-kesehatan']; return k.batas === 6000000 && k.topup === 500000; }) && (await S(() => S.boot.saldo['sk-kesehatan'])) === t2.saldo);
+  await p.click('[data-addsk]'); await p.waitForSelector('#sa-save');
   await p.selectOption('#sa-kat', { label: 'Hiburan' });
   cek('nama otomatis', await p.inputValue('#sa-nama') === 'Saldo Hiburan');
   await p.fill('#sa-topup', '200000'); await p.click('#sa-save'); await jeda();
-  cek('saldo baru dibuat', await p.locator('#home-saldo [data-sk]').count() === 5);
+  cek('saldo baru dibuat', await p.locator('[data-ask]').count() === 5);
 
   await p.goto(A + '/kantong/#ringkasan'); await p.waitForSelector('#rk'); await p.click('[data-buku="rt"]'); await p.waitForSelector('#rk-saldo [data-sk]');
   cek('Ringkasan: dipakai dari saldo', /Dipakai dari saldo khusus/.test(await p.textContent('#rk')));

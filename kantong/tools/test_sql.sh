@@ -394,5 +394,15 @@ for S in rt_1 "$RTB"; do
   [ "$(q "select saldo_kategori || topup || '|' || batas from $S.kantong where id='sk1'")|$(q "select saldo_khusus from $S.transaksi where id='tp1'")" = "kes500000|5000000|sk1" ] || { echo "kolom saldo khusus di $S"; exit 1; }
 done
 echo "✓ saldo khusus: kolom baru di semua rumah tangga (termasuk yang baru dibuat), baris versi lama tetap tersimpan"
+# Hapus kantong (20261225000000): hanya yang tidak punya transaksi aktif
+q "insert into rt_1.kantong (id, nama, jenis, buku) values ('hk-kosong', 'Kosong', 'Debit', 'riki'), ('hk-pakai', 'Pakai', 'Debit', 'riki')" >/dev/null
+q "insert into rt_1.transaksi (id, tanggal, tipe, nominal, buku, kantong, kantong_tujuan) values ('hk-t', '2026-12-01', 'Transfer', 5, 'riki', 'bca', 'hk-pakai')" >/dev/null
+HK() { q "select kantong_simpan('rt_1', '[{\"tabel\":\"kantong\",\"hapus\":true,\"baris\":{\"id\":\"$1\"}}]'::jsonb)"; }
+HK hk-kosong >/dev/null
+if HK hk-pakai >/dev/null 2>&1; then echo "kantong yang punya transaksi harus ditolak"; exit 1; fi
+q "update rt_1.transaksi set dihapus = 'x' where id = 'hk-t'" >/dev/null; HK hk-pakai >/dev/null
+[ "$(q "select count(*) from rt_1.kantong where id like 'hk-%'")" = "0" ] || { echo "kantong harus terhapus"; exit 1; }
+q "delete from rt_1.transaksi where id = 'hk-t'" >/dev/null
+echo "✓ hapus kantong: hanya yang tidak punya transaksi"
 echo
 echo "semua tes SQL lulus"

@@ -63,7 +63,7 @@ var KantongCore = (function () {
   var KAT_SETORAN_MASUK = 'setoran-rt-in';
   var TIPE_TX = ['Pengeluaran', 'Pemasukan', 'Transfer'];
   var JENIS_KANTONG = ['Cash', 'Debit', 'E-wallet', 'Kredit'];
-  var VERSION = '1.21.0';
+  var VERSION = '1.22.0';
   // ---------- to-do ----------
   var TODO_BERSAMA = 'bersama';          // pemilik to-do bersama (selain itu: id user)
   var TODO_DURASI = 30;                  // menit, dipakai kalau jam diisi tapi durasi kosong
@@ -672,6 +672,15 @@ var KantongCore = (function () {
     return list.slice().sort(function (a, b) { return a.tanggal < b.tanggal ? -1 : (a.tanggal > b.tanggal ? 1 : 0); }).map(function (x) {
       var ambil = Math.min(n, x.sisa); n -= ambil; var y = clone(x); y.sisa = x.sisa - ambil; return y;
     }).filter(function (x) { return x.sisa > 0; });
+  }
+
+  // jumlah catatan per kantong: { id: n }. Hanya kantong tanpa catatan yang boleh dihapus permanen.
+  function pakaiKantong(db) {
+    var n = {}; db.Kantong.forEach(function (k) { n[k.id] = 0; });
+    var tambah = function (id) { if (id in n) n[id]++; };
+    liveTx(db).forEach(function (t) { tambah(t.kantong); if (t.kantong_tujuan !== t.kantong) tambah(t.kantong_tujuan); });
+    ['KmTransaksi', 'BrangkasRiwayat'].forEach(function (x) { (db[x] || []).forEach(function (r) { if (!r.dihapus && !r.tx_dompet) tambah(r.dompet_kantong); }); });
+    return n;
   }
 
   function ensureKategoriSetoran(store, db) {
@@ -3062,7 +3071,7 @@ var KantongCore = (function () {
           buku: sortBy(db.Buku, 'urutan'), users: db.Users,
           kategori: sortBy(db.Kategori, 'urutan'), kantong: sortBy(db.Kantong, 'urutan'),
           saldo: computeSaldo(db).saldo, bulan: Object.keys(months).sort().reverse(),
-          utang: computeUtang(db), talangan: computeTalangan(db), pegangan: computePegangan(db),
+          utang: computeUtang(db), talangan: computeTalangan(db), pegangan: computePegangan(db), pakai: pakaiKantong(db),
           rencana: db.Buku.reduce(function (m, b) { m[b.id] = rencanaBuku(b); return m; }, {}),
           fitur: store.fitur || null
         };
@@ -3464,6 +3473,15 @@ var KantongCore = (function () {
         store.upsert('Kantong', k2);
         db.Kantong = store.all('Kantong');
         return { kantong: k2, saldo: computeSaldo(db).saldo[k2.id] };
+      }
+      case 'kantong.delete': {
+        var kd = byId(db.Kantong)[String(payload.id || '')];
+        if (!kd) return { id: String(payload.id || '') };     // idempoten
+        if (!canWrite(db, user, kd.buku)) throw err('Kamu hanya bisa melihat kantong ini');
+        var nd = pakaiKantong(db)[kd.id];
+        if (nd) throw err('"' + kd.nama + '" punya ' + nd + ' catatan, jadi tidak bisa dihapus. Nonaktifkan saja.');
+        store.remove('Kantong', kd.id);
+        return { id: kd.id };
       }
       case 'kantong.topup': {
         // konfirmasi topup bulanan: { tanggal, dari, items: [{ id, nominal }] } -> satu Transfer per saldo khusus.

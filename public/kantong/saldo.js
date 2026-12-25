@@ -46,20 +46,13 @@ function saldoKet(st) {
 }
 function renderSaldoKhusus(root, bukuSel) {
   if (!root) return;
-  var ks = saldoKhususList(bukuSel), bb = bukuBersama();
-  var bisa = bb && (!bukuSel || bukuSel === 'all' || bukuSel === bb.id);
-  if (!ks.length && !bisa) { root.innerHTML = ''; return; }
-  root.innerHTML = '<section class="section"><div class="section-h"><h2>Saldo khusus</h2>' +
-    (ks.length && bisa ? '<button type="button" class="aside lnk" data-sk-add>' + ICON.plus + 'Tambah</button>' : '') + '</div>' +
-    (ks.length ? '<div class="list">' + ks.map(function (k) {
-      var st = saldoStatus(k), kat = kategoriOf(k.saldo_kategori);
-      return '<button type="button" class="cat" data-sk="' + esc(k.id) + '" style="--c:' + (kat ? kat.warna : 'var(--accent)') + '"><span class="cat-top"><span class="dot"></span><span class="name">' + esc(k.nama) + '</span>' +
-        '<span class="val num' + (st.saldo < 0 ? ' sk-min' : '') + '">' + rp(st.saldo) + '</span></span>' + saldoMeter(st) +
-        '<span class="cat-sub"><span>' + saldoKet(st) + '</span>' + (st.batas ? '<span class="num">batas ' + compact(st.batas) + '</span>' : '') + '</span></button>';
-    }).join('') + '</div>'
-      : '<div class="card sk-kosong"><p>Pisahkan uang untuk pendidikan, kesehatan, fashion, atau dana darurat. Diisi tiap bulan sampai batas yang kamu tentukan.</p>' +
-        '<button type="button" class="btn ghost" data-sk-add>Siapkan saldo khusus</button></div>') + '</section>';
-  $$('[data-sk-add]', root).forEach(function (b) { b.addEventListener('click', function () { openSaldoAtur(null); }); });
+  var ks = saldoKhususList(bukuSel);   // tambah, ubah, dan hapus saldo ada di Pengaturan › Kantong
+  root.innerHTML = !ks.length ? '' : '<section class="section"><div class="section-h"><h2>Saldo khusus</h2></div><div class="list">' + ks.map(function (k) {
+    var st = saldoStatus(k), kat = kategoriOf(k.saldo_kategori);
+    return '<button type="button" class="cat" data-sk="' + esc(k.id) + '" style="--c:' + (kat ? kat.warna : 'var(--accent)') + '"><span class="cat-top"><span class="dot"></span><span class="name">' + esc(k.nama) + '</span>' +
+      '<span class="val num' + (st.saldo < 0 ? ' sk-min' : '') + '">' + rp(st.saldo) + '</span></span>' + saldoMeter(st) +
+      '<span class="cat-sub"><span>' + saldoKet(st) + '</span>' + (st.batas ? '<span class="num">batas ' + compact(st.batas) + '</span>' : '') + '</span></button>';
+  }).join('') + '</div></section>';
   $$('[data-sk]', root).forEach(function (b) { b.addEventListener('click', function () { openSaldoSheet(b.getAttribute('data-sk')); }); });
 }
 
@@ -77,7 +70,7 @@ function openSaldoSheet(id) {
       '<div class="list sk-rinci"><div class="wallet"><span class="main">Topup bulan ini</span><span class="amt num">' + rp(st.sudah) + '</span></div>' +
       '<div class="wallet"><span class="main">Dipakai bulan ini</span><span class="amt num">' + rp(st.pakai) + '</span></div></div>' +
       (bisa ? '<div class="row2 sk-aksi"><button type="button" class="btn" id="sk-belanja">Catat belanja</button><button type="button" class="btn ghost" id="sk-topup">Topup</button></div>' : '') +
-      '<div class="section-h sk-h"><h2>Riwayat</h2>' + (bisa ? '<button type="button" class="aside lnk" id="sk-atur">Atur saldo</button>' : '') + '</div>' +
+      '<div class="section-h sk-h"><h2>Riwayat</h2>' + (bisa ? '<button type="button" class="aside lnk" id="sk-atur">Atur di Pengaturan</button>' : '') + '</div>' +
       '<div class="list">' + (tampil.length ? tampil.map(function (t) { return txRow(t, k.buku); }).join('') : '<div class="empty">Belum ada catatan di saldo ini.</div>') + '</div>';
     bindTxRows(sh.el);
     if (!bisa) return;
@@ -92,7 +85,7 @@ function openSaldoSheet(id) {
       if (st.perlu) { sh.close(); openTopupSheet(k.id); return; }
       form('Topup ' + k.nama, { tipe: 'Transfer', buku: k.buku, kantong: defaultKantong(k.buku), kantong_tujuan: k.id, keterangan: 'Topup ' + k.nama });
     });
-    $('#sk-atur', sh.el).addEventListener('click', function () { sh.close(); openSaldoAtur(k); });
+    $('#sk-atur', sh.el).addEventListener('click', function () { aturLipatan().saldo = true; persist(); location.href = ROOT + 'pengaturan/#kantong'; });
   });
 }
 
@@ -185,7 +178,7 @@ function openSaldoAtur(k) {
         '<p class="hint">Kalau saldo sudah mencapai batas, pengingat topup berhenti dan aktif lagi setelah terpakai. Kosongkan batas kalau tidak perlu.</p>' +
         rupiah('sa-saldo', 'Saldo saat ini', Math.max(0, f.saldo), f.saldo < 0 ? 'Sekarang minus ' + rp(-f.saldo) + '. Biarkan kosong kalau tidak mau diubah.' : 'Isi sesuai angka di rekeningnya. Tidak dihitung sebagai topup.') +
         '<div class="err" id="sa-err" role="alert"></div><button type="button" class="btn" id="sa-save">Simpan saldo</button>' +
-        (k ? '<button type="button" class="btn danger" id="sa-lepas">Jadikan kantong biasa</button>' : '');
+        (k ? '<button type="button" class="btn ghost" id="sa-lepas">Jadikan kantong biasa</button><button type="button" class="btn danger" id="sa-hapus">Hapus saldo</button>' : '');
       $('#sa-kat', sh.el).addEventListener('change', function (e) {
         f.kat = e.target.value; if (f.namaAuto && !f.rek) { f.nama = namaOtomatis(); $('#sa-nama', sh.el).value = f.nama; }
       });
@@ -199,7 +192,8 @@ function openSaldoAtur(k) {
         f.namaAuto = !kr; f.nama = kr ? kr.nama : namaOtomatis(); f.saldo = kr ? (S.boot.saldo || {})[kr.id] || 0 : 0; f.saldoUbah = false; draw();
       }); });
       $('#sa-save', sh.el).addEventListener('click', simpan);
-      var l = $('#sa-lepas', sh.el);
+      var l = $('#sa-lepas', sh.el), hp = $('#sa-hapus', sh.el);
+      if (hp) hp.addEventListener('click', function () { openHapusKantong(k, function () { sh.close(); }); });
       if (l) l.addEventListener('click', function () {
         if (!confirm('Jadikan ' + k.nama + ' kantong biasa? Saldo dan catatan lama tetap ada, pengingat topup berhenti.')) return;
         l.disabled = true;

@@ -57,3 +57,5 @@ jobs:
         run: node kantong/tools/test_saldo_ui.js
       - name: Talangan (browser)
         run: node kantong/tools/test_talangan_ui.js
+      - name: Pengaturan Kantong (browser)
+        run: node kantong/tools/test_atur_kantong.js

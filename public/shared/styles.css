@@ -517,8 +517,6 @@ body.br-page .sheet.sheet-full { --nv-bg: var(--br-surface); border-top: 0; }
 .sk-ingat p { margin: 0; font-size: 13px; color: var(--text-2); font-weight: 600; }
 .sk-ingat p b { color: var(--text); }
 .sk-ingat .btn { min-height: 44px; flex: none; }
-.sk-kosong p { margin: 0 0 14px; font-size: 14px; color: var(--text-2); }
-.sk-kosong .btn { margin: 0; }
 .sk-min { color: var(--over); }
 .sk-meter { margin-top: 12px; }
 .sk-rinci { margin-top: 16px; }
