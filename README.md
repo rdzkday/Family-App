@@ -10,7 +10,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 
 ---
 
-## Fitur aktif — versi terbaru (v1.21.0 · 24 Des 2026)
+## Fitur aktif — versi terbaru (v1.23.1 · 25 Des 2026)
 
 | Status | Fitur | Bisa apa |
 |---|---|---|
@@ -29,8 +29,8 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
-### Berikutnya (25 Des 2026) — Kantong: donat ketuk di Ringkasan · STAGING, menunggu persetujuan
-- **Donat ketuk di Ringkasan**: ketuk potongan = nama, nominal & persennya tampil di tengah; ketuk tengah = kembali ke total. Isi kartu tetap pemasukan, pengeluaran, selisih. 6 kategori terbesar dapat warna yang pasti berbeda, sisanya abu; daftar Per kategori memakai warna yang sama. Hanya web (`laporan.js`, `kantong.css`), donat Brangkas tidak berubah. Tes `test_donat.js`. Cache SW `kantong-v80-versi-1-23-0`.
+### Rilis v1.23.1 (25 Des 2026) — Kantong: donat ketuk di Ringkasan
+- **Donat ketuk di Ringkasan**: ketuk potongan = nama, nominal & persennya tampil di tengah; ketuk tengah = kembali ke total. Isi kartu tetap pemasukan, pengeluaran, selisih. 6 kategori terbesar dapat warna yang pasti berbeda, sisanya abu; daftar Per kategori memakai warna yang sama. Hanya web (`laporan.js`, `kantong.css`), donat Brangkas tidak berubah. Tes `test_donat.js`. Versi app v1.23.1, cache SW `kantong-v80-versi-1-23-1`. Edge Function tidak berubah.
 
 ### Rilis v1.23.0 (25 Des 2026) — Kantong: deposit per kategori
 - **Transfer Rumah Tangga → dompet Riki/Febie** wajib pilih kategori dan jadi **deposit** kategori itu. Transfernya belum dihitung pengeluaran; baru dihitung saat dibelanjakan.
