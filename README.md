@@ -29,7 +29,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
-### v1.24.0 (25 Des 2026) — Kantong: kategori bersama · STAGING, menunggu persetujuan
+### Rilis v1.24.0 (25 Des 2026) — Kantong: kategori bersama
 - **Pengaturan > Kategori**: nama yang sama tampil satu baris dengan semua dompet pemakainya. Kategori yang belum dipakai dompetmu punya tombol **Pakai**. Menambah kategori dengan nama yang sudah ada = ikut memakai yang itu, tidak membuat baru. Berlaku untuk Pengeluaran & Pemasukan.
 - Catatan & budget tetap terpisah per dompet. Kategori yang masih dipakai pasangan tidak bisa dinonaktifkan atau dihapus, cukup dilepas dari dompet sendiri.
 - **Ringkasan > Semua**: satu baris & satu garis per nama kategori, dibagi per dompet (Riki, Febie, Rumah Tangga) dengan nominal masing-masing dan totalnya. Rinciannya ikut digabung. Beda tanda baca atau kata "dan" dianggap sama ("Lain lain" = "Lain-lain", "Makan dan jajan" = "Makan/jajan").
