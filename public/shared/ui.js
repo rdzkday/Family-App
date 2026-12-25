@@ -133,12 +133,15 @@ function shortDate(iso) { var p = String(iso).split('-'); return p.length === 3 
 // Dihitung kumulatif urut tanggal: transaksi sebelum budget terlampaui tidak ditandai.
 function txLewatBudget(list, budgets, bukuView) {
   var d = db(), kmap = C.byId(d.Kategori), bud = {}, cum = {}, out = {};
-  C.summarize(d, [], budgets, bukuView).perKategori.forEach(function (k) { if (k.budget > 0) bud[k.id] = k.budget; });
+  Object.keys(budgets || {}).forEach(function (b) {   // budget milik dompetnya masing-masing, walau kategorinya dipakai bersama
+    if (bukuView !== 'all' && b !== bukuView) return;
+    C.summarize(d, [], budgets, b).perKategori.forEach(function (k) { if (k.budget > 0) bud[b + '|' + k.id] = k.budget; });
+  });
   list.slice().sort(function (a, b) { return String(a.tanggal).localeCompare(String(b.tanggal)) || String(a.dibuat || a.id).localeCompare(String(b.dibuat || b.id)); })
     .forEach(function (t) {
       if (!isCounted(t)) return;
       var k = kmap[t.kategori]; if (k && !C.bool(k.hitung)) return;
-      var ki = C.indukDari(kmap, t.kategori);
+      var ki = C.bukuBiaya(d, t) + '|' + C.indukDari(kmap, t.kategori);
       if (!bud[ki]) return;
       cum[ki] = (cum[ki] || 0) + t.nominal;
       if (cum[ki] > bud[ki]) out[t.id] = 1;

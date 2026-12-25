@@ -25,7 +25,7 @@ const srv = http.createServer((req, res) => {
   const buka = async () => { await p.goto(A + '/kantong/?t=' + Math.random()); await p.getByText('Ringkasan', { exact: true }).first().click(); await p.waitForSelector('.dn'); };
   // titik tengah potongan ke-i (dalam px layar), dihitung dari data yang sama dengan app
   const titik = (i) => p.evaluate((i) => {
-    const s = C.summarize(db(), ensureMonth(S.bulan).transaksi, ensureMonth(S.bulan).budget, S.bukuView), d = donatData(s.perKategori, s.pengeluaran);
+    const s = C.summarize(db(), ensureMonth(S.bulan).transaksi, ensureMonth(S.bulan).budget, S.bukuView), d = donatData(S.bukuView === 'all' ? C.gabungKategori(s.perKategori) : s.perKategori, s.pengeluaran);
     let a = 0; for (let j = 0; j < i; j++) a += d.seg[j].total; a = (a + d.seg[i].total / 2) / d.total * 2 * Math.PI;
     document.querySelector('.dn').scrollIntoView({ block: 'center' });
     const k = document.querySelector('.dn svg').getBoundingClientRect(), r = 97 / 224 * k.width;

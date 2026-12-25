@@ -115,6 +115,27 @@ function readonlyNote() {
   var b = bukuById(S.bukuView);
   return '<div class="readonly-note">' + ICON.lock + '<span>Buku ' + esc(b ? b.nama : '') + ' hanya bisa kamu lihat.</span></div>';
 }
+// ---------- satu garis dibagi per dompet (tampilan Semua) ----------
+function dompetBagian(perBuku) {
+  return db().Buku.filter(function (b) { return perBuku[b.id] > 0; }).sort(function (a, b) { return perBuku[b.id] - perBuku[a.id]; })
+    .map(function (b) { return { nama: b.nama, warna: bukuColor(b.id), total: perBuku[b.id] }; });
+}
+function meterDompet(perBuku, penuh) {   // penuh = angka yang mewakili garis 100%
+  return '<span class="meter bagi" aria-hidden="true">' + dompetBagian(perBuku).map(function (x) {
+    return '<i style="--c:' + x.warna + ';width:' + (penuh ? x.total / penuh * 100 : 0).toFixed(2) + '%"></i>';
+  }).join('') + '</span>';
+}
+function ketDompet(perBuku) {
+  return '<span class="bagi-ket">' + dompetBagian(perBuku).map(function (x) {
+    return '<span><i style="background:' + x.warna + '"></i>' + esc(x.nama) + ' <b class="num">' + rp(x.total) + '</b></span>';
+  }).join('') + '</span>';
+}
+// budget di tampilan Semua: hanya dibandingkan dengan belanja dompet yang punya budget kategori itu
+function budgetDompet(k) {
+  var pakai = 0, tanpa = 0, nama = [];
+  db().Buku.forEach(function (b) { if (k.budBuku[b.id]) { pakai += k.perBuku[b.id] || 0; nama.push(b.nama); } else tanpa += k.perBuku[b.id] || 0; });
+  return { budget: k.budget, sisa: k.budget - pakai, over: pakai > k.budget, semua: !tanpa, ket: 'Budget ' + rp(k.budget) + (tanpa ? ' untuk ' + nama.join(' & ') : '') };
+}
 var RingkasanView = {
   render: function (el) {
     if (S.sub && S.sub.type === 'cat') return CatDetail.render(el);
@@ -131,7 +152,9 @@ var RingkasanView = {
     var d = db(), s = C.summarize(d, m.transaksi, m.budget, S.bukuView);
     var used = s.budgetTotal ? Math.min(1, s.pengeluaran / s.budgetTotal) : 0;
     // transfer internal (termasuk setoran ke dompet bersama) tidak masuk pengeluaran, grafik, maupun budget
-    var dn = donatData(s.perKategori, s.pengeluaran);
+    // Semua: kategori bernama sama dari tiap dompet jadi satu baris, garisnya dibagi per dompet
+    var semua = S.bukuView === 'all', perKat = semua ? C.gabungKategori(s.perKategori) : s.perKategori, perMasuk = semua ? C.gabungKategori(s.perMasuk) : s.perMasuk;
+    var dn = donatData(perKat, s.pengeluaran);
     var extra = [];
     if (s.transferMasuk) extra.push(['Transfer masuk (tidak dihitung)', '+' + fmt(s.transferMasuk)]);
     if (s.transferKeluar) extra.push(['Transfer keluar (tidak dihitung)', '−' + fmt(s.transferKeluar)]);
@@ -148,16 +171,19 @@ var RingkasanView = {
       (s.budgetTotal ? '<div class="meter' + (s.sisaBudget < 0 ? ' over' : '') + '"><i style="width:' + (used * 100).toFixed(1) + '%"></i></div><div class="budget-foot"><span>Terpakai ' + Math.round(s.pengeluaran / s.budgetTotal * 100) + '%</span><span>Budget ' + rp(s.budgetTotal) + '</span></div>'
         : '<div class="faint" style="font-size:13px">Belum ada budget untuk bulan ini. Atur di Pengaturan, Budget bulanan.</div>') + '</div></section>' +
       '<section class="section"><div class="section-h"><h2>Per kategori</h2><span class="aside">ketuk untuk rincian</span></div><div class="list">' +
-      (s.perKategori.length ? s.perKategori.map(function (k) {
+      (perKat.length ? perKat.map(function (k) {
         var ratio = k.budget ? Math.min(1, k.total / k.budget) : (s.pengeluaran ? k.total / s.pengeluaran : 0);
-        var over = k.budget && k.total > k.budget;
+        var over = k.budget && k.total > k.budget, bd = semua && k.budget ? budgetDompet(k) : null;
+        if (bd) over = bd.over;
         return '<button class="cat" data-cat="' + esc(k.id) + '" style="--c:' + dn.warna(k.id) + '"><span class="cat-top"><span class="dot"></span><span class="name">' + esc(k.nama) + '</span><span class="pct num">' + Math.round(k.pct * 100) + '%</span><span class="val num">' + rp(k.total) + '</span></span>' +
-          '<span class="meter' + (over ? ' over' : '') + '" style="display:block"><i style="width:' + (ratio * 100).toFixed(1) + '%"></i></span>' +
-          '<span class="cat-sub"><span>' + (k.budget ? 'Budget ' + rp(k.budget) : 'Tanpa budget') + (k.sub && k.sub.length > 1 ? ' · ' + k.sub.length + ' sub' : '') + '</span>' +
-          (k.budget ? '<span class="' + (over ? 'over' : '') + '">' + (over ? 'Lewat ' + rp(-k.sisa) : 'Sisa ' + rp(k.sisa)) + '</span>' : '<span></span>') + '</span></button>';
+          (semua ? meterDompet(k.perBuku, bd && bd.semua ? Math.max(k.budget, k.total) : s.pengeluaran) + ketDompet(k.perBuku) :
+          '<span class="meter' + (over ? ' over' : '') + '" style="display:block"><i style="width:' + (ratio * 100).toFixed(1) + '%"></i></span>') +
+          '<span class="cat-sub"><span>' + (bd ? esc(bd.ket) : k.budget ? 'Budget ' + rp(k.budget) : 'Tanpa budget') + (k.sub && k.sub.length > 1 ? ' · ' + k.sub.length + ' sub' : '') + '</span>' +
+          (k.budget ? '<span class="' + (over ? 'over' : '') + '">' + (over ? 'Lewat ' + rp(-(bd || k).sisa) : 'Sisa ' + rp((bd || k).sisa)) + '</span>' : '<span></span>') + '</span></button>';
       }).join('') : '<div class="empty">Belum ada pengeluaran.</div>') + '</div></section>' +
-      (s.perMasuk.length ? '<section class="section"><div class="section-h"><h2>Pemasukan</h2></div><div class="list">' + s.perMasuk.map(function (k) {
-        return '<button class="cat" data-cat="' + esc(k.id) + '" style="--c:' + k.warna + '"><span class="cat-top" style="margin:0"><span class="dot"></span><span class="name">' + esc(k.nama) + '</span><span class="val num" style="color:var(--in)">' + rp(k.total) + '</span></span></button>';
+      (perMasuk.length ? '<section class="section"><div class="section-h"><h2>Pemasukan</h2></div><div class="list">' + perMasuk.map(function (k) {
+        return '<button class="cat" data-cat="' + esc(k.id) + '" style="--c:' + k.warna + '"><span class="cat-top"' + (semua ? '' : ' style="margin:0"') + '><span class="dot"></span><span class="name">' + esc(k.nama) + '</span><span class="val num" style="color:var(--in)">' + rp(k.total) + '</span></span>' +
+          (semua ? meterDompet(k.perBuku, s.pemasukan) + ketDompet(k.perBuku) : '') + '</button>';
       }).join('') + '</div></section>' : '') +
       '<div id="rk-saldo"></div><section class="section"><div class="section-h"><h2>Saldo kantong</h2><span class="aside">saat ini</span></div>' + walletsHtml(S.bukuView) + '</section>';
     donatPasang(box, dn, S.bukuView + '|' + S.bulan);
@@ -193,7 +219,11 @@ var CatDetail = {
     var d = db();
     // induk: ikut transaksi semua sub-nya
     var kmapD = C.byId(d.Kategori);
-    var semua = m.transaksi.filter(function (t) { return (t.kategori === id || C.indukDari(kmapD, t.kategori) === id) && (S.bukuView === 'all' || C.bukuBiaya(d, t) === S.bukuView); });
+    // tampilan Semua: ikut kategori bernama sama dari dompet lain
+    var ring = S.bukuView === 'all' ? C.summarize(d, m.transaksi, m.budget, 'all') : null;
+    var gab = ring && C.gabungKategori(k.tipe === 'Pemasukan' ? ring.perMasuk : ring.perKategori).filter(function (x) { return x.ids.indexOf(id) >= 0; })[0];
+    var ids = gab ? gab.ids : [id];
+    var semua = m.transaksi.filter(function (t) { return (t.kategori === id || ids.indexOf(C.indukDari(kmapD, t.kategori)) >= 0) && (S.bukuView === 'all' || C.bukuBiaya(d, t) === S.bukuView); });
     var dihitung = function (t) { return t.tipe === 'Pemasukan' || isCounted(t); };
     // filter per dompet: hanya dompet yang punya transaksi di kategori ini bulan ini
     var perDompet = {}, urutDompet = [];
@@ -209,17 +239,21 @@ var CatDetail = {
     var bud = 0;
     // budget berlaku per kategori, bukan per dompet: meter hanya tampil tanpa filter
     if (!fk) Object.keys(m.budget || {}).forEach(function (b) { if (S.bukuView === 'all' || b === S.bukuView) bud += (m.budget[b].items || {})[id] || 0; });
-    var over = bud && total > bud;
+    var over = bud && total > bud, bagi = {};
+    list.forEach(function (t) { if (dihitung(t)) { var b = C.bukuBiaya(d, t); bagi[b] = (bagi[b] || 0) + t.nominal; } });
+    var bd = gab && gab.budget && !fk ? budgetDompet(gab) : null;
     var chips = urutDompet.length > 1 ? '<div class="chips" style="margin-bottom:12px" role="group" aria-label="Filter dompet">' +
       '<button type="button" class="chip" data-fk="" aria-pressed="' + !fk + '">Semua dompet</button>' +
       urutDompet.map(function (kid) {
         return '<button type="button" class="chip" data-fk="' + esc(kid) + '" aria-pressed="' + (fk === kid) + '">' + esc(kantongLabel(kid)) + ' <span class="num" style="opacity:.7">' + compact(perDompet[kid]) + '</span></button>';
       }).join('') + '</div>' : '';
     box.innerHTML = chips + '<div class="card"><div class="budget-head"><span class="muted">' + (k.tipe === 'Pemasukan' ? 'Total masuk' : 'Total keluar') + '</span><span class="big num">' + rp(total) + '</span></div>' +
-      (bud ? '<div class="meter' + (over ? ' over' : '') + '" style="--c:' + k.warna + '"><i style="width:' + (Math.min(1, total / bud) * 100).toFixed(1) + '%"></i></div>' +
+      (gab ? meterDompet(bagi, bd && bd.semua ? Math.max(bd.budget, total) : total) + ketDompet(bagi) +
+        (bd ? '<div class="budget-foot"><span>' + esc(bd.ket) + '</span><span style="' + (bd.over ? 'color:var(--over)' : '') + '">' + (bd.over ? 'Lewat ' + rp(-bd.sisa) : 'Sisa ' + rp(bd.sisa)) + '</span></div>' : '')
+      : bud ? '<div class="meter' + (over ? ' over' : '') + '" style="--c:' + k.warna + '"><i style="width:' + (Math.min(1, total / bud) * 100).toFixed(1) + '%"></i></div>' +
         '<div class="budget-foot"><span>Budget ' + rp(bud) + '</span><span style="' + (over ? 'color:var(--over)' : '') + '">' + (over ? 'Lewat ' + rp(total - bud) : 'Sisa ' + rp(bud - total)) + '</span></div>' : '') +
       '<div class="budget-foot"><span>' + list.length + ' transaksi' + (fk ? ' di ' + esc(kantongLabel(fk)) : '') + '</span><span>' +
-        (fk && totalSemua ? Math.round(total / totalSemua * 100) + '% dari ' + rp(totalSemua) : '') + '</span></div></div>' + rincianSubHtml(id, list.filter(dihitung), total) + txGroups(list, S.bukuView);
+        (fk && totalSemua ? Math.round(total / totalSemua * 100) + '% dari ' + rp(totalSemua) : '') + '</span></div></div>' + rincianSubHtml(id, list.filter(dihitung).map(function (t) { return ids.indexOf(t.kategori) >= 0 ? Object.assign({}, t, { kategori: id }) : t; }), total) + txGroups(list, S.bukuView);
     $$('[data-fk]', box).forEach(function (b) {
       b.addEventListener('click', function () { S.sub.kantong = b.getAttribute('data-fk'); CatDetail.render(el); });
     });

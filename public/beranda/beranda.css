@@ -430,6 +430,7 @@ body.br-page:has(.agenda-dock) .toast, body.br-page:has(.agenda-fab) .toast { bo
 .ak-row .t2 { color: var(--text-2); }
 .ak-hapus { flex: none; width: 44px; height: 44px; margin-right: -12px; display: grid; place-items: center; border-radius: 12px; color: var(--text-2); }
 button.ak-hapus:hover, button.ak-hapus:active { color: var(--over); background: var(--surface-2); }
+.ak-row .btn.ak-pakai { flex: none; width: auto; margin: 0 0 0 10px; min-height: 44px; padding: 0 16px; }
 .ak-hapus svg { width: 20px; height: 20px; }
 .hapus-isi { margin: 0; font-size: 15px; line-height: 1.55; color: var(--text-2); }
 .hapus-isi b { color: var(--text); white-space: nowrap; }
