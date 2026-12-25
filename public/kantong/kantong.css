@@ -25,3 +25,25 @@
 @media (max-width: 359px) { .pintu small { display: none; } .pintu svg { width: 60px; height: 45px; } }   /* HP sempit: teks tidak menimpa ilustrasi */
 @media (min-width: 900px) { .pintu { padding-left: 20px; } .pintu svg { right: 18px; } }
 @media (prefers-reduced-motion: reduce) { .pintu { transition: none; } .pintu:active { transform: none; } }
+
+/* Ringkasan: donat ketuk. Ketuk potongan = nama, nominal & persennya tampil di tengah. */
+.dn-card { display: grid; gap: 18px; }
+.dn { position: relative; width: min(224px, 100%); aspect-ratio: 1; margin: 0 auto; }
+.dn svg { display: block; width: 100%; height: 100%; cursor: pointer; overflow: visible; -webkit-tap-highlight-color: transparent; }
+.dn circle { fill: none; stroke-width: 28; transform: rotate(-90deg); transform-origin: 112px 112px; }
+.dn-alas { stroke: var(--surface-2); }
+.dn-seg { transition: opacity .18s ease-out, stroke-width .18s ease-out; }
+.dn-seg.redup { opacity: .25; }
+.dn-seg:focus { outline: none; }
+.dn .dn-seg:focus-visible { stroke-width: 36; }
+@media (hover: hover) { .dn-seg:not(.redup):hover { opacity: .82; } }
+.dn-mid { position: absolute; inset: 15%; display: grid; place-content: center; gap: 2px; text-align: center; pointer-events: none; }
+.dn-mid small { font-size: 12px; font-weight: 600; line-height: 1.3; color: var(--text-2); overflow-wrap: anywhere; }
+.dn-mid b { font-size: 20px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap; }
+.dn-stats { display: grid; gap: 10px; margin: 0; padding-top: 16px; border-top: 1px solid var(--line); }
+.dn-stats div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.dn-stats dt { font-size: 14px; font-weight: 600; color: var(--text-2); }
+.dn-stats dd { margin: 0; font-size: 17px; font-weight: 800; }
+.dn-stats dd.in { color: var(--in); }
+.dn-stats dd.over { color: var(--over); }
+@media (prefers-reduced-motion: reduce) { .dn-seg { transition: none; } }

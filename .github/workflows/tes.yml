@@ -59,3 +59,5 @@ jobs:
         run: node kantong/tools/test_talangan_ui.js
       - name: Pengaturan Kantong (browser)
         run: node kantong/tools/test_atur_kantong.js
+      - name: Donat ketuk di Ringkasan (browser)
+        run: node kantong/tools/test_donat.js

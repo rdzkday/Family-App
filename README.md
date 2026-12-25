@@ -33,7 +33,8 @@ Data keuangan pribadi tidak disertakan di repo ini.
 - **Pengaturan › Kantong** dibagi per bagian yang bisa **dibuka-tutup**: kantong per orang, saldo khusus, kategori. Keadaannya diingat di HP.
 - **Hapus kantong** dengan popup konfirmasi, hanya untuk yang belum pernah dipakai (ikon hapus di daftar). Yang punya catatan ditawarkan **nonaktif** supaya riwayat & saldo tetap benar.
 - **Saldo khusus** ditambah, diubah, dan dihapus di Pengaturan. Halaman Kantong hanya menampilkan saldo yang sudah ada.
-- Edge Function berubah (aksi `kantong.delete`, bootstrap `pakai`). Migrasi `20261225000000_hapus_kantong.sql` (fungsi `kantong_simpan`, data tidak disentuh). Tes baru `test_atur_kantong.js`. Cache SW `kantong-v78-versi-1-22-0`.
+- Edge Function berubah (aksi `kantong.delete`, bootstrap `pakai`). Migrasi `20261225000000_hapus_kantong.sql` (fungsi `kantong_simpan`, data tidak disentuh). Tes baru `test_atur_kantong.js`.
+- **Donat ketuk di Ringkasan**: ketuk potongan = nama, nominal & persennya tampil di tengah; ketuk tengah = kembali ke total. Isi kartu tetap pemasukan, pengeluaran, selisih. 6 kategori terbesar dapat warna yang pasti berbeda, sisanya abu; daftar Per kategori memakai warna yang sama. Hanya web (`laporan.js`, `kantong.css`), donat Brangkas tidak berubah. Tes `test_donat.js`. Cache SW `kantong-v79-versi-1-22-0`.
 
 ### Rilis v1.21.0 (24 Des 2026) — Pomodoro di To-do
 - **Tombol timer di tiap to-do** (untukku & Bersama, belum selesai): fokus lalu istirahat, bawaan **25-5**, bisa diubah (maks 180 / 60 menit) dan diingat di HP itu.
