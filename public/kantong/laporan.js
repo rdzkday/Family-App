@@ -15,6 +15,77 @@ function donut(items, total, label) {
   return '<div class="donut"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="' + r + '" fill="none" stroke="var(--surface-2)" stroke-width="4.2"/>' + segs + '</svg>' +
     '<div class="center"><small>' + esc(label || 'Pengeluaran') + '</small><b class="num">' + compact(total) + '</b></div></div>';
 }
+// ---------- donat ketuk (Ringkasan) ----------
+// 6 kategori terbesar dapat warna tegas yang pasti berbeda (warna kategori pastel bisa kembar), sisanya digabung abu.
+// Tiap kategori memakai warna yang ronanya paling dekat dengan warna aslinya; warna yang sudah terpakai dilewati.
+var DN_WARNA = ['#E0644A', '#3F7FE0', '#12998C', '#C08A00', '#8A70E6', '#D1568F'], DN_LAIN = '#7F8898';
+var DN = { pilih: '', konteks: '' };   // potongan yang sedang dibuka: bertahan saat sinkron, kembali ke total kalau ganti buku / bulan
+function dnRona(hex) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return null;
+  var r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+  var mx = Math.max(r, g, b), c = mx - Math.min(r, g, b);
+  if (!c) return null;
+  return 60 * (mx === r ? ((g - b) / c + 6) % 6 : mx === g ? (b - r) / c + 2 : (r - g) / c + 4);
+}
+function donatData(items, total) {
+  var isi = items.filter(function (x) { return x.total > 0; }), bebas = DN_WARNA.slice(), warna = {};
+  var seg = isi.slice(0, DN_WARNA.length).map(function (x) {
+    var h = dnRona(x.warna), w = bebas[0], dekat = 999;
+    if (h !== null) bebas.forEach(function (c) {
+      var j = Math.abs(dnRona(c) - h); j = Math.min(j, 360 - j);
+      if (j < dekat) { dekat = j; w = c; }
+    });
+    bebas = bebas.filter(function (c) { return c !== w; });
+    warna[x.id] = w;
+    return { id: String(x.id), nama: x.nama, total: x.total, warna: w };
+  });
+  var lain = isi.slice(DN_WARNA.length);
+  if (lain.length) seg.push({ id: '_lain', nama: lain.length === 1 ? lain[0].nama : lain.length + ' kategori lain', total: lain.reduce(function (s, x) { return s + x.total; }, 0), warna: DN_LAIN });
+  return { seg: seg, total: total, warna: function (id) { return warna[id] || DN_LAIN; } };
+}
+function donatHtml(d) {
+  var r = 97, keliling = 2 * Math.PI * r, off = 0, celah = d.seg.length > 1 ? 2.5 : 0;
+  var isi = d.seg.map(function (x) {
+    var p = x.total / d.total * keliling, garis = Math.max(1.5, p - celah), mulai = off + celah / 2;
+    off += p;
+    return '<circle class="dn-seg" data-dn="' + esc(x.id) + '" role="button" tabindex="0" aria-pressed="false" aria-label="' + esc(x.nama + ', ' + rp(x.total)) + '" cx="112" cy="112" r="' + r + '" stroke="' + x.warna +
+      '" stroke-dasharray="' + garis.toFixed(2) + ' ' + (keliling - garis).toFixed(2) + '" stroke-dashoffset="' + (-mulai).toFixed(2) + '"/>';
+  }).join('');
+  return '<div class="dn"><svg viewBox="0 0 224 224" role="group" aria-label="Pengeluaran per kategori"><circle class="dn-alas" cx="112" cy="112" r="' + r + '"/>' + isi + '</svg>' +
+    '<div class="dn-mid" aria-live="polite"><small></small><b class="num"></b><small></small></div></div>';
+}
+function donatPasang(box, d, konteks) {
+  if (DN.konteks !== konteks) { DN.konteks = konteks; DN.pilih = ''; }
+  var svg = $('.dn svg', box), mid = $('.dn-mid', box).children;
+  function lukis() {
+    var x = d.seg.filter(function (s) { return s.id === DN.pilih; })[0];
+    if (!x) DN.pilih = '';
+    var n = x ? x.total : d.total, persen = x ? x.total / d.total * 100 : 0;
+    mid[0].textContent = x ? x.nama : 'Pengeluaran';
+    mid[1].textContent = n >= 1e9 ? 'Rp ' + compact(n) : rp(n);
+    mid[2].textContent = x ? (persen < 1 ? '<1' : Math.round(persen)) + '% dari total' : d.seg.length ? 'Ketuk warnanya' : 'Belum ada pengeluaran';
+    $$('[data-dn]', svg).forEach(function (c) {
+      var on = c.getAttribute('data-dn') === DN.pilih;
+      c.classList.toggle('redup', !!x && !on); c.setAttribute('aria-pressed', String(on));
+    });
+  }
+  function pilih(id) { DN.pilih = DN.pilih === id ? '' : id; lukis(); }
+  // Ketukan dihitung dari sudutnya, bukan dari garisnya, jadi area ketuk lebih lebar dari cincinnya. Ketuk tengah = kembali ke total.
+  svg.addEventListener('click', function (e) {
+    var k = svg.getBoundingClientRect(), x = e.clientX - k.left - k.width / 2, y = e.clientY - k.top - k.height / 2;
+    var jari = Math.sqrt(x * x + y * y) / k.width * 224;
+    if (jari < 70) { DN.pilih = ''; lukis(); return; }
+    if (jari > 124 || !d.seg.length) return;
+    var pos = (Math.atan2(x, -y) / (2 * Math.PI) + 1) % 1 * d.total, i = 0;
+    while (i < d.seg.length - 1 && pos >= d.seg[i].total) { pos -= d.seg[i].total; i++; }
+    pilih(d.seg[i].id);
+  });
+  svg.addEventListener('keydown', function (e) {
+    var id = e.target.getAttribute('data-dn');
+    if (id && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pilih(id); }
+  });
+  lukis();
+}
 function compact(n) {
   var a = Math.abs(n);
   if (a >= 1e9) return (n / 1e9).toFixed(1).replace('.', ',') + ' M';
@@ -60,7 +131,7 @@ var RingkasanView = {
     var d = db(), s = C.summarize(d, m.transaksi, m.budget, S.bukuView);
     var used = s.budgetTotal ? Math.min(1, s.pengeluaran / s.budgetTotal) : 0;
     // transfer internal (termasuk setoran ke dompet bersama) tidak masuk pengeluaran, grafik, maupun budget
-    var donutItems = s.perKategori, donutTotal = s.pengeluaran, donutLabel = 'Pengeluaran';
+    var dn = donatData(s.perKategori, s.pengeluaran);
     var extra = [];
     if (s.transferMasuk) extra.push(['Transfer masuk (tidak dihitung)', '+' + fmt(s.transferMasuk)]);
     if (s.transferKeluar) extra.push(['Transfer keluar (tidak dihitung)', '−' + fmt(s.transferKeluar)]);
@@ -68,10 +139,10 @@ var RingkasanView = {
     if (s.reimburseMenunggu) extra.push(['Menunggu reimburse (sudah dihitung)', fmt(s.reimburseMenunggu)]);
     if (s.reimburse) extra.push(['Sudah terbayar (tidak dihitung)', fmt(s.reimburse)]);
     box.innerHTML = readonlyNote() + '<div id="rk-dep"></div><div id="rk-tal"></div>' +
-      '<div class="card overview">' + donut(donutItems, donutTotal, donutLabel) +
-      '<div class="stats"><div class="stat"><small>Pemasukan</small><b class="num in">' + rp(s.pemasukan) + '</b></div>' +
-      '<div class="stat"><small>Pengeluaran</small><b class="num">' + rp(s.pengeluaran) + '</b></div>' +
-      '<div class="stat"><small>Selisih</small><b class="num' + (s.selisih < 0 ? ' over' : '') + '">' + rp(s.selisih) + '</b></div></div></div>' +
+      '<div class="card dn-card">' + donatHtml(dn) +
+      '<dl class="dn-stats"><div><dt>Pemasukan</dt><dd class="num in">' + rp(s.pemasukan) + '</dd></div>' +
+      '<div><dt>Pengeluaran</dt><dd class="num">' + rp(s.pengeluaran) + '</dd></div>' +
+      '<div><dt>Selisih</dt><dd class="num' + (s.selisih < 0 ? ' over' : '') + '">' + rp(s.selisih) + '</dd></div></dl></div>' +
       (extra.length ? '<div class="list" style="margin-top:12px">' + extra.map(function (x) { return '<div class="wallet" style="min-height:44px;padding:10px 0"><span class="main muted" style="font-size:13px">' + x[0] + '</span><span class="num" style="font-size:14px;font-weight:600">' + x[1] + '</span></div>'; }).join('') + '</div>' : '') +
       '<section class="section"><div class="card"><div class="budget-head"><span class="muted">Sisa budget</span><span class="big num' + (s.sisaBudget < 0 ? ' over' : '') + '">' + (s.budgetTotal ? rp(s.sisaBudget) : '-') + '</span></div>' +
       (s.budgetTotal ? '<div class="meter' + (s.sisaBudget < 0 ? ' over' : '') + '"><i style="width:' + (used * 100).toFixed(1) + '%"></i></div><div class="budget-foot"><span>Terpakai ' + Math.round(s.pengeluaran / s.budgetTotal * 100) + '%</span><span>Budget ' + rp(s.budgetTotal) + '</span></div>'
@@ -80,7 +151,7 @@ var RingkasanView = {
       (s.perKategori.length ? s.perKategori.map(function (k) {
         var ratio = k.budget ? Math.min(1, k.total / k.budget) : (s.pengeluaran ? k.total / s.pengeluaran : 0);
         var over = k.budget && k.total > k.budget;
-        return '<button class="cat" data-cat="' + esc(k.id) + '" style="--c:' + k.warna + '"><span class="cat-top"><span class="dot"></span><span class="name">' + esc(k.nama) + '</span><span class="pct num">' + Math.round(k.pct * 100) + '%</span><span class="val num">' + rp(k.total) + '</span></span>' +
+        return '<button class="cat" data-cat="' + esc(k.id) + '" style="--c:' + dn.warna(k.id) + '"><span class="cat-top"><span class="dot"></span><span class="name">' + esc(k.nama) + '</span><span class="pct num">' + Math.round(k.pct * 100) + '%</span><span class="val num">' + rp(k.total) + '</span></span>' +
           '<span class="meter' + (over ? ' over' : '') + '" style="display:block"><i style="width:' + (ratio * 100).toFixed(1) + '%"></i></span>' +
           '<span class="cat-sub"><span>' + (k.budget ? 'Budget ' + rp(k.budget) : 'Tanpa budget') + (k.sub && k.sub.length > 1 ? ' · ' + k.sub.length + ' sub' : '') + '</span>' +
           (k.budget ? '<span class="' + (over ? 'over' : '') + '">' + (over ? 'Lewat ' + rp(-k.sisa) : 'Sisa ' + rp(k.sisa)) + '</span>' : '<span></span>') + '</span></button>';
@@ -89,6 +160,7 @@ var RingkasanView = {
         return '<button class="cat" data-cat="' + esc(k.id) + '" style="--c:' + k.warna + '"><span class="cat-top" style="margin:0"><span class="dot"></span><span class="name">' + esc(k.nama) + '</span><span class="val num" style="color:var(--in)">' + rp(k.total) + '</span></span></button>';
       }).join('') + '</div></section>' : '') +
       '<div id="rk-saldo"></div><section class="section"><div class="section-h"><h2>Saldo kantong</h2><span class="aside">saat ini</span></div>' + walletsHtml(S.bukuView) + '</section>';
+    donatPasang(box, dn, S.bukuView + '|' + S.bulan);
     renderDeposit($('#rk-dep', box), S.bukuView);
     renderTalangan($('#rk-tal', box), S.bukuView);
     renderSaldoKhusus($('#rk-saldo', box), S.bukuView);

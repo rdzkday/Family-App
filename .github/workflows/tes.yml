@@ -63,3 +63,5 @@ jobs:
         run: node kantong/tools/test_atur_kantong.js
       - name: Layar deposit (browser)
         run: node kantong/tools/test_deposit_ui.js
+      - name: Donat ketuk di Ringkasan (browser)
+        run: node kantong/tools/test_donat.js
