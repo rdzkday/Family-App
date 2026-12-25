@@ -116,6 +116,10 @@ var DemoIsi = (function () {
         tx(F, g, 1, 'Pengeluaran', 165000, 'rt', 'Belanja bulanan', 'rek-istri', 'Sabun & tisu');
         tx(F, g, 1, 'Pengeluaran', 150000, 'rt', 'Hiburan', 'rek-istri', 'Tiket museum', { reimburse: true });
       }
+      if (!g) {   // deposit RT di dompet Riki, sebagian sudah dibelanjakan
+        tx(R, g, 1, 'Transfer', 500000, 'rt', 'Bahan makanan', 'kas-rt', '', { kantong_tujuan: 'rek-riki', deposit: true });
+        tx(R, g, 1, 'Pengeluaran', 180000, 'rt', 'Bahan makanan', 'rek-riki', 'Daging & ikan', { pakai_deposit: true });
+      }
       if (!g) {   // transfer pengganti tanpa keterangan, nominalnya sama dengan yang ditalangi Riki
         tx(R, g, 1, 'Pengeluaran', 385000, 'rt', 'Operasional rumah', 'rek-riki', 'Internet rumah', { reimburse: true });
         tx(R, g, 1, 'Transfer', 385000, 'rt', '', 'kas-rt', '', { kantong_tujuan: 'rek-riki' });

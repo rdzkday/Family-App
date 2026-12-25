@@ -155,7 +155,7 @@ function txRow(t, ctxBuku, lewat) {
     if (t.tipe === 'Pemasukan') { amtCls = 'in'; sign = '+'; }
     if (reimStatus(t) === 'paid' && !reimInternal(t)) amtCls += ' dim';
   }
-  var title = t.keterangan || (t.tipe === 'Transfer' ? 'Transfer' : (k ? k.nama : 'Transaksi'));
+  var title = t.keterangan || (t.tipe === 'Transfer' ? (C.isDeposit(t) && k ? 'Deposit ' + k.nama : 'Transfer') : (k ? k.nama : 'Transaksi'));
   var meta = [];
   if (t.tipe === 'Transfer') meta.push(esc(kantongLabel(t.kantong) + ' ke ' + kantongLabel(t.kantong_tujuan)));
   else {
@@ -172,6 +172,7 @@ function txRow(t, ctxBuku, lewat) {
   if (rs === 'paid') tags += '<span class="tag paid">Sudah terbayar</span>';
   if (C.isTopupSaldo(t)) tags += '<span class="tag">Topup saldo</span>';
   if (C.isDariSaldo(t)) tags += '<span class="tag">Dari ' + esc(kantongLabel(t.saldo_khusus)) + '</span>';
+  if (C.isDeposit(t)) tags += '<span class="tag">' + (t.tipe !== 'Transfer' ? 'Dari deposit' : C.arahTransfer(db(), t) === 'ganti' ? 'Deposit' : 'Deposit kembali') + '</span>';
   if (t.sumber === 'auto') tags += '<span class="tag">Otomatis</span>';
   if (t._pending) tags += '<span class="tag" style="color:var(--accent)">belum terkirim</span>';
   return '<button class="tx' + (lewat && lewat[t.id] ? ' over' : '') + '" data-tx="' + esc(t.id) + '"><span class="ic' + (t.tipe === 'Transfer' ? ' tf' : '') + '" style="--c:' + color + '" aria-hidden="true">' + letter + '</span>' +
