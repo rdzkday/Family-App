@@ -264,12 +264,24 @@ var CatDetail = {
 };
 
 // ---------- Riwayat ----------
+// Cari nominal: angka dicocokkan dari depan dalam format ribuan, jadi "50" = 50.000 / 500.000, "50.000" = 50.000 (bukan 500.000).
+// "50rb", "1,5jt" = persis. Bukan nominal (mis. "bensin", "12/12") = null.
+function cocokNominal(q) {
+  var s = String(q || '').trim().toLowerCase().replace(/^rp\.?\s*/, ''), m = /^(\d+(?:[.,]\d+)?)\s*(rb|ribu|k|jt|juta)$/.exec(s);
+  if (m) {
+    var nilai = Math.round(parseFloat(m[1].replace(',', '.')) * (m[2].charAt(0) === 'j' ? 1e6 : 1e3));
+    return function (n) { return n === nilai; };
+  }
+  if (!/^\d[\d.,\s]*$/.test(s)) return null;
+  var awal = fmt(Number(s.replace(/,\d{0,2}$/, '').replace(/\D/g, '')));
+  return function (n) { return fmt(n).indexOf(awal) === 0; };
+}
 var RiwayatView = {
   q: '', onlyWait: false,
   render: function (el) {
     var self = this;
     el.innerHTML = fiturHead(longToday()) + bukuTabs(true) + monthBar() +
-      '<div><input class="input" id="q" type="search" placeholder="Cari keterangan atau kategori" value="' + esc(this.q) + '" aria-label="Cari"></div>' +
+      '<div><input class="input" id="q" type="search" placeholder="Cari catatan, kategori, nominal" value="' + esc(this.q) + '" aria-label="Cari keterangan, kategori, atau nominal"></div>' +
       '<div class="chips wrap" style="margin-top:10px"><button type="button" class="chip" id="rw-wait" aria-pressed="' + this.onlyWait + '">Menunggu reimburse</button></div>' +
       '<div id="rw"></div>';
     bindNav(el, function () { self.render(el); });
@@ -281,16 +293,17 @@ var RiwayatView = {
     var box = $('#rw', el); if (!box) return this.render(el);
     var m = ensureMonth(S.bulan);
     if (!m) { box.innerHTML = skeleton(6); return; }
-    var d = db(), q = this.q.trim().toLowerCase();
+    var d = db(), q = this.q.trim().toLowerCase(), nominal = cocokNominal(q);
     var lewat = txLewatBudget(m.transaksi.filter(function (t) { return C.txInBuku(d, t, S.bukuView); }), m.budget, S.bukuView);
     var list = m.transaksi.filter(function (t) {
       if (!C.txInBuku(d, t, S.bukuView)) return false;
       if (RiwayatView.onlyWait && reimStatus(t) !== 'wait') return false;
-      if (!q) return true;
+      if (!q || (nominal && nominal(t.nominal))) return true;
       var k = kategoriOf(t.kategori);
       return (t.keterangan + ' ' + (k ? k.nama : '') + ' ' + kantongLabel(t.kantong)).toLowerCase().indexOf(q) >= 0;
     });
-    box.innerHTML = readonlyNote().replace('class="readonly-note"', 'class="readonly-note" style="margin:16px 0 0"') + txGroups(list, S.bukuView, lewat);
+    box.innerHTML = readonlyNote().replace('class="readonly-note"', 'class="readonly-note" style="margin:16px 0 0"') +
+      (q && !list.length ? '<div class="list" style="margin-top:16px">' + emptyIl('kosong-pencarian', 'Tidak ada "' + esc(this.q.trim()) + '" di ' + monthName(S.bulan) + '.') + '</div>' : txGroups(list, S.bukuView, lewat));
     bindTxRows(box);
   }
 };
