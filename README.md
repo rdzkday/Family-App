@@ -34,7 +34,8 @@ Data keuangan pribadi tidak disertakan di repo ini.
 - Hasil kosong menyebut kata yang dicari dan bulannya. Pencarian tetap per bulan.
 - Tanpa migrasi, perilaku Edge Function tidak berubah (hanya nomor versi). Tes baru `test_riwayat_cari.js`. Cache SW `kantong-v88-versi-1-28-0`.
 
-### Rilis v1.27.0 (26 Des 2026) — Kantong: cocokkan mutasi bank (PDF BCA)
+### v1.27.0 (26 Des 2026) — Kantong: cocokkan mutasi bank (PDF BCA) · RISET, belum dirilis
+- **Hanya di staging.** Jangan merge `staging` → `main` begitu saja sebelum Riki menyetujui fitur ini; rilis fitur lain per commit.
 - Tab Catat › **Cocokkan mutasi bank**: unggah e-statement PDF BCA. Hasilnya: belum dicatat, perlu dicek, ada di app tapi tidak di bank, sudah cocok, dan selisih saldo app dengan bank.
 - **Kategori wajib dipilih** sebelum tersimpan. Tebakan app hanya jadi saran yang harus diterima dulu. Tarik tunai, bayar kartu kredit, dan uang dari rekening sendiri dicatat sebagai transfer.
 - **Tidak dobel**: satu baris bank berpasangan dengan satu catatan (nominal, arah, kantong, tanggal ±2 hari). Yang meragukan ditanyakan. Catatan terbaru dibaca ulang sebelum menyimpan.
