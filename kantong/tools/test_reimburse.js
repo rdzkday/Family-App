@@ -63,4 +63,34 @@ t = re(st, { id: 'g', tolak: false });
 eq('batal: kembali jadi talangan, bukan reimburse', [t.buku, t.reimburse, tal()], ['rt', false, [1, 1]]);
 eq('batal dikirim ulang aman', re(st, { id: 'g', tolak: false }).buku, 'rt');
 eq('diajukan lagi lewat form: tanda ditolak lepas', (({ reimburse, tx_balik }) => [reimburse, tx_balik])(tx(st, 'c', { nominal: 7, buku: 'pf', kategori: 'lf', kantong: 'man', reimburse: true }, F)), [true, '']);
+// kasus nyata (26 Des): reimburse di buku pribadi tidak tampil di mana pun di Ringkasan, dan yang sudah dibayar tetap terhitung "menunggu"
+st = baru();
+tx(st, 'icloud', { nominal: 59000, buku: 'pr', kategori: 'lr', kantong: 'cc', reimburse: true, tanggal: '2026-11-09' });
+tx(st, 'dental', { nominal: 250000, buku: 'rt', kantong: 'cc', reimburse: true });
+tx(st, 'kantor', { nominal: 40000, buku: 'rt', kantong: 'kas', reimburse: true });
+const tunggu = () => C.computeReimburse(dbOf(st)).map((x) => [x.id, x.talangan]);
+eq('semua reimburse terdaftar, lintas buku & bulan', tunggu(), [['icloud', false], ['dental', true], ['kantor', false]]);
+eq('bootstrap mengirim daftarnya', h(st, 'bootstrap', {}).reimburse.length, 3);
+eq('yang bertanda talangan = isi kartu Talangan', C.computePegangan(dbOf(st)).flatMap((g) => g.tunggu.map((x) => x.id)), ['dental']);
+eq('menunggu: angka sama dengan daftarnya', sum(st, 'all').reimburseMenunggu, 349000);
+h(st, 'talangan.lunas', { ids: ['dental'], nominal: 250000, kantong: 'kas', kantong_tujuan: 'bca' });
+eq('sudah dibayar uang keluarga: tidak lagi menunggu, tetap pengeluaran', (({ reimburseMenunggu, reimburseDiganti, pengeluaran }) => [reimburseMenunggu, reimburseDiganti, pengeluaran])(sum(st, 'rt')), [40000, 250000, 290000]);
+tx(st, 'icloud', { nominal: 59000, buku: 'rt', kantong: 'cc', reimburse: true });
+eq('dipindah ke Rumah Tangga: masuk Talangan', tunggu(), [['icloud', true], ['kantor', false]]);
+
+// mengubah kategori tidak boleh merusak catatan
+st = baru();
+const kat = (p) => h(st, 'kategori.save', p);
+tx(st, 'k1', { nominal: 100, buku: 'pr', kategori: 'lr' });
+lempar('tipe kategori terpakai tidak bisa diubah', () => kat({ id: 'lr', nama: 'Lain-lain', buku: 'pr', tipe: 'Pemasukan' }), /tipenya tidak bisa diubah/);
+kat({ id: 'gigi', nama: 'Gigi', buku: 'rt', tipe: 'Pengeluaran' });
+st.upsert('Kantong', { ...kan('skes', 'rt'), saldo_kategori: 'kes' });
+lempar('kategori saldo khusus tidak bisa jadi sub', () => kat({ id: 'kes', nama: 'Kesehatan', buku: 'rt', induk: 'gigi' }), /saldo khusus/);
+lempar('kategori saldo khusus tidak bisa dinonaktifkan', () => kat({ id: 'kes', nama: 'Kesehatan', buku: 'rt', aktif: false }), /saldo khusus/);
+eq('ganti namanya tetap boleh', kat({ id: 'kes', nama: 'Sehat', buku: 'rt' }).kategori.nama, 'Sehat');
+tx(st, 'g1', { nominal: 50, kategori: 'gigi', kantong: 'man', reimburse: true }, F);
+re(st, { id: 'g1', tolak: true });
+h(st, 'kategori.delete', { id: 'gigi', tx_ke: 'kes' }, R);
+t = re(st, { id: 'g1', tolak: false });
+eq('kategori asal dihapus: batal tolak memakai penggantinya', [t.buku, t.kategori, t.reimburse], ['rt', 'kes', true]);
 console.log(lulus + ' cek lulus, ' + gagal + ' gagal.'); process.exit(gagal ? 1 : 0);

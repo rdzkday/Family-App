@@ -29,6 +29,13 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
+### v1.25.3 (di staging, menunggu persetujuan) — Kantong: semua reimburse tampil di Ringkasan
+- Kartu **Reimburse** baru di Ringkasan untuk reimburse yang tidak masuk Talangan (buku pribadi, atau dibayar kantong Rumah Tangga). Berisi semua bulan, bisa langsung centang / silang. Daftar di Catat juga membaca semua bulan.
+- **Perbaikan**: "Menunggu reimburse" di Ringkasan tidak lagi menjumlahkan yang sudah diganti uang keluarga. Yang sudah diganti punya baris sendiri.
+- **Pencegahan salah catat**: form menjelaskan siapa yang mengganti saat reimburse dinyalakan; pindah buku tidak lagi mengganti kantong yang membayar.
+- **Kategori**: tipe kategori yang sudah dipakai tidak bisa diubah; kategori saldo khusus tidak bisa dijadikan sub, dilepas, atau dinonaktifkan. Kategori yang punya reimburse ditolak sekarang bisa dihapus, dan pembatalan tolaknya memakai kategori pengganti.
+- Edge Function berubah (`bootstrap`, `kategori.save`, `kategori.delete`), tanpa migrasi. Cache SW `kantong-v85-versi-1-25-3`.
+
 ### Rilis v1.25.2 (26 Des 2026) — Kantong: kategori di semua transfer internal
 - Form **Transfer** selalu menampilkan **Kategori**. Rumah Tangga ke suami/istri: wajib, jadi deposit. Topup saldo khusus: terisi otomatis. Transfer lain: opsional, hanya penanda dan tidak mengubah hitungan.
 - Nama kategori tampil di baris & detail transfer. Edge Function berubah (`cleanTx`), tanpa migrasi. Cache SW `kantong-v84-versi-1-25-2`.

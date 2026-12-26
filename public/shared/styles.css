@@ -558,6 +558,7 @@ body.br-page .sheet.sheet-full { --nv-bg: var(--br-surface); border-top: 0; }
 button.tal-row { width: 100%; text-align: left; color: var(--text); }
 .tal-row { min-height: 56px; }
 .tal-row .btn.small { flex: none; margin: 0; min-height: 44px; }
+.tal-row > button.main { text-align: left; color: var(--text); min-height: 44px; }
 .tal-peg { border-bottom: 1px dashed var(--line); }
 .tal-peg:last-child { border-bottom: 0; }
 .tal-peg .tal-row { border-bottom: 0; }

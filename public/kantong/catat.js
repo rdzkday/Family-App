@@ -50,9 +50,7 @@ var HomeView = {
     renderSaldoKhusus($('#home-saldo', el));
     renderDeposit($('#home-deposit', el), null);
     renderTalangan($('#home-utang', el), null);
-    var waits = [];
-    Object.keys(S.months).forEach(function (b) { (S.months[b].transaksi || []).forEach(function (x) { if (reimStatus(x) === 'wait' && canWrite(x.buku)) waits.push(x); }); });
-    waits.sort(function (a, b) { return String(a.tanggal).localeCompare(String(b.tanggal)); });
+    var waits = reimTunggu().filter(function (x) { return canWrite(x.buku); });   // semua bulan, bukan hanya yang sudah dimuat
     var re = $('#home-reim', el);
     re.innerHTML = waits.length ? '<section class="section"><div class="section-h"><h2>Menunggu reimburse</h2><span class="aside">' + rp(waits.reduce(function (s, x) { return s + x.nominal; }, 0)) + '</span></div><div class="list">' +
       waits.slice(0, 5).map(function (x) { return txRow(x, null); }).join('') + '</div>' + (waits.length > 5 ? '<p class="faint" style="font-size:12px;text-align:center">+' + (waits.length - 5) + ' lainnya, lihat di Riwayat</p>' : '') + '</section>' : '';

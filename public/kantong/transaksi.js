@@ -107,6 +107,7 @@ function tolakBox(t) {
     (canWrite(a.buku) && !t._pending ? '<button type="button" class="btn small ghost" id="f-batal-tolak">Batalkan</button>' : '') + '</div>';
 }
 function openBayarSheet(t, onDone) {
+  if (!t) { toast('Memuat catatannya, ketuk sekali lagi'); return; }
   var d = db();
   var pembayar = C.bukuOfKantong(d, t.kantong);   // dompet yang membayar: boleh menerima penggantian walau disetujui pasangannya
   var ks = d.Kantong.filter(function (k) { return C.bool(k.aktif) && (canWrite(k.buku) || k.buku === pembayar); });
@@ -131,7 +132,7 @@ function openBayarSheet(t, onDone) {
         '<p class="hint">' + (C.isSaldoKhusus(C.byId(ks)[f.dari])
           ? 'Dibayar dari ' + esc(kantongLabel(f.dari)) + ': saldonya berkurang ' + rp(t.nominal) + ', tidak dijumlah lagi ke total pengeluaran karena sudah dihitung saat topup.' : f.dari
           ? 'Tetap dihitung sebagai pengeluaran ' + esc(bx.nama) + ' & budget. Dicatat 1 transfer otomatis ' + rp(t.nominal) + ' dari kantong keluarga, tidak dobel.'
-          : 'Pengeluaran ini keluar dari hitungan pengeluaran & budget. Saldo kantong bertambah ' + rp(t.nominal) + ' lewat 1 catatan otomatis, tidak dihitung sebagai pendapatan.') + '</p>' +
+          : (bersama ? '' : 'Untuk uang dari pihak luar. Kalau uangnya dari dompet bersama, ganti dulu Buku transaksinya ke dompet bersama. ') + 'Pengeluaran ini keluar dari hitungan pengeluaran & budget. Saldo kantong bertambah ' + rp(t.nominal) + ' lewat 1 catatan otomatis, tidak dihitung sebagai pendapatan.') + '</p>' +
         '<button type="button" class="btn" id="bt-save">Setujui, sudah di-reimburse</button>';
       $$('[data-bd]', sh.el).forEach(function (b) { b.addEventListener('click', function () { f.dari = b.getAttribute('data-bd'); draw(); }); });
       $$('[data-bdm]', sh.el).forEach(function (b) { b.addEventListener('click', function () {
@@ -353,7 +354,11 @@ function txForm(root, init, opts) {
       f.tipe = t; f.kategori = ''; f.katAuto = false; if (f.walAuto) { f.kantong = defaultKantong(f.buku); f.walAuto = false; } if (t === 'Transfer') f.reimburse = false; draw();
     }); });
     $$('[data-fbuku]', root).forEach(function (b) { b.addEventListener('click', function () {
-      f.buku = b.getAttribute('data-fbuku'); f.depo = undefined; f.kategori = ''; f.katAuto = false; f.kantong = defaultKantong(f.buku); f.walManual = false; f.walAuto = false; draw();
+      if (b.getAttribute('data-fbuku') === f.buku) return;
+      f.buku = b.getAttribute('data-fbuku'); f.depo = undefined; f.kategori = existing && existing.buku === f.buku ? existing.kategori : ''; f.katAuto = false;
+      // transaksi yang sudah tercatat: uangnya sudah keluar dari kantong itu, jadi pindah buku tidak mengganti kantongnya
+      if (!existing || f.tipe !== 'Pengeluaran' || C.isSaldoKhusus(C.byId(db().Kantong)[f.kantong])) { f.kantong = defaultKantong(f.buku); f.walManual = false; f.walAuto = false; }
+      draw();
     }); });
     bindKat();
     $$('[data-dst]', root).forEach(function (b) { b.addEventListener('click', function () { f.kantong_tujuan = b.getAttribute('data-dst'); draw(); }); });
@@ -388,7 +393,7 @@ function txForm(root, init, opts) {
       else openBayarSheet(existing, function () { if (opts.onDone) opts.onDone(); });
     });
     var reim = $('#f-reim', root);
-    if (reim) reim.addEventListener('click', function () { f.reimburse = !f.reimburse; reim.setAttribute('aria-checked', String(f.reimburse)); });
+    if (reim) reim.addEventListener('click', function () { f.reimburse = !f.reimburse; reim.setAttribute('aria-checked', String(f.reimburse)); updateHint(); });
     updateHint();
     applyGuess();
     $('#f-save', root).addEventListener('click', save);
@@ -455,6 +460,10 @@ function txForm(root, init, opts) {
     } else if (f.tipe === 'Pengeluaran' && b && b.tipe === 'Bersama') {
       var k = kmap[f.kantong], kb = k ? bukuById(k.buku) : null;
       if (kb && kb.tipe === 'Pribadi') msg = 'Dibayar pakai uang ' + kb.nama + '. ' + b.nama + ' tercatat berutang ke ' + kb.nama + ' sampai diganti.';
+      else if (f.reimburse && !(existing && existing.terbayar)) msg = 'Dibayar dari kantong ' + b.nama + ' sendiri, jadi reimburse ini diganti pihak luar.';
+    } else if (f.tipe === 'Pengeluaran' && b && f.reimburse && !(existing && existing.terbayar)) {
+      var bb = db().Buku.filter(function (x) { return x.tipe === 'Bersama'; })[0];
+      msg = 'Reimburse di buku ' + b.nama + ' diganti pihak luar (kantor, teman) dan tidak masuk Talangan.' + (bb ? ' Kalau ' + bb.nama + ' yang mengganti, pilih Buku ' + bb.nama + '.' : '');
     } else if (f.tipe === 'Transfer') {
       var a = kmap[f.kantong], z = kmap[f.kantong_tujuan], ab = a ? bukuById(a.buku) : null, zb = z ? bukuById(z.buku) : null;
       if (ab && zb && ab.tipe === 'Pribadi' && zb.tipe === 'Bersama') msg = 'Setoran ke ' + zb.nama + '. Transfer internal: tidak dihitung sebagai pengeluaran ' + ab.nama + ' maupun pemasukan ' + zb.nama + '. Belanja dari ' + zb.nama + ' yang dihitung.';

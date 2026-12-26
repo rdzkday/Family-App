@@ -53,6 +53,27 @@ const srv = http.createServer((req, res) => {
   await p.click('#bt-save'); await jeda();
   cek('disetujui: sudah di-reimburse', (await cariTx()).st === 'paid' && /Sudah di-reimburse/.test(await T(`[data-tx="${id}"]`)), await cariTx());
   if (FOTO) { await S(() => localStorage.setItem('k_theme', '"light"')); await p.goto(A + '/kantong/?t'); await p.waitForSelector('#home-reim .tx-reim'); await jeda(); await p.locator('#home-reim').evaluate((e) => e.scrollIntoView({ block: 'center' })); await foto('6-terang'); }
+  // reimburse di buku pribadi: ada kartunya sendiri di Ringkasan, bulan lama ikut, bisa dipindah ke Rumah Tangga
+  await p.setViewportSize({ width: 390, height: 844 }); await p.goto(A + '/kantong/?r'); await p.waitForSelector('#home-reim'); await jeda();
+  const pr = await S(() => {
+    const k = db().Kategori.find((x) => x.tipe === 'Pengeluaran' && C.scopeOf(x).includes('riki')), w = db().Kantong.find((x) => x.buku === 'riki'), lama = shiftMonth(thisMonth(), -2) + '-09';
+    const buat = (id, tanggal, nominal, keterangan) => enqueue('tx.save', { id, tanggal, tipe: 'Pengeluaran', nominal, buku: 'riki', kategori: k.id, kantong: w.id, kantong_tujuan: '', keterangan, reimburse: true });
+    buat('rp-1', todayISO(), 107500, 'Taksi kantor'); buat('rp-2', lama, 59000, 'Icloud'); return w.id;
+  });
+  await jeda(); await S(() => { delete S.months[shiftMonth(thisMonth(), -2)]; });
+  await p.goto(A + '/kantong/?r#ringkasan'); await p.waitForSelector('[data-buku="all"]'); await p.click('[data-buku="all"]'); await p.waitForSelector('[data-reim-open="riki"]');
+  cek('kartu Reimburse Riki: total semua bulan', /Reimburse Riki \(2\)\s*Rp 166\.500/.test(await T('[data-reim-open="riki"]')), await T('[data-reim-open="riki"]')); await p.locator('[data-reim-open]').first().scrollIntoViewIfNeeded(); await foto('7-kartu-reimburse');
+  await p.click('[data-buku="rt"]'); await jeda(); cek('buku Rumah Tangga: bukan miliknya, tidak tampil', !(await p.locator('[data-reim-open="riki"]').count()));
+  await p.click('[data-buku="all"]'); await p.click('[data-reim-open="riki"]'); await p.waitForSelector('[data-reim-tx="rp-1"]'); await foto('8-rincian-reimburse');
+  cek('rincian: centang & silang per baris', await p.locator('.sheet [data-setuju]').count() === 2 && await p.locator('.sheet [data-tolak]').count() === 2);
+  await p.click('[data-reim-tx="rp-1"]'); await p.waitForSelector('.sheet.show #f-hint');
+  cek('form: peringatan tidak masuk Talangan', /tidak masuk Talangan/.test(await T('.sheet.show #f-hint')), await T('.sheet.show #f-hint')); await jeda(); await foto('9-form');
+  await p.click('.sheet.show [data-fbuku="rt"]');
+  cek('pindah buku: kantong yang membayar tetap', await p.getAttribute('.sheet.show [data-wal][aria-pressed="true"]', 'data-wal') === pr && /berutang ke Riki/.test(await T('.sheet.show #f-hint')));
+  await p.click('.sheet.show #f-kat'); await p.locator('.kp-list [data-k]').first().click(); await jeda(); await p.locator('#f-save').last().click(); await jeda();
+  cek('sekarang masuk Talangan Riki', await S(() => talanganByKey('rt|riki').items.some((t) => t.id === 'rp-1') && reimLuar('riki').map((t) => t.id).join() === 'rp-2'));
+  await p.click('[data-reim-open="riki"]'); await p.waitForSelector('.sheet.show [data-setuju="rp-2"]'); await p.click('.sheet.show [data-setuju="rp-2"]'); await p.waitForSelector('#bt-save'); await p.click('#bt-save'); await jeda();
+  { const sisa = [await S(() => [...document.querySelectorAll('.sheet.show')].map((x) => x.textContent).join('|')), await p.locator('[data-reim-open="riki"]').count(), await S(() => [Object.keys(S.months), reimTunggu().map((t) => t.id), (S.boot.reimburse || []).map((t) => t.id)])]; cek('dibayar: kartunya hilang', /sudah beres/.test(sisa[0]) && !sisa[1], sisa); }
   await p.setViewportSize({ width: 320, height: 700 }); await p.goto(A + '/kantong/?s'); await p.waitForSelector('#home-reim .tx-reim'); await jeda();
   cek('320px tidak meluber', await S(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
   cek('320px: label tidak tertimpa tombol', await S(() => [...document.querySelectorAll('.tx-reim')].every((r) => { const a = r.querySelector('.reim-aksi').getBoundingClientRect(); return [...r.querySelectorAll('.t1,.tag')].every((x) => { const b = x.getBoundingClientRect(); return b.right <= a.left + 1 || b.bottom <= a.top + 1; }) && r.querySelector('.amt').getBoundingClientRect().bottom <= a.top + 8; })));
