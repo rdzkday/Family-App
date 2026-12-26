@@ -3,8 +3,8 @@
    Skrip biasa (bukan modul): nama top-level dipakai bersama file js/ lain. */
 'use strict';
 
-var MT = { tahap: 'awal', buf: null, err: '', data: null, kantong: '', bulan: {}, baris: [], lama: false, buka: {}, sibuk: false, kerja: 0 };
-function mtReset() { MT = { tahap: 'awal', buf: null, err: '', data: null, kantong: '', bulan: {}, baris: [], lama: false, buka: {}, sibuk: false, kerja: MT.kerja + 1 }; }
+var MT = { tahap: 'awal', buf: null, err: '', contoh: '', data: null, kantong: '', bulan: {}, baris: [], lama: false, buka: {}, sibuk: false, kerja: 0 };
+function mtReset() { MT = { tahap: 'awal', buf: null, err: '', contoh: '', data: null, kantong: '', bulan: {}, baris: [], lama: false, buka: {}, sibuk: false, kerja: MT.kerja + 1 }; }
 
 // ---------- baca PDF ----------
 var mtPdfjs = null;
@@ -30,7 +30,11 @@ function mtBacaPdf(buf, password) {
       })(i);
       return urut.then(function () { return doc.getMetadata().catch(function () { return {}; }); }).then(function (m) {
         var t = /^D:(\d{4})(\d\d)(\d\d)/.exec((m.info || {}).CreationDate || '');
-        return MutasiBaca.baca(hal, t ? t[1] + '-' + t[2] + '-' + t[3] : '');
+        try { return MutasiBaca.baca(hal, t ? t[1] + '-' + t[2] + '-' + t[3] : ''); }
+        catch (e) {   // staging: tawarkan contoh format yang sudah disamarkan, supaya bank baru bisa dibuatkan pembacanya
+          if (window.KANTONG_ENV === 'staging' && e.kode && hal.some(function (h) { return h.items.length; })) e.contoh = MutasiBaca.samarkan(hal);
+          throw e;
+        }
       });
     }).then(function (r) { tugas.destroy(); return r; }, function (e) { tugas.destroy(); throw e; });
   });
@@ -183,6 +187,8 @@ var MutasiView = {
       : '<h2>Unggah mutasi satu bulan</h2><p>BCA: e-statement bulanan. Jago: riwayat transaksi pocket.</p><p>App mencocokkan isinya dengan catatanmu. Yang belum tercatat bisa langsung kamu simpan setelah dipilih kategorinya.</p>' +
         '<p>PDF dibaca di HP ini saja, tidak dikirim ke mana pun.</p>' + (MT.err ? '<p class="err" role="alert">' + esc(MT.err) + '</p>' : '') +
         '<label class="btn mt-file' + (muat ? ' muat' : '') + '" for="mt-file">' + (muat ? 'Membaca PDF…' : 'Pilih PDF') + '</label><input id="mt-file" class="mt-sembunyi" type="file" accept="application/pdf,.pdf"' + (muat ? ' disabled' : '') + '>') +
+      (MT.contoh ? '</div><div class="entry mt-awal"><h2>Bantu app mengenali bank ini</h2><p>Salin contoh di bawah, lalu tempel di chat Claude. Nama dan angka sudah diganti x dan 9. Cek dulu sebelum dikirim.</p>' +
+        '<div class="field"><label for="mt-contoh">Contoh format</label><textarea class="input" id="mt-contoh" rows="8" readonly>' + esc(MT.contoh) + '</textarea></div><button type="button" class="btn" id="mt-salin">Salin contoh format</button>' : '') +
       '</div>';
   },
   pasangAwal: function (el) {
@@ -190,8 +196,13 @@ var MutasiView = {
     if (f) f.addEventListener('change', function () {
       var file = f.files[0]; if (!file) return;
       if (file.size > 10485760) { MT.err = 'File lebih dari 10 MB. Unggah e-statement satu bulan.'; self.render(el); return; }
-      var kerja = ++MT.kerja; MT.tahap = 'baca'; MT.err = ''; self.render(el);
+      var kerja = ++MT.kerja; MT.tahap = 'baca'; MT.err = ''; MT.contoh = ''; self.render(el);
       file.arrayBuffer().then(function (buf) { if (kerja === MT.kerja) { MT.buf = buf; self.baca(''); } }, function () { if (kerja === MT.kerja) self.gagal('File tidak bisa dibuka. Pilih lagi.'); });
+    });
+    if (MT.contoh) $('#mt-salin', el).addEventListener('click', function () {
+      var t = $('#mt-contoh', el), manual = function () { t.focus(); t.select(); toast('Tekan lama teksnya, lalu pilih Salin', true); };
+      if (!navigator.clipboard) return manual();
+      navigator.clipboard.writeText(MT.contoh).then(function () { toast('Contoh format disalin'); }, manual);
     });
     if (form) {
       form.addEventListener('submit', function (e) { e.preventDefault(); var v = $('#mt-pw', el).value; if (!v) return; MT.tahap = 'baca'; MT.err = ''; self.render(el); self.baca(v); });
@@ -200,7 +211,7 @@ var MutasiView = {
     }
   },
   gambar: function () { if (S.sub && S.sub.type === 'mutasi' && $('#view')) this.render($('#view')); },
-  gagal: function (pesan) { MT.tahap = 'awal'; MT.buf = null; MT.data = null; MT.err = pesan; this.gambar(); },
+  gagal: function (pesan, contoh) { MT.tahap = 'awal'; MT.contoh = contoh || ''; MT.buf = null; MT.data = null; MT.err = pesan; this.gambar(); },
   baca: function (password) {
     var self = this, kerja = ++MT.kerja;
     mtBacaPdf(MT.buf, password).then(function (d) {
@@ -213,7 +224,7 @@ var MutasiView = {
     }).catch(function (e) {
       if (kerja !== MT.kerja) return;
       if (e && e.name === 'PasswordException') { MT.tahap = 'sandi'; MT.err = password ? 'Kata sandinya belum tepat. Coba lagi.' : ''; self.gambar(); return; }
-      self.gagal(e && (e.kode || e.server || e.offline) ? e.message : e && e.name === 'InvalidPDFException' ? 'File ini bukan PDF yang utuh. Unduh ulang dari bank.' : (e && e.message) || 'PDF tidak bisa dibaca.');
+      self.gagal(e && (e.kode || e.server || e.offline) ? e.message : e && e.name === 'InvalidPDFException' ? 'File ini bukan PDF yang utuh. Unduh ulang dari bank.' : (e && e.message) || 'PDF tidak bisa dibaca.', e && e.contoh);
     });
   },
 

@@ -57,6 +57,12 @@ const srv = http.createServer((req, res) => {
   await unggah(Buffer.from('bukan pdf')); await p.waitForSelector('.err'); cek('bukan PDF: pesan jelas', /bukan PDF/.test(await teks('.err')), await teks('.err'));
   await unggah(pdf(halamanBca({ ...isi, salah: 500 }))); await p.waitForFunction(() => /total di PDF/.test((document.querySelector('.err') || {}).textContent || ''));
   cek('total tidak cocok: ditolak', true); await foto('3-galat');
+  await unggah(pdf([{ lebar: 595, items: [{ s: 'Saldo Awal', x: 20, y: 700 }, { s: 'BUDI CONTOH 1234567890', x: 90, y: 700 }] }])); await p.waitForFunction(() => /belum dikenali/.test((document.querySelector('.err') || {}).textContent || ''));
+  const ct = await p.inputValue('#mt-contoh'); cek('bank lain: contoh format tersamar', /Saldo Awal/.test(ct) && !/BUDI|12345/.test(ct), ct); await foto('3b-contoh', true);
+  await p.context().grantPermissions(['clipboard-read', 'clipboard-write']); await p.click('#mt-salin'); await p.waitForTimeout(200);
+  cek('contoh format tersalin', await S(() => navigator.clipboard.readText()) === ct);
+  await S(() => { window.KANTONG_ENV = 'production'; }); await unggah(pdf([{ lebar: 595, items: [{ s: 'Faktur', x: 20, y: 700 }] }])); await p.waitForFunction(() => MT.tahap === 'awal' && MT.err);
+  cek('production: tanpa contoh format', await p.locator('#mt-contoh').count() === 0); await S(() => { window.KANTONG_ENV = 'staging'; });
   await unggah(file); await p.waitForSelector('.mt-saldo');
   cek('kantong BCA tertebak', await p.getAttribute('[data-mtw="rek-riki"]', 'aria-pressed') === 'true');
   const h1 = await S(() => { const h = mtHitung(); return { baru: h.baru.length, cocok: h.cocok.length, cek: h.cek.length, sisa: h.sisa.map((x) => x.id), selisih: h.selisih, saran: h.saran.length }; });

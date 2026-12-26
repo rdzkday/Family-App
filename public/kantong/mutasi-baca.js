@@ -194,6 +194,33 @@ var MutasiBaca = (function () {
     return jago ? bacaJago(halaman, dibuat) : bacaBca(halaman);
   }
 
+  // ---------- contoh format yang disamarkan (staging, untuk membuat pembaca bank baru) ----------
+  // Hanya istilah umum bank yang dibiarkan; huruf lain jadi x, semua angka jadi 9. Posisi & bentuk teks tetap.
+  var ISTILAH = ('januari februari maret april mei juni juli agustus september oktober november desember january february march may june july august october december ' +
+    'jan feb mar apr jun jul agu agt aug sep sept okt oct nov des dec tanggal tgl date waktu jam time wib keterangan uraian deskripsi description remarks remark detail details rincian transaksi transaction transactions ' +
+    'nominal jumlah amount mutasi saldo balance awal akhir opening closing initial ending masuk keluar dana incoming outgoing debit debet kredit credit db cr total no nomor number rekening account mata uang currency idr rp rupiah ' +
+    'periode period dari sampai from to per halaman page of nama name cabang branch dicetak pada issued on statement estatement e bank mandiri tabungan savings saving livin by plus pt persero tbk ' +
+    'transfer pembayaran payment qris qr top up topup biaya admin administrasi fee bunga interest pajak tax tarik tunai penarikan cash withdrawal atm setor setoran deposit bi fast rtgs kartu card pembelian purchase ke di dan and the via antar sesama').split(' ');
+  var KUNCI = ISTILAH.filter(function (k) { return k.length >= 6; });
+  function samarkan(halaman) {
+    var pilih = halaman.length > 3 ? [0, 1, halaman.length - 1] : halaman.map(function (_, i) { return i; });
+    return pilih.map(function (n) {
+      var h = halaman[n];
+      return '#' + (n + 1) + '/' + halaman.length + ' lebar ' + Math.round(h.lebar) + '\n' + barisDari(h.items).map(function (b) {
+        // istilah yang terpotong jadi beberapa potongan teks tetap dikenali: cari di gabungan satu baris tanpa spasi
+        var polos = '', peta = [], aman = {};
+        b.isi.forEach(function (i, a) { for (var c = 0; c < i.s.length; c++) if (/\S/.test(i.s[c])) { polos += i.s[c].toLowerCase().slice(0, 1); peta.push(a + ':' + c); } });
+        KUNCI.forEach(function (k) { for (var p = polos.indexOf(k); p >= 0; p = polos.indexOf(k, p + 1)) for (var q = 0; q < k.length; q++) aman[peta[p + q]] = 1; });
+        return b.y.toFixed(1) + ' ' + b.isi.map(function (i, a) {
+          return Math.round(i.x) + ':' + i.s.replace(/\p{L}+/gu, function (w, di) {
+            if (ISTILAH.indexOf(w.toLowerCase()) >= 0) return w;
+            return w.split('').map(function (c, z) { return aman[a + ':' + (di + z)] ? c : c === c.toUpperCase() && c !== c.toLowerCase() ? 'X' : 'x'; }).join('');
+          }).replace(/\p{N}/gu, '9');
+        }).join(' | ');
+      }).join('\n');
+    }).join('\n\n');
+  }
+
   // ---------- cocokkan ----------
   function kataDari(s) { return String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter(function (k) { return k.length >= 4; }); }
   function mirip(a, b) {
@@ -227,6 +254,6 @@ var MutasiBaca = (function () {
     return { hasil: hasil, sisa: catatan.filter(function (c) { return !pakai[c.id]; }) };
   }
 
-  return { baca: baca, bacaBca: bacaBca, bacaJago: bacaJago, cocokkan: cocokkan, mirip: mirip, geser: geser, hari: hari };
+  return { baca: baca, samarkan: samarkan, bacaBca: bacaBca, bacaJago: bacaJago, cocokkan: cocokkan, mirip: mirip, geser: geser, hari: hari };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = MutasiBaca;

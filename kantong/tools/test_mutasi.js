@@ -53,6 +53,11 @@ eq('Jago: lebih dari satu bulan ditolak', kode(() => M.baca(halamanJago({ ...J, 
 eq('BCA tetap dikenali lewat pintu yang sama', M.baca(halamanBca(d)).bank, 'BCA');
 eq('PDF lain ditolak', kode(() => M.baca([{ lebar: 595, items: [{ s: 'Faktur', x: 10, y: 700 }] }])), 'format');
 
+// ---------- contoh format yang disamarkan ----------
+const sm = M.samarkan([{ lebar: 595, items: [{ s: 'Saldo Awal', x: 20, y: 700 }, { s: 'BUDI Çontoh 0812', x: 90.4, y: 700 }, { s: 'PERI', x: 20, y: 680 }, { s: 'ODE', x: 40, y: 680 }, { s: '01 Des 2025', x: 60, y: 680 }, { s: '-1.234,56', x: 200, y: 680 }] }]);
+eq('contoh: istilah bank tetap, nama & angka disamarkan', sm, '#1/1 lebar 595\n700.0 20:Saldo Awal | 90:XXXX Xxxxxx 9999\n680.0 20:PERI | 40:ODE | 60:99 Des 9999 | 200:-9.999,99');
+eq('contoh: tidak ada data asli yang lolos', /BUDI|SANTOSO|SITI|kopi|[0-8]/i.test(M.samarkan(halamanJago(J)).replace(/^#.*$/gm, '').replace(/^[\d.]+ /gm, '').replace(/(^|\| )\d+:/gm, '')), false);
+
 const B = (tanggal, nominal, ket, arah = -1, buku) => ({ tanggal, buku: buku || tanggal, nominal, ket, arah });
 const T = (id, tanggal, delta, teks = '') => ({ id, tanggal, delta, teks });
 const st = (b, c) => { const h = M.cocokkan(b, c); return [h.hasil.map((x) => x.status + (x.tx ? ':' + x.tx : '')), h.sisa.map((x) => x.id)]; };

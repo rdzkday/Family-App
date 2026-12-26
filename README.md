@@ -40,7 +40,8 @@ Data keuangan pribadi tidak disertakan di repo ini.
 - Bukti hasil baca: saldo tiap baris harus menyambung dan berakhir di saldo yang dicetak Jago. Kalau tidak, prosesnya berhenti.
 - Riwayat bulan berjalan dibandingkan sampai tanggal PDF dibuat, jadi catatan setelahnya tidak dianggap salah.
 - Pindah pocket, deposito, dan transfer ke rekening sendiri dicatat sebagai transfer. Kantong lawannya disarankan, tetap harus diterima dulu.
-- Mandiri belum ada pembacanya. Tanpa migrasi, Edge Function tidak berubah. Cache SW `kantong-v89-versi-1-28-0-jago`.
+- Mandiri belum ada pembacanya. Tanpa migrasi, Edge Function tidak berubah. Cache SW `kantong-v89-versi-1-28-0-contoh`.
+- Khusus staging: PDF bank yang belum dikenali menampilkan **contoh format** yang bisa disalin. Nama jadi x dan angka jadi 9 di HP, supaya pembaca bank baru bisa dibuat tanpa mengirim PDF.
 
 ### v1.27.0 (26 Des 2026) — Kantong: cocokkan mutasi bank (PDF BCA) · RISET, belum dirilis
 - **Hanya di staging.** Jangan merge `staging` → `main` begitu saja sebelum Riki menyetujui fitur ini; rilis fitur lain per commit.
