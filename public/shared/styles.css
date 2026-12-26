@@ -296,15 +296,24 @@ body:has(.agenda-dock) .toast { width: max-content; }   /* tab To-do: pesan "dii
 .tag.paid { background: #B8E6CF; color: var(--ink); }
 .tx.over .amt { color: var(--over); }
 .tx .amt.dim { opacity: .45; text-decoration: line-through; }
-.paychk { flex: none; width: 24px; height: 24px; border-radius: 8px; border: 2px solid var(--surface-3); display: grid; place-items: center; margin-left: 4px; background: var(--surface); }
-.paychk[aria-checked="true"] { background: var(--in); border-color: var(--in); }
-.paychk[aria-checked="true"]::after { content: ''; width: 14px; height: 14px; background: #fff;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
-          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.tx-reim { position: relative; border-bottom: 1px dashed var(--line); }
+.tx-reim:last-child { border-bottom: 0; }
+.tx-reim .tx { border-bottom: 0; align-items: flex-start; min-height: 86px; }
+.tx-reim .tx .ic { margin-top: 4px; }
+.tx-reim .tx .amt { min-width: 92px; text-align: right; }
+.tx-reim .reim-aksi { position: absolute; right: 0; bottom: 6px; }
+.reim-aksi { display: inline-flex; gap: 4px; flex: none; }
+.reim-aksi button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; color: var(--rc); }
+.reim-aksi button svg { width: 34px; height: 34px; padding: 8px; border-radius: 11px; background: color-mix(in srgb, var(--rc) 14%, var(--surface)); }
+.reim-aksi .ok { --rc: var(--in); }
+.reim-aksi .no { --rc: var(--over); }
+.reim-aksi button:hover svg, .reim-aksi button:active svg { background: color-mix(in srgb, var(--rc) 26%, var(--surface)); }
+.tag.tolak { background: color-mix(in srgb, var(--over) 14%, var(--surface)); color: var(--over); }
 
 .reim-box { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 14px; border-radius: var(--r-field); }
 .reim-box.wait { background: color-mix(in srgb, #FFE29A 55%, var(--surface)); }
 .reim-box.paid { background: color-mix(in srgb, #B8E6CF 55%, var(--surface)); }
+.reim-box.tolak { background: color-mix(in srgb, var(--over) 12%, var(--surface)); }
 .reim-box .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .reim-box .main span { font-size: 12px; color: var(--text-2); font-weight: 600; }
 .reim-sum { padding: 4px 4px 0; }

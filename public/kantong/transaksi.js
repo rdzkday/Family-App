@@ -69,21 +69,46 @@ function openKategoriPicker(f, opts, onPick) {
   });
 }
 
-// ================= reimburse: tandai terbayar =================
+// ================= reimburse: setujui (sudah dibayar) / tolak (jadi pengeluaran pribadi) =================
 function toggleBayar(t) {
   if (!t || !reimStatus(t)) return;
   if (!canWrite(t.buku)) { toast('Transaksi ini hanya bisa dilihat', true); return; }
   if (t.terbayar) {
-    if (!confirm('Batalkan status terbayar? Catatan uang masuk otomatis ikut dihapus, dan pengeluaran ini dihitung lagi.')) return;
+    if (!confirm('Batalkan reimburse ini? Catatan uang masuk otomatis ikut dihapus, dan pengeluaran ini dihitung lagi.')) return;
     enqueue('tx.reimburse', { id: t.id, bayar: false });
     toast('Kembali ke menunggu reimburse');
     return;
   }
   openBayarSheet(t);
 }
+function openTolakSheet(t, onDone) {
+  if (!t) return;
+  var u = C.tolakReimburse(db(), t), asal = (bukuById(t.buku) || {}).nama, ke = (bukuById(u.buku) || {}).nama, kat = (kategoriOf(u.kategori) || {}).nama || '-', pindah = u.buku !== t.buku;
+  openSheet('Tolak reimburse', function (sh) {
+    sh.el.innerHTML = '<div class="reim-sum"><div class="t1">' + esc(t.keterangan || kat) + '</div><div class="num big">' + rp(t.nominal) + '</div></div>' +
+      '<p class="hint" style="margin:12px 4px 16px">' + (pindah ? 'Jadi pengeluaran pribadi ' + esc(ke) + ', kategori ' + esc(kat) + '. Tidak lagi dihitung di pengeluaran & budget ' + esc(asal) + '.'
+        : 'Tetap pengeluaran ' + esc(asal) + (bukuById(t.buku).tipe === 'Bersama' ? ' karena dibayar dari kantong ' + esc(asal) : '') + ', tidak lagi menunggu diganti.') + ' Bisa dibatalkan dari detail transaksinya.</p>' +
+      '<button type="button" class="btn danger" id="tl-ya">Tolak reimburse</button>';
+    $('#tl-ya', sh.el).addEventListener('click', function () {
+      enqueue('tx.reimburse', { id: t.id, tolak: true });
+      toast(pindah ? 'Ditolak. Jadi pengeluaran ' + ke : 'Reimburse ditolak');
+      sh.close(); if (onDone) onDone();
+    });
+  });
+}
+function batalkanTolak(t, onDone) {
+  enqueue('tx.reimburse', { id: t.id, tolak: false });
+  toast('Kembali ke menunggu reimburse'); if (onDone) onDone();
+}
+function tolakBox(t) {
+  var a = C.asalTolak(t), b = bukuById(a.buku);
+  return '<div class="reim-box tolak"><div class="main"><b>Reimburse ditolak</b><span>' + (a.buku !== t.buku && b ? 'Asalnya pengeluaran ' + esc(b.nama) + ', sekarang pengeluaran pribadi ' + esc((bukuById(t.buku) || {}).nama) + '.' : 'Tidak menunggu diganti.') + '</span></div>' +
+    (canWrite(a.buku) && !t._pending ? '<button type="button" class="btn small ghost" id="f-batal-tolak">Batalkan</button>' : '') + '</div>';
+}
 function openBayarSheet(t, onDone) {
   var d = db();
-  var ks = d.Kantong.filter(function (k) { return C.bool(k.aktif) && canWrite(k.buku); });
+  var pembayar = C.bukuOfKantong(d, t.kantong);   // dompet yang membayar: boleh menerima penggantian walau disetujui pasangannya
+  var ks = d.Kantong.filter(function (k) { return C.bool(k.aktif) && (canWrite(k.buku) || k.buku === pembayar); });
   var bx = bukuById(t.buku), bersama = !!(bx && bx.tipe === 'Bersama');
   // buku bersama: uang pengganti bisa dari kantong keluarga sendiri (tetap dihitung) atau pihak luar (keluar dari hitungan)
   var ksDari = bersama ? ks.filter(function (k) { return k.buku === t.buku; }) : [];
@@ -92,9 +117,9 @@ function openBayarSheet(t, onDone) {
   function chip(attr, k, on) {
     return '<button type="button" class="chip" ' + attr + '="' + esc(k.id) + '" aria-pressed="' + on + '" style="--c:' + bukuColor(k.buku) + '"><span class="dot" style="background:' + bukuColor(k.buku) + '"></span>' + esc(k.nama) + '</button>';
   }
-  openSheet('Reimburse sudah dibayar', function (sh) {
+  openSheet('Setujui reimburse', function (sh) {
     function draw() {
-      var tuj = ks.filter(function (k) { return k.id !== f.dari; });
+      var tuj = ks.filter(function (k) { return k.id !== f.dari && (f.dari || canWrite(k.buku)); });
       if (!tuj.some(function (k) { return k.id === f.kantong; })) f.kantong = (tuj[0] || {}).id;
       sh.el.innerHTML = '<div class="reim-sum"><div class="t1">' + esc(t.keterangan || 'Pengeluaran') + '</div><div class="num big">' + rp(t.nominal) + '</div></div>' +
         (ksDari.length ? '<div class="field"><span class="lbl">Uang pengganti dari (dompet ' + esc(bx.nama) + ')</span><div class="chips wrap">' +
@@ -106,7 +131,7 @@ function openBayarSheet(t, onDone) {
           ? 'Dibayar dari ' + esc(kantongLabel(f.dari)) + ': saldonya berkurang ' + rp(t.nominal) + ', tidak dijumlah lagi ke total pengeluaran karena sudah dihitung saat topup.' : f.dari
           ? 'Tetap dihitung sebagai pengeluaran ' + esc(bx.nama) + ' & budget. Dicatat 1 transfer otomatis ' + rp(t.nominal) + ' dari kantong keluarga, tidak dobel.'
           : 'Pengeluaran ini keluar dari hitungan pengeluaran & budget. Saldo kantong bertambah ' + rp(t.nominal) + ' lewat 1 catatan otomatis, tidak dihitung sebagai pendapatan.') + '</p>' +
-        '<button type="button" class="btn" id="bt-save">Tandai sudah terbayar</button>';
+        '<button type="button" class="btn" id="bt-save">Setujui, sudah di-reimburse</button>';
       $$('[data-bd]', sh.el).forEach(function (b) { b.addEventListener('click', function () { f.dari = b.getAttribute('data-bd'); draw(); }); });
       $$('[data-bdm]', sh.el).forEach(function (b) { b.addEventListener('click', function () {
         var bk = b.getAttribute('data-bdm'), kb = C.byId(ks)[f.kantong];
@@ -123,7 +148,7 @@ function openBayarSheet(t, onDone) {
         var p = { id: t.id, bayar: true, kantong: f.kantong, tanggal: f.tanggal };
         if (f.dari) p.dari = f.dari;
         enqueue('tx.reimburse', p);
-        toast('Tandai terbayar: ' + rp(t.nominal));
+        toast('Sudah di-reimburse: ' + rp(t.nominal));
         sh.close(); if (onDone) onDone();
       });
     }
@@ -291,7 +316,7 @@ function txForm(root, init, opts) {
       '<div class="hint" id="f-hint"></div>' +
       '<div class="field"><label for="f-tgl">Tanggal</label><input id="f-tgl" class="input" type="date" value="' + esc(f.tanggal) + '"></div>' +
       (f.tipe === 'Pengeluaran' ? '<button type="button" class="field toggle" role="switch" id="f-reim" aria-checked="' + !!f.reimburse + '"><span><span style="display:block;font-weight:500">Akan di-reimburse</span><span class="faint" style="font-size:12px">' +
-        (existing && existing.terbayar ? 'Sudah terbayar. Mematikan ini menghapus catatan uang masuk otomatis.' : 'Tetap dihitung sampai kamu tandai sudah terbayar') + '</span></span><span class="sw"></span></button>' : '') +
+        (existing && existing.terbayar ? 'Sudah di-reimburse. Mematikan ini menghapus catatan uang masuk otomatis.' : 'Tetap dihitung sampai disetujui atau ditolak') + '</span></span><span class="sw"></span></button>' : '') +
       '<div class="err" id="f-err" role="alert"></div>' +
       '<button type="button" class="btn" id="f-save">' + (existing ? 'Simpan perubahan' : 'Simpan') + '</button>' +
       (existing ? '<button type="button" class="btn danger" id="f-del">Hapus transaksi</button>' : '');
@@ -337,6 +362,8 @@ function txForm(root, init, opts) {
       if (kd && kd.buku === bk) return;
       f.kantong_tujuan = kantongDiDompet(dests, bk); draw();
     }); });
+    if ($('#f-tolak', root)) $('#f-tolak', root).addEventListener('click', function () { openTolakSheet(existing, opts.onDone); });
+    if ($('#f-batal-tolak', root)) $('#f-batal-tolak', root).addEventListener('click', function () { batalkanTolak(existing, opts.onDone); });
     var pb = $('#f-paybtn', root);
     if (pb) pb.addEventListener('click', function () {
       if (existing.terbayar) { toggleBayar(existing); if (opts.onDone) opts.onDone(); }
@@ -378,11 +405,12 @@ function txForm(root, init, opts) {
     f.kategori = id; f.katAuto = !!id; updateKatBtn(); ikutSaldo(); updateHint();
   }
   function reimBox() {
+    if (C.isTolak(existing) && !f.reimburse && f.tipe === 'Pengeluaran') return tolakBox(existing);
     if (!existing || f.tipe !== 'Pengeluaran' || !f.reimburse || !C.bool(existing.reimburse)) return '';
     var paid = !!existing.terbayar;
-    return '<div class="reim-box ' + (paid ? 'paid' : 'wait') + '"><div class="main"><b>' + (paid ? 'Sudah terbayar' : 'Menunggu reimburse') + '</b>' +
+    return '<div class="reim-box ' + (paid ? 'paid' : 'wait') + '"><div class="main"><b>' + (paid ? 'Sudah di-reimburse' : 'Menunggu reimburse') + '</b>' +
       '<span>' + (paid ? shortDate(existing.terbayar) + (C.isDariSaldo(existing) ? '. Dibayar dari ' + esc(kantongLabel(existing.saldo_khusus)) + ', tidak dijumlah lagi ke total pengeluaran.' : reimInternal(existing) ? '. Diganti dari kantong keluarga, tetap dihitung ke pengeluaran & budget.' : '. Tidak dihitung ke pengeluaran & budget.') : 'Masih dihitung ke pengeluaran & budget.') + '</span></div>' +
-      '<button type="button" class="btn small ' + (paid ? 'ghost' : '') + '" id="f-paybtn">' + (paid ? 'Batalkan' : 'Tandai terbayar') + '</button></div>';
+      (paid ? '<button type="button" class="btn small ghost" id="f-paybtn">Batalkan</button>' : '<span class="reim-aksi"><button type="button" class="ok" id="f-paybtn" aria-label="Setujui reimburse">' + ICON.tick + '</button><button type="button" class="no" id="f-tolak" aria-label="Tolak reimburse">' + ICON.x + '</button></span>') + '</div>';
   }
   function updateHint() {
     gambarDepo();
@@ -465,9 +493,10 @@ function openTxSheet(t) {
     else rows.push(['Kategori', k ? k.nama : '-'], ['Kantong', kantongLabel(t.kantong)]);
     rows.push(['Keterangan', t.keterangan || '-'], ['Dicatat oleh', userName(t.oleh)]);
     if (t.sumber === 'import') rows.push(['Catatan', 'Data lama, tanggal perkiraan']);
-    sh.el.innerHTML = (t._pending ? '' : '<div class="readonly-note">' + ICON.lock + '<span>' + (fiturLain ? 'Dicatat oleh ' + esc(fiturLain) + '. Ubah atau hapus lewat ' + esc(fiturLain) + '.' : t.sumber === 'auto' ? 'Dibuat otomatis saat reimburse ditandai terbayar. Batalkan lewat transaksi reimburse aslinya.' : 'Hanya bisa dilihat. Transaksi ini ada di buku ' + esc(b ? b.nama : '') + '.') + '</span></div>') +
+    sh.el.innerHTML = (t._pending ? '' : '<div class="readonly-note">' + ICON.lock + '<span>' + (fiturLain ? 'Dicatat oleh ' + esc(fiturLain) + '. Ubah atau hapus lewat ' + esc(fiturLain) + '.' : t.sumber === 'auto' ? 'Dibuat otomatis saat reimburse disetujui. Batalkan lewat transaksi reimburse aslinya.' : 'Hanya bisa dilihat. Transaksi ini ada di buku ' + esc(b ? b.nama : '') + '.') + '</span></div>') +
       '<div class="list">' + rows.map(function (r) {
         return '<div class="wallet"><div class="main"><div class="t2">' + esc(r[0]) + '</div><div class="t1">' + esc(r[1]) + '</div></div></div>';
-      }).join('') + '</div>';
+      }).join('') + '</div>' + (C.isTolak(t) ? tolakBox(t) : '');
+    if ($('#f-batal-tolak', sh.el)) $('#f-batal-tolak', sh.el).addEventListener('click', function () { batalkanTolak(t, sh.close); });
   });
 }

@@ -251,7 +251,8 @@ function applyLocal(op) {
     removeTxLocal(op.payload.id);
   } else if (op.action === 'tx.reimburse') {
     var rt = findTx(op.payload.id);
-    if (rt) { rt.terbayar = op.payload.bayar ? (op.payload.tanggal || todayISO()) : ''; rt._pending = true; }
+    if (rt && op.payload.tolak !== undefined) Object.assign(rt, op.payload.tolak ? C.tolakReimburse(db(), rt) : C.batalTolak(db(), rt), { _pending: true });
+    else if (rt) { rt.terbayar = op.payload.bayar ? (op.payload.tanggal || todayISO()) : ''; rt._pending = true; }
   } else if (op.action === 'kantong.topup') {
     // id & isi sama dengan server (core.js kantong.topup), jadi tertimpa rapi setelah sinkron
     var bt = op.payload.tanggal.slice(0, 7), mt = S.months[bt], kt = C.byId(db().Kantong);

@@ -29,6 +29,12 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
+### Rilis v1.25.0 (26 Des 2026) — Kantong: reimburse disetujui atau ditolak
+- Tiap reimburse yang menunggu punya tombol **centang** (setujui) & **silang** (tolak), di Catat, Riwayat, dan detail transaksi.
+- **Disetujui** = sudah di-reimburse. Pilih asal uangnya seperti biasa. Menyetujui reimburse pasangan: uang pengganti dari kantong Rumah Tangga masuk ke kantong yang membayar.
+- **Ditolak** = jadi pengeluaran pribadi yang membayar, keluar dari pengeluaran & budget Rumah Tangga, tidak jadi talangan. Memakai kategori bernama sama di dompet pribadinya kalau ada, selain itu kategori asalnya. Bisa dibatalkan dari detail transaksi.
+- Edge Function berubah (`tx.reimburse` menerima `tolak`), tanpa migrasi. Tes baru `test_reimburse.js`, `test_reimburse_ui.js`. Cache SW `kantong-v82-versi-1-25-0`.
+
 ### Rilis v1.24.0 (25 Des 2026) — Kantong: kategori bersama
 - **Pengaturan > Kategori**: nama yang sama tampil satu baris dengan semua dompet pemakainya. Kategori yang belum dipakai dompetmu punya tombol **Pakai**. Menambah kategori dengan nama yang sudah ada = ikut memakai yang itu, tidak membuat baru. Berlaku untuk Pengeluaran & Pemasukan.
 - Catatan & budget tetap terpisah per dompet. Kategori yang masih dipakai pasangan tidak bisa dinonaktifkan atau dihapus, cukup dilepas dari dompet sendiri.
