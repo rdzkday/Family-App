@@ -1,6 +1,6 @@
 /* Kantong — Mutasi bank: baca e-statement PDF & cocokkan dengan catatan. Tanpa DOM, dipakai layar (mutasi.js) dan tes Node.
    Masukan = potongan teks + posisinya dari pdf.js. Semua uang dihitung dalam sen (bilangan bulat) supaya tidak ada galat desimal.
-   Bank lain (Jago, Mandiri) cukup menambah satu pembaca yang mengembalikan bentuk yang sama dengan bacaBca. */
+   Satu bank = satu pembaca dengan bentuk keluaran yang sama. Bank dikenali dari isi PDF di baca(). Mandiri belum ada. */
 'use strict';
 var MutasiBaca = (function () {
   var BLN = ['JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'];
@@ -10,6 +10,7 @@ var MutasiBaca = (function () {
   function dua(n) { return (n < 10 ? '0' : '') + n; }
   function hari(iso) { return Math.round(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5); }
   function geser(iso, n) { return new Date((hari(iso) + n) * 864e5).toISOString().slice(0, 10); }
+  function akhirBulan(b) { return new Date(Date.UTC(+b.slice(0, 4), +b.slice(5, 7), 0)).toISOString().slice(0, 10); }
   function galat(kode, pesan) { var e = new Error(pesan); e.kode = kode; return e; }
 
   // potongan teks -> baris dari atas ke bawah, tiap baris urut dari kiri
@@ -93,7 +94,7 @@ var MutasiBaca = (function () {
         return false;
       });
     });
-    if (!info || !mulai) throw galat('format', 'Ini bukan e-statement rekening BCA. Pakai PDF asli dari BCA, bukan hasil scan atau foto.');
+    if (!info || !mulai) throw galat('format', 'PDF ini belum dikenali. Pakai e-statement asli BCA atau riwayat transaksi Jago, bukan hasil scan atau foto.');
     // bukti semua baris terbaca: jumlah, banyaknya, dan saldo berjalan harus sama dengan angka bank
     var cr = 0, dbt = 0, nCr = 0, nDb = 0, jalan = saldoAwal, cocok = true;
     tx.forEach(function (t) {
@@ -104,12 +105,93 @@ var MutasiBaca = (function () {
     var R = ringkas, sama = function (r, s, n) { return !!r && r.sen === s && (r.n === null || r.n === n); };
     if (!cocok || !sama(R.SALDOAWAL, saldoAwal, 0) || !sama(R.MUTASICR, cr, nCr) || !sama(R.MUTASIDB, dbt, nDb) || !sama(R.SALDOAKHIR, jalan, 0)) throw galat('total', 'Hasil baca tidak sama dengan total di PDF, jadi tidak dilanjutkan supaya catatanmu tidak salah.');
     return {
-      bank: info.bank, rekening: info.rekening.slice(-4), bulan: info.bulan, saldoAwal: saldoAwal, saldoAkhir: jalan, masuk: cr, keluar: dbt, valas: lewati,
+      bank: info.bank, rekening: info.rekening.slice(-4), bulan: info.bulan, sampai: akhirBulan(info.bulan), saldoAwal: saldoAwal, saldoAkhir: jalan, masuk: cr, keluar: dbt, valas: lewati,
       baris: tx.map(function (t, i) {
         var r = rapikan(t, info.pemilik);
         return { no: i, tanggal: r.tanggal, buku: t.buku, arah: t.sen < 0 ? -1 : 1, sen: Math.abs(t.sen), nominal: Math.round(Math.abs(t.sen) / 100), jalan: t.jalan, ket: r.ket, macam: r.macam };
       })
     };
+  }
+
+  // ---------- Jago: riwayat transaksi satu pocket ----------
+  var BLN_JAGO = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, mei: 5, jun: 6, jul: 7, aug: 8, agu: 8, agt: 8, sep: 9, oct: 10, okt: 10, nov: 11, dec: 12, des: 12 };
+  function tglJago(s) { var m = /^(\d\d?)([a-z]{3})[a-z]*(\d{4})$/i.exec(rapat(s)), b = m && BLN_JAGO[m[2].toLowerCase()]; return b ? m[3] + '-' + dua(b) + '-' + dua(+m[1]) : ''; }
+  // "+1.234.567,00", "-50.000", "0,25" -> sen. Bukan uang -> null
+  function senJago(s) {
+    var m = /^([+-]?)(\d{1,3}(?:\.\d{3})*)(?:,(\d{2}))?$/.exec(rapat(s));
+    return m ? (m[1] === '-' ? -1 : 1) * (Number(m[2].replace(/\./g, '')) * 100 + Number(m[3] || 0)) : null;
+  }
+  function rapikanJago(t, pemilik) {
+    var iId = t.rinci.findIndex(function (s) { return /^ID#/.test(s); }), jenis = (iId < 0 ? t.rinci : t.rinci.slice(0, iId)).join(' ');
+    // nama bisa turun ke baris berikutnya; berakhir di baris bank / nomor rekening
+    var batas = t.sumber.findIndex(function (s, i) { return i > 0 && (/\d{6,}$/.test(s) || /^(Bank |Movement between)/i.test(s) || /^(GoPay|OVO|DANA|ShopeePay|LinkAja)$/i.test(s)); });
+    var nama = (batas < 0 ? t.sumber : t.sumber.slice(0, batas)).join(' '), sisa = batas < 0 ? [] : t.sumber.slice(batas), keluar = t.sen < 0;
+    var rek = /^(\S.*?)\s+(\d{6,})$/.exec(sisa[0] || ''), polos = rapat(nama).toUpperCase(), catatan = t.catatan.join(' ').replace(/^-$/, '');
+    var pocket = /^Movement between/i.test(sisa[0] || ''), deposito = /^Term Deposit$/i.test(nama), macam = '', ket = [catatan, judul(nama)].filter(Boolean).join(' ') || jenis, lawan = null;
+    if (pocket) { macam = 'sendiri'; ket = catatan || (keluar ? 'Ke pocket ' : 'Dari pocket ') + nama; lawan = { nama: nama }; }
+    else if (deposito && /Principal/i.test(jenis)) { macam = 'sendiri'; ket = catatan || (keluar ? 'Penempatan deposito' : 'Pencairan deposito'); lawan = { nama: nama }; }
+    else if (/Transfer/i.test(jenis) && polos.length >= 8 && polos === pemilik.slice(0, polos.length)) {
+      macam = 'sendiri'; ket = catatan || (keluar ? 'Ke rekening sendiri' : 'Dari rekening sendiri');
+      if (rek) lawan = { bank: rek[1].toUpperCase(), rekening: rek[2].slice(-4) };
+    }
+    return { ket: ket.slice(0, 200), macam: macam, lawan: lawan };
+  }
+  // dibuat: tanggal PDF dibuat (ISO). Riwayat bulan berjalan hanya lengkap sampai hari itu.
+  function bacaJago(halaman, dibuat) {
+    var info = null, tx = [], kini = null;
+    halaman.forEach(function (h) {
+      var k = 595 / (h.lebar || 595), baris = barisDari(h.items.map(function (i) { return { s: i.s, x: i.x * k, y: i.y * k }; }));
+      var iTabel = baris.findIndex(function (b) { return /^Date&TimeSource\/Destination/i.test(b.rapat); });
+      if (iTabel < 0) return;
+      var kop = baris.slice(0, iTabel).map(function (b) { return b.isi.map(function (i) { return i.s.trim(); }).join(' ').replace(/\s+/g, ' ').trim(); });
+      kop.forEach(function (s, i) {
+        var per = /(\d\d? [A-Za-z]+ \d{4}) - (\d\d? [A-Za-z]+ \d{4})(?: IDR ([\d.,]+))?$/.exec(s), pk, a, z;
+        if (!per) return;
+        pk = kop.slice(0, i).map(function (x) { return /^(.+?) (\d{8,})$/.exec(x); }); a = tglJago(per[1]); z = tglJago(per[2]);
+        var iPk = pk.findIndex(Boolean), akhir = per[3] ? senJago(per[3]) : null;
+        if (iPk < 0 || !a || !z || akhir === null || !/IDR/.test(kop[i - 1] || '')) throw galat('format', 'Kepala PDF Jago ini tidak terbaca. Unduh ulang riwayat pocket Rupiah dari app Jago.');
+        if (info) throw galat('ganda', 'PDF ini berisi lebih dari satu pocket. Unggah satu pocket per bulan.');
+        if (a.slice(0, 7) !== z.slice(0, 7)) throw galat('ganda', 'Riwayat Jago ini lebih dari satu bulan. Unduh ulang dengan periode satu bulan kalender.');
+        info = { pocket: pk[iPk][1], rekening: pk[iPk][2], pemilik: rapat(kop[iPk - 1] || '').toUpperCase(), bulan: a.slice(0, 7), mulai: a, sampai: dibuat && dibuat >= a && dibuat < z ? dibuat : z, akhir: akhir };
+      });
+      kini = null;
+      baris.slice(iTabel + 1).some(function (b) {
+        if (/^(Disclaimer$|PTBankJago|www\.jago)/i.test(b.rapat)) return true;
+        var kolom = function (a, z) { return b.isi.filter(function (i) { return i.x >= a && i.x < z; }).map(function (i) { return i.s.trim(); }).join(' ').replace(/\s+/g, ' ').trim(); };
+        var kiri = kolom(0, 80), sumber = kolom(80, 180), rinci = kolom(180, 285), kanan = b.isi.filter(function (i) { return i.x >= 285; }), tgl = tglJago(kiri);
+        if (/^[A-Za-z]+ \d{4}$/.test(kiri)) { kini = null; return false; }   // judul bulan
+        if (tgl) {
+          var u = kanan.splice(-2).map(function (i) { return rapat(i.s); });
+          if (u.length < 2 || !/^[+-]/.test(u[0]) || senJago(u[0]) === null || senJago(u[1]) === null) throw galat('format', 'Ada baris mutasi yang tidak terbaca (' + kiri + ').');
+          kini = { buku: tgl, sen: senJago(u[0]), saldo: senJago(u[1]), sumber: [], rinci: [], catatan: [] };
+          tx.push(kini);
+        }
+        if (!kini) return false;
+        if (sumber) kini.sumber.push(sumber);
+        if (rinci) kini.rinci.push(rinci);
+        if (kanan.length) kini.catatan.push(kanan.map(function (i) { return i.s.trim(); }).join(' '));
+        return false;
+      });
+    });
+    if (!info) throw galat('format', 'Kepala PDF Jago ini tidak terbaca. Unduh ulang riwayat pocket Rupiah dari app Jago.');
+    // bukti semua baris terbaca: saldo tiap baris harus menyambung dan berakhir di saldo yang dicetak Jago
+    var awal = tx.length ? tx[0].saldo - tx[0].sen : info.akhir, jalan = awal, cr = 0, dbt = 0;
+    var cocok = tx.every(function (t) {
+      jalan += t.sen; if (t.sen < 0) dbt -= t.sen; else cr += t.sen;
+      return jalan === t.saldo && t.buku >= info.mulai && t.buku.slice(0, 7) === info.bulan;
+    });
+    if (!cocok || jalan !== info.akhir) throw galat('total', 'Saldo di PDF Jago ini tidak menyambung, jadi tidak dilanjutkan. Unduh ulang riwayat satu bulan tanpa filter atau pencarian.');
+    return {
+      bank: 'JAGO', pocket: info.pocket, rekening: info.rekening.slice(-4), bulan: info.bulan, mulai: info.mulai, sampai: info.sampai, saldoAwal: awal, saldoAkhir: jalan, masuk: cr, keluar: dbt, valas: 0,
+      baris: tx.map(function (t, i) {
+        var r = rapikanJago(t, info.pemilik);
+        return { no: i, tanggal: t.buku, buku: t.buku, arah: t.sen < 0 ? -1 : 1, sen: Math.abs(t.sen), nominal: Math.round(Math.abs(t.sen) / 100), jalan: t.saldo, ket: r.ket, macam: r.macam, lawan: r.lawan };
+      })
+    };
+  }
+  function baca(halaman, dibuat) {
+    var jago = halaman.some(function (h) { var s = h.items.map(function (i) { return rapat(i.s); }).join(''); return /PocketTransactionsHistory/i.test(s) && /BankJago/i.test(s); });
+    return jago ? bacaJago(halaman, dibuat) : bacaBca(halaman);
   }
 
   // ---------- cocokkan ----------
@@ -145,6 +227,6 @@ var MutasiBaca = (function () {
     return { hasil: hasil, sisa: catatan.filter(function (c) { return !pakai[c.id]; }) };
   }
 
-  return { bacaBca: bacaBca, cocokkan: cocokkan, mirip: mirip, geser: geser, hari: hari };
+  return { baca: baca, bacaBca: bacaBca, bacaJago: bacaJago, cocokkan: cocokkan, mirip: mirip, geser: geser, hari: hari };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = MutasiBaca;

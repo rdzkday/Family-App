@@ -28,7 +28,10 @@ function mtBacaPdf(buf, password) {
           });
         });
       })(i);
-      return urut.then(function () { return MutasiBaca.bacaBca(hal); });
+      return urut.then(function () { return doc.getMetadata().catch(function () { return {}; }); }).then(function (m) {
+        var t = /^D:(\d{4})(\d\d)(\d\d)/.exec((m.info || {}).CreationDate || '');
+        return MutasiBaca.baca(hal, t ? t[1] + '-' + t[2] + '-' + t[3] : '');
+      });
     }).then(function (r) { tugas.destroy(); return r; }, function (e) { tugas.destroy(); throw e; });
   });
 }
@@ -37,9 +40,17 @@ function mtBacaPdf(buf, password) {
 function mtKantongList() {
   return db().Kantong.filter(function (k) { return C.bool(k.aktif) && canWrite(k.buku) && !C.isSaldoKhusus(k) && k.jenis !== 'Cash'; });
 }
+function mtNamaPas(ks, nama) {   // satu-satunya kantong yang namanya sama / memuat nama pocket
+  var rata = function (s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }, n = rata(nama);
+  var pas = ks.filter(function (k) { return rata(k.nama) === n; });
+  if (!pas.length) pas = ks.filter(function (k) { return n && (' ' + rata(k.nama) + ' ').indexOf(' ' + n + ' ') >= 0; });
+  return pas.length === 1 ? pas[0].id : '';
+}
 function mtTebakKantong(d) {
   var ks = mtKantongList(), ingat = (S.prefs.mutasiRek || {})[d.bank + d.rekening];
   if (ks.some(function (k) { return k.id === ingat; })) return ingat;
+  var pocket = d.pocket ? mtNamaPas(ks, d.pocket) : '';
+  if (pocket) return pocket;
   var nama = ks.filter(function (k) { return k.nama.toUpperCase().indexOf(d.bank) >= 0 && k.jenis === 'Debit'; });
   var milik = nama.filter(function (k) { return k.buku === me().buku; });
   return milik.length === 1 ? milik[0].id : nama.length === 1 ? nama[0].id : '';
@@ -84,12 +95,22 @@ function mtLawan(k, macam) {   // tarik tunai -> Cash sendiri, bayar kartu -> ka
   if (macam === 'kartu' && ks.length > 1) ks = ks.filter(function (x) { return x.nama.toUpperCase().indexOf(MT.data.bank) >= 0; });
   return ks.length === 1 ? ks[0].id : '';
 }
+// uang antar rekening / pocket sendiri: kantong yang pernah dipasangkan dengan rekening itu, lalu nama pocket, lalu nama bank
+function mtLawanSendiri(k, b) {
+  var l = b.lawan, ks = mtLawanList(b.arah), ingat, milik;
+  if (!l) return '';
+  if (l.nama) return mtNamaPas(ks.filter(function (x) { return canWrite(x.buku); }), l.nama);
+  ingat = (S.prefs.mutasiRek || {})[l.bank + l.rekening];
+  if (ks.some(function (x) { return x.id === ingat; })) return ingat;
+  milik = ks.filter(function (x) { return x.buku === k.buku && x.jenis === 'Debit' && x.nama.toUpperCase().indexOf(l.bank) >= 0; });
+  return milik.length === 1 ? milik[0].id : '';
+}
 function mtSiapkanBaris() {   // isian awal per baris; saran harus disetujui user dulu
   var k = mtK();
   MT.baris = MT.data.baris.map(function (b) {
     var r = { id: uid(), tipe: b.macam ? 'Transfer' : b.arah < 0 ? 'Pengeluaran' : 'Pemasukan', buku: k ? k.buku : '', kategori: '', lawan: '', ket: b.ket, saran: false, lewati: false, putus: '', err: '' };
     if (!k) return r;
-    if (r.tipe === 'Transfer') r.lawan = b.macam === 'sendiri' ? '' : mtLawan(k, b.macam); else r.kategori = mtSaranKat(r.buku, r.tipe, r.ket);
+    if (r.tipe === 'Transfer') r.lawan = b.macam === 'sendiri' ? mtLawanSendiri(k, b) : mtLawan(k, b.macam); else r.kategori = mtSaranKat(r.buku, r.tipe, r.ket);
     r.saran = !!(r.lawan || r.kategori);
     return r;
   });
@@ -98,7 +119,7 @@ function mtLengkap(r) { return !r.saran && !!(r.tipe === 'Transfer' ? r.lawan : 
 
 // ---------- hitung hasil ----------
 function mtHitung() {
-  var d = MT.data, k = mtK(), per = String(k.per_tanggal || ''), akhir = MutasiBaca.geser(shiftMonth(d.bulan, 1) + '-01', -1), tx = mtSemuaTx();
+  var d = MT.data, k = mtK(), per = String(k.per_tanggal || ''), akhir = d.sampai, tx = mtSemuaTx();
   var catatan = tx.map(function (t) { return { id: t.id, tanggal: t.tanggal, delta: mtDelta(t), teks: mtTeks(t) }; }).filter(function (c) { return c.delta; });
   var c = MutasiBaca.cocokkan(d.baris, catatan), h = { per: per, akhir: akhir, cek: [], baru: [], lama: [], lewat: [], cocok: [], tx: C.byId(tx) };
   d.baris.forEach(function (b, i) {
@@ -114,7 +135,7 @@ function mtHitung() {
   });
   // catatan yang ternyata bukan pasangan baris bank (user memilih "beda") kembali ke daftar tidak ada di bank
   var lepas = {}; d.baris.forEach(function (b, i) { if (MT.baris[i].putus === 'beda') lepas[c.hasil[i].tx] = 1; });
-  h.sisa = c.sisa.concat(catatan.filter(function (x) { return lepas[x.id]; })).filter(function (x) { return x.tanggal.slice(0, 7) === d.bulan; })
+  h.sisa = c.sisa.concat(catatan.filter(function (x) { return lepas[x.id]; })).filter(function (x) { return x.tanggal >= (d.mulai || d.bulan + '-01') && x.tanggal <= akhir; })
     .sort(function (a, b) { return a.tanggal.localeCompare(b.tanggal); });
   h.bank = Math.round(d.saldoAkhir / 100);
   h.bisaSaldo = per <= akhir;
@@ -134,7 +155,7 @@ function mtHitung() {
 
 // ---------- layar ----------
 function mutasiPintuHtml() {
-  return '<section class="section"><button type="button" class="mt-pintu" data-mutasi>' + ICON.note + '<span><b>Cocokkan mutasi bank</b><small>Unggah e-statement PDF BCA</small></span>' + ICON.right + '</button></section>';
+  return '<section class="section"><button type="button" class="mt-pintu" data-mutasi>' + ICON.note + '<span><b>Cocokkan mutasi bank</b><small>Unggah PDF dari BCA atau Jago</small></span>' + ICON.right + '</button></section>';
 }
 function mtUang(n) { return '<span class="num">' + rp(n) + '</span>'; }
 function mtTgl(b) { return shortDate(b.tanggal) + (b.buku !== b.tanggal ? ', dibukukan ' + shortDate(b.buku) : ''); }
@@ -145,7 +166,7 @@ function mtAngka(b) { return '<span class="amt num' + (b.arah > 0 ? ' in' : '') 
 
 var MutasiView = {
   render: function (el) {
-    var d = MT.data, sub = MT.tahap === 'hasil' ? d.bank + ' •••• ' + esc(d.rekening) + ', ' + monthName(d.bulan) : 'E-statement bulanan BCA';
+    var d = MT.data, sub = MT.tahap === 'hasil' ? (d.pocket ? 'Jago ' + esc(d.pocket) : d.bank) + ' •••• ' + esc(d.rekening) + ', ' + monthName(d.bulan) : 'BCA dan Jago';
     el.innerHTML = pageHead('Mutasi bank', sub, '', 'href="./" data-mtback aria-label="Kembali ke Kantong"') + '<div id="mt">' + (MT.tahap === 'hasil' ? this.hasil() : this.awal()) + '</div>';
     $('[data-mtback]', el).addEventListener('click', function (e) { e.preventDefault(); backSub(); });
     if (MT.tahap === 'hasil') this.pasangHasil(el); else this.pasangAwal(el);
@@ -159,7 +180,7 @@ var MutasiView = {
       ? '<form id="mt-form"><h2>PDF ini terkunci</h2><p>Masukkan kata sandi yang biasa kamu pakai untuk membukanya. Tidak disimpan.</p>' +
         '<div class="field"><label for="mt-pw">Kata sandi PDF</label><input class="input" id="mt-pw" type="password" autocomplete="off"></div>' +
         (MT.err ? '<p class="err" role="alert">' + esc(MT.err) + '</p>' : '') + '<button class="btn" type="submit">Buka PDF</button><button class="btn ghost" type="button" id="mt-ganti">Pilih PDF lain</button></form>'
-      : '<h2>Unggah e-statement</h2><p>App mencocokkan isinya dengan catatanmu. Yang belum tercatat bisa langsung kamu simpan setelah dipilih kategorinya.</p>' +
+      : '<h2>Unggah mutasi satu bulan</h2><p>BCA: e-statement bulanan. Jago: riwayat transaksi pocket.</p><p>App mencocokkan isinya dengan catatanmu. Yang belum tercatat bisa langsung kamu simpan setelah dipilih kategorinya.</p>' +
         '<p>PDF dibaca di HP ini saja, tidak dikirim ke mana pun.</p>' + (MT.err ? '<p class="err" role="alert">' + esc(MT.err) + '</p>' : '') +
         '<label class="btn mt-file' + (muat ? ' muat' : '') + '" for="mt-file">' + (muat ? 'Membaca PDF…' : 'Pilih PDF') + '</label><input id="mt-file" class="mt-sembunyi" type="file" accept="application/pdf,.pdf"' + (muat ? ' disabled' : '') + '>') +
       '</div>';
@@ -192,7 +213,7 @@ var MutasiView = {
     }).catch(function (e) {
       if (kerja !== MT.kerja) return;
       if (e && e.name === 'PasswordException') { MT.tahap = 'sandi'; MT.err = password ? 'Kata sandinya belum tepat. Coba lagi.' : ''; self.gambar(); return; }
-      self.gagal(e && (e.kode || e.server || e.offline) ? e.message : e && e.name === 'InvalidPDFException' ? 'File ini bukan PDF yang utuh. Unduh ulang dari BCA.' : (e && e.message) || 'PDF tidak bisa dibaca.');
+      self.gagal(e && (e.kode || e.server || e.offline) ? e.message : e && e.name === 'InvalidPDFException' ? 'File ini bukan PDF yang utuh. Unduh ulang dari bank.' : (e && e.message) || 'PDF tidak bisa dibaca.');
     });
   },
 

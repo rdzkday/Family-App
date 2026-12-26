@@ -3,7 +3,7 @@
  * PDF dibuat saat tes dari data demo + karangan. Jalankan: node kantong/tools/test_mutasi_ui.js   FOTO=folder untuk screenshot.
  */
 const http = require('http'), fs = require('fs'), path = require('path');
-const { chromium } = require('playwright'), { halamanBca, pdf } = require('./pdf_contoh.js');
+const { chromium } = require('playwright'), { halamanBca, halamanJago, pdf } = require('./pdf_contoh.js');
 const PUBLIC = path.join(__dirname, '..', '..', 'public'), FOTO = process.env.FOTO || '';
 const TIPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const BLN = ['JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'];
@@ -101,6 +101,21 @@ const srv = http.createServer((req, res) => {
   cek('sebelum saldo awal: dipisah', lama[0] === 1 && lama[1] === 1, lama);
   await p.click('[data-mtl="lama"] summary'); await foto('9b-lama', true);
   await p.click('#mt-lama'); cek('catat juga: masuk daftar', await S(() => mtHitung().baru.length) === 2);
+
+  // Jago: dikenali sendiri, pocket & rekening tujuan disarankan, bulan berjalan tidak menuduh catatan setelah PDF dibuat
+  await p.click('#mt-lain'); await p.waitForSelector('.mt-file');
+  await S(() => { const k = db().Kantong, a = C.byId(k)['rek-riki']; k.push(Object.assign({}, a, { id: 'jago-1', nama: 'Jago', per_tanggal: '' }), Object.assign({}, a, { id: 'jago-2', nama: 'Jago Belanja Harian', per_tanggal: '' })); window.mtMuatCatatan = () => Promise.resolve(); });
+  const M3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], tj = (n) => n + ' ' + M3[+mm - 1] + ' ' + app.bl.slice(0, 4);
+  await unggah(pdf(halamanJago({ dari: tj('01'), sampai: tj(app.akhir.slice(8)), awal: 100000000, tx: [
+    { tgl: tj('02'), sumber: ['Belanja Harian', 'Movement between Pockets'], rinci: ['Pocket Money In', 'ID# 1-A'], sen: -20000000 },
+    { tgl: tj('03'), sumber: ['BUDI CONTOH', 'SANTOSO', 'BCA 1234567890'], rinci: ['Outgoing Transfer', 'ID# 1-B'], catatan: 'wifi', sen: -41230000 },
+    { tgl: tj('04'), sumber: ['kopisenja.com/', 'GoPay', '9360000000000000001'], rinci: ['QRIS Payment', 'ID# 1-C'], sen: -1850000 }] })), 'jago.pdf');
+  await p.waitForSelector('.mt-kantong');
+  cek('Jago: judul memuat nama pocket', /Jago Main Pocket •••• 1234/.test(await teks('#view')), await teks('#view'));
+  await p.click('[data-mtw="jago-1"]');
+  const jg = await S(() => MT.baris.map((r) => [r.tipe, r.lawan, r.saran]));
+  cek('Jago: pocket & rekening BCA jadi saran, belum tersimpan', JSON.stringify(jg.slice(0, 2)) === '[["Transfer","jago-2",true],["Transfer","rek-riki",true]]' && jg[2][0] === 'Pengeluaran', jg);
+  await foto('12-jago', true);
 
   if (FOTO) {
     await S(() => { localStorage.setItem('k_theme', '"light"'); applyTheme && setTheme('light'); MT.baris.forEach((r) => { r.lewati = false; }); MutasiView.gambar(); });

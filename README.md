@@ -34,6 +34,14 @@ Data keuangan pribadi tidak disertakan di repo ini.
 - Hasil kosong menyebut kata yang dicari dan bulannya. Pencarian tetap per bulan.
 - Tanpa migrasi, perilaku Edge Function tidak berubah (hanya nomor versi). Tes baru `test_riwayat_cari.js`. Cache SW `kantong-v88-versi-1-28-0`.
 
+### Lanjutan v1.27.0 (26 Des 2026) — Kantong: mutasi bank dari Jago · RISET, belum dirilis
+- **Hanya di staging**, satu paket dengan v1.27.0 di bawah.
+- Unggah PDF **riwayat transaksi pocket Jago** (bahasa Inggris, satu pocket, satu bulan kalender, tanpa filter). Bank dikenali sendiri dari isi PDF.
+- Bukti hasil baca: saldo tiap baris harus menyambung dan berakhir di saldo yang dicetak Jago. Kalau tidak, prosesnya berhenti.
+- Riwayat bulan berjalan dibandingkan sampai tanggal PDF dibuat, jadi catatan setelahnya tidak dianggap salah.
+- Pindah pocket, deposito, dan transfer ke rekening sendiri dicatat sebagai transfer. Kantong lawannya disarankan, tetap harus diterima dulu.
+- Mandiri belum ada pembacanya. Tanpa migrasi, Edge Function tidak berubah. Cache SW `kantong-v89-versi-1-28-0-jago`.
+
 ### v1.27.0 (26 Des 2026) — Kantong: cocokkan mutasi bank (PDF BCA) · RISET, belum dirilis
 - **Hanya di staging.** Jangan merge `staging` → `main` begitu saja sebelum Riki menyetujui fitur ini; rilis fitur lain per commit.
 - Tab Catat › **Cocokkan mutasi bank**: unggah e-statement PDF BCA. Hasilnya: belum dicatat, perlu dicek, ada di app tapi tidak di bank, sudah cocok, dan selisih saldo app dengan bank.
