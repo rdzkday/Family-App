@@ -71,5 +71,7 @@ jobs:
         run: node kantong/tools/test_reimburse_ui.js
       - name: Layar kategori bersama
         run: node kantong/tools/test_kategori_bersama_ui.js
+      - name: Peran manajer keuangan (browser)
+        run: node kantong/tools/test_manajer_ui.js
       - name: Donat ketuk di Ringkasan (browser)
         run: node kantong/tools/test_donat.js

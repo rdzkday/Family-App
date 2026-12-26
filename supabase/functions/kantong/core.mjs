@@ -63,7 +63,7 @@ var KantongCore = (function () {
   var KAT_SETORAN_MASUK = 'setoran-rt-in';
   var TIPE_TX = ['Pengeluaran', 'Pemasukan', 'Transfer'];
   var JENIS_KANTONG = ['Cash', 'Debit', 'E-wallet', 'Kredit'];
-  var VERSION = '1.25.3';
+  var VERSION = '1.26.1';
   // ---------- to-do ----------
   var TODO_BERSAMA = 'bersama';          // pemilik to-do bersama (selain itu: id user)
   var TODO_DURASI = 30;                  // menit, dipakai kalau jam diisi tapi durasi kosong
@@ -132,6 +132,16 @@ var KantongCore = (function () {
     var b = byId(db.Buku)[bukuId];
     if (!b || !user) return false;
     return b.tipe === 'Bersama' || b.pemilik === user.id;
+  }
+  // Budget & kategori buku bersama hanya diatur manajer keuangan. Belum ada manajer: semua anggota boleh (seperti dulu).
+  // Transaksi & kantong tetap memakai canWrite.
+  function canKelola(db, user, bukuId) {
+    if (!canWrite(db, user, bukuId)) return false;
+    var b = byId(db.Buku)[bukuId];
+    return b.tipe !== 'Bersama' || !b.manajer || b.manajer === user.id;
+  }
+  function cekKelola(db, user, bukuId, apa) {
+    if (canWrite(db, user, bukuId) && !canKelola(db, user, bukuId)) throw err('Hanya manajer keuangan yang bisa mengubah ' + apa + ' ' + byId(db.Buku)[bukuId].nama);
   }
   function writableBuku(db, user) {
     return sortBy(db.Buku, 'urutan').filter(function (b) { return canWrite(db, user, b.id); });
@@ -3455,7 +3465,7 @@ var KantongCore = (function () {
         var old = kex ? scopeOf(kex) : [];
         var touched = scope.filter(function (b) { return old.indexOf(b) < 0; })
           .concat(old.filter(function (b) { return scope.indexOf(b) < 0; }));
-        touched.forEach(function (b) { if (!canWrite(db, user, b)) throw err('Tidak bisa mengubah kategori buku orang lain'); });
+        touched.forEach(function (b) { if (!canWrite(db, user, b)) throw err('Tidak bisa mengubah kategori buku orang lain'); cekKelola(db, user, b, 'kategori'); });
         if (kex && !scope.concat(old).some(function (b) { return canWrite(db, user, b); })) throw err('Tidak bisa mengubah kategori ini');
         // sub-kategori: 2 level saja (induk -> sub). Sub ikut buku & pos induknya.
         var kmapS = byId(db.Kategori);
@@ -3510,6 +3520,11 @@ var KantongCore = (function () {
           hitung: kin.hitung === undefined ? (kex ? bool(kex.hitung) : true) : bool(kin.hitung),
           aktif: kin.aktif === undefined ? (kex ? bool(kex.aktif) : true) : bool(kin.aktif),
           urutan: kin.urutan !== undefined ? num(kin.urutan) : (kex ? num(kex.urutan) : db.Kategori.length + 1) };
+        // dipakai buku bersama: selain manajer hanya boleh memasang / melepas dompetnya sendiri, isi kategorinya tetap
+        if (kex && (kat.nama !== String(kex.nama).trim() || kat.tipe !== kex.tipe || kat.induk !== String(kex.induk || '') || kat.pos !== String(kex.pos || '') ||
+          kat.warna !== kex.warna || kat.hitung !== bool(kex.hitung) || kat.aktif !== bool(kex.aktif) || kat.urutan !== num(kex.urutan))) {
+          old.forEach(function (b) { cekKelola(db, user, b, 'kategori'); });
+        }
         store.upsert('Kategori', kat);
         // pos induk berubah -> sub ikut
         if (!induk) db.Kategori.forEach(function (x) {
@@ -3530,6 +3545,7 @@ var KantongCore = (function () {
         if (isSistem(kh)) throw err('Kategori otomatis tidak bisa dihapus');
         var scopeH = scopeOf(kh);
         if (!scopeH.every(function (b) { return canWrite(db, user, b); })) throw err('Tidak bisa menghapus kategori buku orang lain');
+        scopeH.forEach(function (b) { cekKelola(db, user, b, 'kategori'); });
         var pakaiK = db.Kantong.filter(function (k) { return k.saldo_kategori === kh.id; })[0];
         if (pakaiK) throw err('Kategori ini dipakai saldo khusus "' + pakaiK.nama + '". Ganti kategori saldonya dulu.');
         var subsH = db.Kategori.filter(function (x) { return x.induk === kh.id; });
@@ -3718,6 +3734,7 @@ var KantongCore = (function () {
         var bl = String(payload.bulan || ''), bk = String(payload.buku || '');
         if (!isMonth(bl)) throw err('Bulan tidak valid');
         if (!canWrite(db, user, bk)) throw err('Kamu hanya bisa melihat budget buku ini');
+        cekKelola(db, user, bk, 'budget');
         var bulanIni = today.slice(0, 7);
         if (bl < bulanIni) throw err('Budget bulan yang sudah lewat terkunci');
         if (bl > addMonth(bulanIni, 12)) throw err('Budget hanya bisa diatur sampai 12 bulan ke depan');
@@ -3799,7 +3816,7 @@ var KantongCore = (function () {
 
   return {
     VERSION: VERSION, SCHEMA: SCHEMA, FITUR: FITUR, fiturDariAksi: fiturDariAksi, fiturAktif: fiturAktif, cekFitur: cekFitur, TIPE_TX: TIPE_TX, JENIS_KANTONG: JENIS_KANTONG,
-    canWrite: canWrite, writableBuku: writableBuku, computeSaldo: computeSaldo,
+    canWrite: canWrite, canKelola: canKelola, writableBuku: writableBuku, computeSaldo: computeSaldo,
     effectiveBudget: effectiveBudget, addMonth: addMonth, BUDGET_PENDAPATAN: BUDGET_PENDAPATAN, summarize: summarize, txInBuku: txInBuku,
     isSaldoKhusus: isSaldoKhusus, isTopupSaldo: isTopupSaldo, isDariSaldo: isDariSaldo, bukuBiaya: bukuBiaya, statusSaldo: statusSaldo,
     bukuOfKantong: bukuOfKantong, scopeOf: scopeOf, bool: bool, num: num, byId: byId,
