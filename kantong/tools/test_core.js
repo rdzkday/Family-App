@@ -84,7 +84,7 @@ function utangAntara(store, bersama, pribadi) {
 }
 
 // ---------------------------------------------------------------- versi & salinan core
-eq('versi core 1.25.2', C.VERSION, '1.25.2');
+eq('versi core 1.26.1', C.VERSION, '1.26.1');
 (function () {
   // core.mjs (Edge Function Supabase) harus persis hasil build_core.js
   var fs = require('fs'), build = require(path.join(__dirname, 'build_core.js'));
@@ -1162,7 +1162,27 @@ function komCall(st, uid, action, payload) {
   eq('siapa pun boleh pilih manajer pertama', h(sm, 'u-riki', 'buku.manajer', { buku: 'rt', user: 'u-febie' }).buku.manajer, 'u-febie');
   lempar('bukan manajer tidak bisa ganti', function () { h(sm, 'u-riki', 'buku.manajer', { buku: 'rt', user: 'u-riki' }); });
   eq('manajer saat ini bisa ganti', h(sm, 'u-febie', 'buku.manajer', { buku: 'rt', user: 'u-riki' }).buku.manajer, 'u-riki');
-  ok('anggota tetap bisa tambah kategori manual di rt', !!h(sm, 'u-febie', 'kategori.save', { nama: 'Jajan anak', tipe: 'Pengeluaran', buku: 'rt' }).kategori);
+  // budget & kategori rt terkunci untuk selain manajer (manajer sekarang: riki)
+  var kunciRt = function (n, a, p) { try { h(sm, 'u-febie', a, p); ok(n, false); } catch (e) { ok(n, /^Hanya manajer keuangan yang bisa mengubah (budget|kategori) Rumah Tangga$/.test(e.message)); } };
+  var BLN = NOW.slice(0, 7);
+  var ja = h(sm, 'u-riki', 'kategori.save', { nama: 'Jajan anak', tipe: 'Pengeluaran', buku: 'rt', pos: 'kebutuhan' }).kategori;
+  var bud = {}; bud[ja.id] = 100000;
+  ok('manajer bisa simpan budget rt', !!h(sm, 'u-riki', 'budget.save', { bulan: BLN, buku: 'rt', items: bud }).budget);
+  kunciRt('non-manajer: simpan budget rt ditolak', 'budget.save', { bulan: BLN, buku: 'rt', items: bud });
+  kunciRt('non-manajer: reset budget rt ditolak', 'budget.save', { bulan: BLN, buku: 'rt', reset: true });
+  kunciRt('non-manajer: tambah kategori rt ditolak', 'kategori.save', { nama: 'Mainan', tipe: 'Pengeluaran', buku: 'rt' });
+  kunciRt('non-manajer: ganti nama kategori rt ditolak', 'kategori.save', { id: ja.id, nama: 'Jajan', tipe: 'Pengeluaran', buku: 'rt' });
+  kunciRt('non-manajer: nonaktifkan kategori rt ditolak', 'kategori.save', { id: ja.id, nama: ja.nama, tipe: ja.tipe, buku: 'rt', aktif: false });
+  kunciRt('non-manajer: hapus kategori rt ditolak', 'kategori.delete', { id: ja.id });
+  var pk = h(sm, 'u-febie', 'kategori.save', { id: ja.id, nama: ja.nama, tipe: ja.tipe, buku: 'rt,istri' }).kategori;
+  eq('non-manajer tetap bisa memakai kategori rt di dompetnya', pk.buku, 'rt,istri');
+  kunciRt('ikut memakai tidak membuka kunci', 'kategori.save', { id: ja.id, nama: ja.nama, tipe: ja.tipe, buku: 'rt,istri', pos: 'sosial' });
+  kunciRt('melepas dari rt ditolak', 'kategori.save', { id: ja.id, nama: ja.nama, tipe: ja.tipe, buku: 'istri' });
+  eq('melepas dari dompet sendiri boleh', h(sm, 'u-febie', 'kategori.save', { id: ja.id, nama: ja.nama, tipe: ja.tipe, buku: 'rt' }).kategori.buku, 'rt');
+  ok('non-manajer bebas di buku pribadinya', !!h(sm, 'u-febie', 'kategori.save', { nama: 'Skincare', tipe: 'Pengeluaran', buku: 'istri' }).kategori && !!h(sm, 'u-febie', 'budget.save', { bulan: BLN, buku: 'istri', items: {} }).budget);
+  ok('non-manajer tetap bisa mencatat & mengatur kantong rt', C.canWrite({ Buku: sm.all('Buku') }, { id: 'u-febie' }, 'rt'));
+  var tanpa = C.memoryStore(seed());
+  ok('belum ada manajer: anggota masih boleh', !!h(tanpa, 'u-febie', 'kategori.save', { nama: 'Mainan', tipe: 'Pengeluaran', buku: 'rt' }).kategori);
   eq('aksi buku.* milik kantong', C.fiturDariAksi('buku.manajer').id, 'kantong');
 })();
 

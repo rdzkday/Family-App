@@ -188,9 +188,12 @@ function openKategoriSheet(k, tipe, bukuId, onSaved) {
   var f = k ? { id: k.id, nama: k.nama, tipe: k.tipe, buku: C.scopeOf(k), warna: k.warna, hitung: C.bool(k.hitung), aktif: C.bool(k.aktif), induk: k.induk || '', pos: k.pos || '' }
     : { nama: '', tipe: tipe || 'Pengeluaran', buku: [bukuId || me().buku], warna: PALETTE[d.Kategori.length % PALETTE.length], hitung: true, aktif: true, induk: '', pos: '' };
   var punyaSub = !!k && d.Kategori.some(function (x) { return x.induk === k.id; });
-  var editable = !k || f.buku.some(function (b) { return canWrite(b); });
+  // dipakai buku bersama & bukan manajer: isinya terkunci, hanya bisa dilepas dari dompet sendiri
+  var kunciRt = k ? f.buku.filter(function (b) { return canWrite(b) && !canKelola(b); }).map(bukuById)[0] : null;
+  var bisaLepas = !!kunciRt && !f.induk && !C.isSistem(k) && f.buku.indexOf(me().buku) >= 0;
+  var editable = !k || (!kunciRt && f.buku.some(function (b) { return canWrite(b); }));
   var orang = k ? f.buku.filter(function (b) { return !canWrite(b); }).map(function (b) { return (bukuById(b) || {}).nama; }) : [];   // dipakai juga oleh
-  var bolehHapus = !!k && !C.isSistem(k) && f.buku.every(function (b) { return canWrite(b); });
+  var bolehHapus = !!k && !C.isSistem(k) && f.buku.every(function (b) { return canKelola(b); });
   openSheet(k ? (editable ? 'Ubah kategori' : k.nama) : 'Kategori ' + f.tipe.toLowerCase(), function (sh) {
     // kategori baru yang namanya sudah dipakai dompet lain: ikut memakai yang itu (server: kategori.save)
     function ketSama() {
@@ -206,7 +209,7 @@ function openKategoriSheet(k, tipe, bukuId, onSaved) {
       var bukuInduk = f.induk ? C.scopeOf(kategoriOf(f.induk) || {}) : f.buku;
       var calon = d.Kategori.filter(function (x) {
         return x.tipe === f.tipe && !x.induk && !C.isSistem(x) && (!k || x.id !== k.id) && (C.bool(x.aktif) || x.id === f.induk) &&
-          C.scopeOf(x).some(function (b) { return bukuInduk.indexOf(b) >= 0 && canWrite(b); });
+          C.scopeOf(x).some(function (b) { return bukuInduk.indexOf(b) >= 0 && canKelola(b); });
       }).sort(function (a, b) { return a.urutan - b.urutan; });
       if (!calon.length) return '';
       return '<div class="field"><span class="lbl">Induk</span><div class="chips wrap">' +
@@ -216,12 +219,12 @@ function openKategoriSheet(k, tipe, bukuId, onSaved) {
         }).join('') + '</div>' + (f.induk ? '<p class="faint" style="font-size:12px;margin:6px 0 0">Sub ikut buku & pos induknya. Budget diatur di induk.</p>' : '') + '</div>';
     }
     function draw() {
-      sh.el.innerHTML = (editable ? '' : '<div class="readonly-note">' + ICON.lock + '<span>Kategori ini milik buku lain.</span></div>') +
+      sh.el.innerHTML = (editable ? '' : '<div class="readonly-note">' + ICON.lock + '<span>' + (kunciRt ? 'Kategori ' + esc(kunciRt.nama) + ' diatur ' + esc(manajerOf(kunciRt)) + ', manajer keuangan.' : 'Kategori ini milik buku lain.') + '</span></div>') +
         (editable && orang.length ? '<p class="hint">Dipakai juga oleh ' + esc(orang.join(' & ')) + '. Nama, warna, dan pos berlaku untuk semua. Catatan dan budget tetap terpisah.</p>' : '') +
         '<div class="field"><label for="c-nama">Nama</label><input id="c-nama" class="input" maxlength="40" value="' + esc(f.nama) + '"' + (editable ? '' : ' disabled') + '></div><p class="hint" id="c-sama" aria-live="polite"></p>' +
         indukHtml() +
         '<div class="field"' + (f.induk ? ' hidden' : '') + '><span class="lbl">Dipakai di buku</span><div class="chips wrap">' + d.Buku.map(function (b) {
-          var on = f.buku.indexOf(b.id) >= 0, can = canWrite(b.id) && editable;
+          var on = f.buku.indexOf(b.id) >= 0, can = canKelola(b.id) && editable;
           return '<button type="button" class="chip" data-cb="' + esc(b.id) + '" aria-pressed="' + on + '" style="--c:' + bukuColor(b.id) + '"' + (can ? '' : ' disabled') + '><span class="dot" style="background:' + bukuColor(b.id) + '"></span>' + esc(b.nama) + '</button>';
         }).join('') + '</div></div>' +
         (f.tipe === 'Pengeluaran' && !f.induk ? '<div class="field"><span class="lbl">Pos budget 40:30:20:10</span><div class="chips wrap">' +
@@ -232,14 +235,20 @@ function openKategoriSheet(k, tipe, bukuId, onSaved) {
         (editable ? toggleHtml('c-hitung', f.tipe === 'Pemasukan' ? 'Hitung sebagai pemasukan' : 'Hitung ke pengeluaran & budget', f.tipe === 'Pemasukan' ? 'Matikan untuk uang titipan atau reimburse' : 'Matikan untuk pos yang tidak ingin dianalisis', f.hitung) : '') +
         (k && editable && !orang.length ? toggleHtml('c-aktif', 'Aktif', 'Kategori nonaktif tetap muncul di riwayat', f.aktif) : '') +
         (editable ? '<div class="err" id="c-err"></div><button class="btn" id="c-save">Simpan kategori</button>' : '') +
-        (bolehHapus ? '<button class="btn danger" id="c-hapus">Hapus kategori</button>' : '');
+        (bolehHapus ? '<button class="btn danger" id="c-hapus">Hapus kategori</button>' : '') +
+        (bisaLepas ? '<div class="err" id="c-err"></div><button type="button" class="btn ghost" id="c-lepas">Lepas dari dompetku</button>' : '');
+      if (bisaLepas) $('#c-lepas', sh.el).addEventListener('click', function () {
+        var btn = this; btn.disabled = true;
+        settingCall('kategori.save', { id: k.id, nama: k.nama, tipe: k.tipe, buku: C.scopeOf(k).filter(function (b) { return b !== me().buku; }).join(',') }, k.nama + ' dilepas dari dompetmu')
+          .then(function () { sh.close(); refresh(); }, function (e) { btn.disabled = false; $('#c-err', sh.el).textContent = e.message; });
+      });
       if (!editable) return;
       $('#c-nama', sh.el).addEventListener('input', function (e) { f.nama = e.target.value; ketSama(); });
       ketSama();
       $$('[data-ci]', sh.el).forEach(function (b) { b.addEventListener('click', function () {
         f.induk = b.getAttribute('data-ci');
         var ik = kategoriOf(f.induk);
-        if (ik) { f.buku = C.scopeOf(ik).slice(0, 1); f.warna = ik.warna; f.pos = ik.pos || ''; }
+        if (ik) { f.buku = C.scopeOf(ik).filter(canKelola).slice(0, 1); f.warna = ik.warna; f.pos = ik.pos || ''; }
         draw();
       }); });
       $$('[data-cpos]', sh.el).forEach(function (b) { b.addEventListener('click', function () { f.pos = b.getAttribute('data-cpos'); $$('[data-cpos]', sh.el).forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); }); });
@@ -353,7 +362,7 @@ var BudgetEdit = {
     var m = ensureMonth(S.bulan), box = $('#be', el);
     if (!m) { box.innerHTML = skeleton(6); this.waiting = true; return; }
     this.waiting = false;
-    var kunci = S.bulan < kini;
+    var lewat = S.bulan < kini, lihat = !canKelola(this.buku), kunci = lewat || lihat;   // lihat = budget bersama, bukan manajer
     var eff = (m.budget || {})[this.buku] || { sumber: null, items: {}, pendapatan: 0 };
     // budget hanya di induk; pengeluaran sub otomatis masuk ke induknya
     // kategori sistem (setoran = transfer internal) tidak punya budget
@@ -362,7 +371,8 @@ var BudgetEdit = {
     this.vals = {}; cats.forEach(function (k) { self.vals[k.id] = eff.items[k.id] || 0; });
     this.pend = eff.pendapatan || 0;
     var bln = BULAN[+S.bulan.slice(5) - 1];
-    var note = kunci ? 'Bulan sudah lewat, budget terkunci.' :
+    var note = lihat ? 'Budget ' + esc(bukuById(this.buku).nama) + ' diatur ' + esc(manajerOf(bukuById(this.buku))) + ', manajer keuangan. Kamu hanya bisa melihat.' :
+      lewat ? 'Bulan sudah lewat, budget terkunci.' :
       !eff.sumber ? 'Belum ada budget. Isi lalu simpan, bulan-bulan berikutnya otomatis ikut.' :
       eff.sumber !== S.bulan ? 'Mengikuti budget ' + monthName(eff.sumber) + '. Ubah lalu simpan untuk mengatur khusus ' + monthName(S.bulan) + '.' :
       'Budget khusus ' + monthName(S.bulan) + '. Bulan berikutnya ikut angka ini kecuali diatur sendiri.';
@@ -370,8 +380,8 @@ var BudgetEdit = {
     var auto = !kunci && bolehRencana(this.buku) ? '<button type="button" class="btn ghost small" id="b-auto">Bagi 40:30:20:10</button>' : '';
     var reset = !kunci ? '<button type="button" class="btn ghost small" id="b-reset">Reset</button>' : '';
     box.innerHTML =
-      '<p class="faint" style="font-size:13px;margin:0 0 12px">' + note + '</p>' +
-      '<div class="field"><label for="b-pend">Perkiraan pendapatan ' + bln + '</label><input id="b-pend" class="input num" inputmode="numeric" placeholder="0" value="' + (this.pend ? fmt(this.pend) : '') + '"' + dis + '></div>' +
+      (lihat ? '<div class="readonly-note">' + ICON.lock + '<span>' + note + '</span></div>' : '<p class="faint" style="font-size:13px;margin:0 0 12px">' + note + '</p>') +
+      '<div class="field"' + (kunci ? ' style="margin-bottom:16px"' : '') + '><label for="b-pend">Perkiraan pendapatan ' + bln + '</label><input id="b-pend" class="input num" inputmode="numeric" placeholder="0" value="' + (this.pend ? fmt(this.pend) : '') + '"' + dis + '></div>' +
       (auto || reset ? '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px">' + auto + reset + '</div>' : '') +
       '<p class="tpl-warn" id="b-msg" style="display:none"></p>' +
       '<div class="list">' + cats.map(function (k) {

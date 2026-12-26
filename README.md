@@ -10,7 +10,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 
 ---
 
-## Fitur aktif — versi terbaru (v1.23.1 · 25 Des 2026)
+## Fitur aktif — versi terbaru (v1.26.1 · 26 Des 2026)
 
 | Status | Fitur | Bisa apa |
 |---|---|---|
@@ -28,6 +28,18 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ✅ Live | **Tema & mode demo** | Gelap/terang berlaku di semua fitur. Mode demo mulai kosong, data hanya di HP |
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
+
+### Rilis v1.26.1 (26 Des 2026) — Kantong: semua reimburse tampil di Ringkasan
+- Kartu **Reimburse** baru di Ringkasan untuk reimburse yang tidak masuk Talangan (buku pribadi, atau dibayar kantong Rumah Tangga). Berisi semua bulan, bisa langsung centang / silang. Daftar di Catat juga membaca semua bulan.
+- **Perbaikan**: "Menunggu reimburse" di Ringkasan tidak lagi menjumlahkan yang sudah diganti uang keluarga. Yang sudah diganti punya baris sendiri.
+- **Pencegahan salah catat**: form menjelaskan siapa yang mengganti saat reimburse dinyalakan; pindah buku tidak lagi mengganti kantong yang membayar.
+- **Kategori**: tipe kategori yang sudah dipakai tidak bisa diubah; kategori saldo khusus tidak bisa dijadikan sub, dilepas, atau dinonaktifkan. Kategori yang punya reimburse ditolak sekarang bisa dihapus, dan pembatalan tolaknya memakai kategori pengganti.
+- Edge Function berubah (`bootstrap`, `kategori.save`, `kategori.delete`), tanpa migrasi. Cache SW `kantong-v86-versi-1-26-1`.
+
+### Rilis v1.26.0 (26 Des 2026) — Kantong: budget & kategori Rumah Tangga dikunci ke manajer keuangan
+- Hanya **manajer keuangan** yang bisa mengubah budget dan kategori buku bersama. Anggota lain melihat saja, tetap bebas mencatat transaksi dan mengatur kantong. Buku pribadi tidak berubah.
+- Anggota tetap bisa **Pakai** / **Lepas** kategori Rumah Tangga di dompetnya sendiri, tanpa mengubah nama, warna, atau pos. Selama manajer belum dipilih, semua anggota masih bisa mengatur.
+- Pengaturan menjelaskan tugas manajer. Edge Function berubah (`canKelola` di `core.js`), tanpa migrasi. Cache SW `kantong-v85-versi-1-26-0`.
 
 ### Rilis v1.25.2 (26 Des 2026) — Kantong: kategori di semua transfer internal
 - Form **Transfer** selalu menampilkan **Kategori**. Rumah Tangga ke suami/istri: wajib, jadi deposit. Topup saldo khusus: terisi otomatis. Transfer lain: opsional, hanya penanda dan tidak mengubah hitungan.

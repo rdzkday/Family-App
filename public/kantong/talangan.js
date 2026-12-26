@@ -66,6 +66,58 @@ function renderTalangan(root, sel) {
   });
 }
 
+// ---------- reimburse yang diganti pihak luar (di luar kartu Talangan) ----------
+// Semua reimburse yang menunggu. Bulan yang sudah dimuat dibaca dari transaksinya (langsung ikut perubahan), bulan lain dari server.
+var REIM_MUAT = {};
+function reimTunggu() {
+  var out = [];
+  Object.keys(S.months).forEach(function (b) { ((S.months[b] || {}).transaksi || []).forEach(function (t) { if (reimStatus(t) === 'wait') out.push(t); }); });
+  ((S.boot && S.boot.reimburse) || []).forEach(function (t) {
+    var b = t.tanggal.slice(0, 7); if (S.months[b]) return;
+    out.push(t);
+    if (!REIM_MUAT[b]) { REIM_MUAT[b] = 1; setTimeout(function () { ensureMonth(b); }, 0); }   // dimuat sekali supaya bisa dibuka
+  });
+  return out.sort(function (a, b) { return String(a.tanggal).localeCompare(String(b.tanggal)); });
+}
+function reimLuar(buku) { return reimTunggu().filter(function (t) { return t.buku === buku && !C.isTalanganReimburse(db(), t); }); }
+function reimJumlah(list) { return list.reduce(function (s, t) { return s + t.nominal; }, 0); }
+function renderReimburse(root, sel) {
+  if (!root) return;
+  root.innerHTML = db().Buku.filter(function (b) { return !sel || sel === 'all' || sel === b.id; }).map(function (b) {
+    var list = reimLuar(b.id); if (!list.length) return '';
+    return '<button type="button" class="card tal-kartu" data-reim-open="' + esc(b.id) + '"><span class="main"><b>Reimburse ' + esc(b.nama) + ' (' + list.length + ')</b><span class="num">' + rp(reimJumlah(list)) + '</span></span><span class="tal-lihat">See more</span></button>';
+  }).join('');
+  $$('[data-reim-open]', root).forEach(function (x) { x.addEventListener('click', function () { openReimburseSheet(x.getAttribute('data-reim-open')); }); });
+}
+function openReimburseSheet(buku) {
+  var b = bukuById(buku), rt = db().Buku.filter(function (x) { return x.tipe === 'Bersama'; })[0];
+  openSheet('Reimburse ' + b.nama, function (sh) {
+    function draw() {
+      var list = reimLuar(buku), bisa = canWrite(buku);
+      if (!list.length) { sh.el.innerHTML = '<div class="empty">Semua reimburse sudah beres.</div>'; return; }
+      sh.el.innerHTML = '<div class="tal-ring"><span class="tal-angka"><span>Belum diganti (' + list.length + ')</span><b class="num">' + rp(reimJumlah(list)) + '</b></span>' +
+        '<p>' + (b.tipe === 'Bersama' || !rt ? 'Dibayar dari kantong ' + esc(b.nama) + ', jadi yang mengganti pihak luar.' :
+          'Tercatat di buku ' + esc(b.nama) + ', jadi yang mengganti pihak luar (kantor, teman). Kalau ' + esc(rt.nama) + ' yang harus mengganti, ketuk transaksinya lalu ganti Buku ke ' + esc(rt.nama) + '.') + '</p></div>' +
+        '<div class="list" style="margin-top:16px">' + list.map(function (t) {
+          var k = kategoriOf(t.kategori), judul = t.keterangan || (k ? k.nama : 'Pengeluaran'), meta = [shortDate(t.tanggal)];
+          if (k && t.keterangan) meta.push(k.nama);
+          meta.push(kantongLabel(t.kantong));
+          return '<div class="tal-row"><button type="button" class="main" data-reim-tx="' + esc(t.id) + '"><span class="t1">' + esc(judul) + '</span><span class="t2">' + esc(meta.join(' · ')) + '</span></button>' +
+            '<span class="tal-kanan"><span class="amt num">' + rp(t.nominal) + '</span>' + (bisa ? reimAksi(t.id, judul) : '') + '</span></div>';
+        }).join('') + '</div>';
+      var usai = function () { draw(); refresh(); }, item = function (x, a) { return list.filter(function (t) { return t.id === x.getAttribute(a); })[0]; };
+      $$('[data-setuju]', sh.el).forEach(function (x) { x.addEventListener('click', function () { openBayarSheet(item(x, 'data-setuju'), usai); }); });
+      $$('[data-tolak]', sh.el).forEach(function (x) { x.addEventListener('click', function () { openTolakSheet(item(x, 'data-tolak'), usai); }); });
+      $$('[data-reim-tx]', sh.el).forEach(function (x) { x.addEventListener('click', function () {
+        var t = findTx(x.getAttribute('data-reim-tx'));
+        if (t) { sh.close(); openTxSheet(t); return; }
+        toast('Memuat catatannya, ketuk sekali lagi'); ensureMonth(item(x, 'data-reim-tx').tanggal.slice(0, 7));
+      }); });
+    }
+    draw();
+  });
+}
+
 // ---------- rincian ----------
 function openTalanganSheet(key) {
   var g0 = talanganByKey(key); if (!g0) return;

@@ -152,7 +152,7 @@ function openSaldoAtur(k) {
     var sama = function (x) { return C.normNama(x.nama) === C.normNama(c[0]); };
     var ada = kats.filter(sama)[0];
     if (ada) depan.push(ada);
-    else if (!db().Kategori.some(function (x) { return sama(x) && x.tipe === 'Pengeluaran' && !x.induk && C.scopeOf(x).indexOf(b.id) >= 0; })) depan.push({ id: '+' + c[0], nama: c[0], pos: c[1], warna: '#93C5FD' });
+    else if (canKelola(b.id) && !db().Kategori.some(function (x) { return sama(x) && x.tipe === 'Pengeluaran' && !x.induk && C.scopeOf(x).indexOf(b.id) >= 0; })) depan.push({ id: '+' + c[0], nama: c[0], pos: c[1], warna: '#93C5FD' });
   });
   var pilihan = depan.concat(kats.filter(function (x) { return depan.indexOf(x) < 0; }));
   var biasa = db().Kantong.filter(function (x) { return x.buku === b.id && C.bool(x.aktif) && !C.isSaldoKhusus(x) && x.jenis !== 'Kredit'; });

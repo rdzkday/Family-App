@@ -160,8 +160,9 @@ var RingkasanView = {
     if (s.transferKeluar) extra.push(['Transfer keluar (tidak dihitung)', '−' + fmt(s.transferKeluar)]);
     if (s.dariSaldo) extra.push(['Dipakai dari saldo khusus (tidak dijumlah lagi)', fmt(s.dariSaldo)]);
     if (s.reimburseMenunggu) extra.push(['Menunggu reimburse (sudah dihitung)', fmt(s.reimburseMenunggu)]);
-    if (s.reimburse) extra.push(['Sudah terbayar (tidak dihitung)', fmt(s.reimburse)]);
-    box.innerHTML = readonlyNote() + '<div id="rk-dep"></div><div id="rk-tal"></div>' +
+    if (s.reimburseDiganti) extra.push(['Reimburse sudah diganti (tetap dihitung)', fmt(s.reimburseDiganti)]);
+    if (s.reimburse) extra.push(['Reimburse dibayar pihak luar (tidak dihitung)', fmt(s.reimburse)]);
+    box.innerHTML = readonlyNote() + '<div id="rk-dep"></div><div id="rk-tal"></div><div id="rk-reim"></div>' +
       '<div class="card dn-card">' + donatHtml(dn) +
       '<dl class="dn-stats"><div><dt>Pemasukan</dt><dd class="num in">' + rp(s.pemasukan) + '</dd></div>' +
       '<div><dt>Pengeluaran</dt><dd class="num">' + rp(s.pengeluaran) + '</dd></div>' +
@@ -189,6 +190,7 @@ var RingkasanView = {
     donatPasang(box, dn, S.bukuView + '|' + S.bulan);
     renderDeposit($('#rk-dep', box), S.bukuView);
     renderTalangan($('#rk-tal', box), S.bukuView);
+    renderReimburse($('#rk-reim', box), S.bukuView);
     renderSaldoKhusus($('#rk-saldo', box), S.bukuView);
     $$('[data-cat]', box).forEach(function (b) { b.addEventListener('click', function () { goSub({ type: 'cat', id: b.getAttribute('data-cat') }); }); });
     $$('[data-kantong]', box).forEach(function (b) { b.addEventListener('click', function () { openKantongSheet(C.byId(db().Kantong)[b.getAttribute('data-kantong')]); }); });

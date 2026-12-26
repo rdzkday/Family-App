@@ -274,7 +274,7 @@ function fiturHtml() {
 // Manajer keuangan buku Bersama: hanya dia yang memilih template kategori & budget 40:30:20:10 buku itu.
 function manajerHtml() {
   if (!S.manajer) return '<div class="card"><p class="muted" style="margin:0">Setelan manajer keuangan belum tersedia di server.</p></div>';
-  return '<div class="card"><p class="muted" style="margin:0 0 8px;font-size:14px">Manajer memilih template kategori dan mengatur budget 40:30:20:10 buku bersama. Kosongkan untuk memunculkan lagi layar pilih manajer di app.</p>' +
+  return '<div class="card"><p class="muted" style="margin:0 0 8px;font-size:14px">Hanya manajer yang bisa mengubah budget dan kategori buku bersama. Selama kosong, semua anggota bisa. Kosongkan untuk memunculkan lagi layar pilih manajer di app.</p>' +
     S.manajer.buku.map(function (b) {
       return '<label class="mj"><b>' + esc(b.nama) + '</b><select data-mj="' + esc(b.id) + '"><option value="">Belum dipilih</option>' +
         S.manajer.users.map(function (u) { return '<option value="' + esc(u.id) + '"' + (u.id === b.manajer ? ' selected' : '') + '>' + esc(u.nama || u.id) + '</option>'; }).join('') + '</select></label>';

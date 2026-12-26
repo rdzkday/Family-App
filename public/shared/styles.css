@@ -145,6 +145,7 @@ input.input:disabled { opacity: .5; }
 .err { color: var(--over); font-size: 13px; margin-top: 10px; font-weight: 700; }
 .readonly-note { display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--text-2); font-weight: 600;
   background: var(--surface-2); border-radius: 16px; padding: 12px 14px; margin-bottom: 16px; }
+.readonly-note svg { flex: none; }
 
 /* ---------- budget meter ---------- */
 .meter { height: 12px; border-radius: 999px; background: var(--surface-2); overflow: hidden; display: block; }
@@ -558,6 +559,7 @@ body.br-page .sheet.sheet-full { --nv-bg: var(--br-surface); border-top: 0; }
 button.tal-row { width: 100%; text-align: left; color: var(--text); }
 .tal-row { min-height: 56px; }
 .tal-row .btn.small { flex: none; margin: 0; min-height: 44px; }
+.tal-row > button.main { text-align: left; color: var(--text); min-height: 44px; }
 .tal-peg { border-bottom: 1px dashed var(--line); }
 .tal-peg:last-child { border-bottom: 0; }
 .tal-peg .tal-row { border-bottom: 0; }

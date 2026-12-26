@@ -158,6 +158,7 @@ function bukuColor(id) {
 }
 function userName(id) { var u = db().Users.find(function (x) { return x.id === id; }); return u ? u.nama : id; }
 function canWrite(bukuId) { return C.canWrite(db(), me(), bukuId); }
+function canKelola(bukuId) { return C.canKelola(db(), me(), bukuId); }   // budget & kategori: buku bersama hanya manajer keuangan
 
 // ================= API =================
 function demoTables() {
@@ -238,6 +239,11 @@ function depositLokal(buang, tambah) {
   if (S.boot) S.boot.deposit = C.geserDeposit(db(), S.boot.deposit, buang, tambah).filter(function (p) { return p.sisa !== 0; });
 }
 function applyLocal(op) {
+  // reimburse yang baru disetujui / ditolak / diubah langsung keluar dari daftar bulan lama; isi pastinya menyusul dari server
+  if (S.boot && S.boot.reimburse && /^(tx|talangan)\./.test(op.action)) {
+    var kenaR = (op.payload.ids || []).concat(op.payload.id || []);
+    S.boot.reimburse = S.boot.reimburse.filter(function (t) { return kenaR.indexOf(t.id) < 0; });
+  }
   if (op.action === 'tx.save') {
     var t = op.payload, ex = findTx(t.id);
     var isi = Object.assign({}, t); delete isi.deposit; delete isi.pakai_deposit; delete isi.pecah_id;
