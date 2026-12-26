@@ -158,6 +158,7 @@ function bukuColor(id) {
 }
 function userName(id) { var u = db().Users.find(function (x) { return x.id === id; }); return u ? u.nama : id; }
 function canWrite(bukuId) { return C.canWrite(db(), me(), bukuId); }
+function canKelola(bukuId) { return C.canKelola(db(), me(), bukuId); }   // budget & kategori: buku bersama hanya manajer keuangan
 
 // ================= API =================
 function demoTables() {

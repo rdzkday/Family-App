@@ -54,7 +54,7 @@ function manajerHtml(b) {
   var us = db().Users;
   return '<div class="card tpl">' +
     '<h2 class="tpl-title">Siapa manajer keuangan ' + esc(b.nama.toLowerCase()) + '?</h2>' +
-    '<p class="tpl-lead">Manajer memilih template kategori dan mengatur budget 40:30:20:10 untuk buku ' + esc(b.nama) + '. Semua anggota tetap bisa mencatat transaksi.</p>' +
+    '<p class="tpl-lead">Hanya manajer yang bisa mengubah budget dan kategori ' + esc(b.nama) + '. Semua anggota tetap bisa mencatat transaksi dan mengatur kantong.</p>' +
     '<div class="tpl-pilih">' + us.map(function (u) {
       return '<button type="button" class="tpl-user" data-mj="' + esc(u.id) + '"><span class="av">' + esc(String(u.nama || u.id).charAt(0).toUpperCase()) + '</span>' +
         '<span class="main"><span class="t1">' + esc(u.nama) + (u.id === me().id ? ' <span class="faint">(kamu)</span>' : '') + '</span></span>' + ICON.right + '</button>';
@@ -271,19 +271,19 @@ function openTemplateSheet() {
 function manajerAturHtml() {
   return db().Buku.filter(function (b) { return b.tipe === 'Bersama'; }).map(function (b) {
     var nama = manajerOf(b) || 'belum dipilih', boleh = b.manajer === me().id;
-    return aturBaris('Manajer keuangan: ' + esc(nama), esc(b.nama) + (boleh ? ' · ketuk untuk ganti' : ' · ganti lewat manajer atau admin'), boleh ? '' : '<span></span>', boleh ? ' data-gm="' + esc(b.id) + '"' : ' disabled');
+    return aturBaris('Manajer keuangan: ' + esc(nama), 'Mengatur budget dan kategori ' + esc(b.nama) + (boleh ? '. Ketuk untuk ganti' : b.manajer ? '. Hanya manajer atau admin yang bisa menggantinya' : '. Pilih lewat halaman Kantong'), boleh ? '' : '<span></span>', boleh ? ' data-gm="' + esc(b.id) + '"' : ' disabled');
   }).join('');
 }
 function bindManajerAtur(el) {
   $$('[data-gm]', el).forEach(function (btn) { btn.addEventListener('click', function () {
     var b = bukuById(btn.getAttribute('data-gm'));
     openSheet('Ganti manajer keuangan', function (sh) {
-      sh.el.innerHTML = '<p class="faint" style="font-size:13px;margin:0 0 12px">Manajer memilih template & mengatur budget otomatis ' + esc(b.nama) + '.</p><div class="tpl-pilih">' + db().Users.map(function (u) {
+      sh.el.innerHTML = '<p class="faint" style="font-size:13px;margin:0 0 12px">Hanya manajer yang bisa mengubah budget dan kategori ' + esc(b.nama) + '. Anggota lain tetap bisa mencatat transaksi dan mengatur kantong.</p><div class="tpl-pilih">' + db().Users.map(function (u) {
         return '<button type="button" class="tpl-user" data-mj="' + esc(u.id) + '"' + (u.id === b.manajer ? ' aria-current="true"' : '') + '><span class="av">' + esc(String(u.nama).charAt(0).toUpperCase()) + '</span><span class="main"><span class="t1">' + esc(u.nama) + '</span></span>' + (u.id === b.manajer ? '<span class="chk">' + ICON.tick + '</span>' : '') + '</button>';
       }).join('') + '</div><div class="err" id="gm-err"></div>';
       $$('[data-mj]', sh.el).forEach(function (x) { x.addEventListener('click', function () {
         var uid = x.getAttribute('data-mj'); if (uid === b.manajer) { sh.close(); return; }
-        if (!confirm('Serahkan peran manajer ke ' + userName(uid) + '? Kamu tidak bisa mengembalikannya sendiri.')) return;
+        if (!confirm('Serahkan peran manajer ke ' + userName(uid) + '? Setelah itu kamu hanya bisa melihat budget dan kategori ' + b.nama + ', dan tidak bisa mengembalikannya sendiri.')) return;
         simpanManajer(b.id, uid).then(function () { sh.close(); }, function (e) { $('#gm-err', sh.el).textContent = e.message; });
       }); });
     });

@@ -29,6 +29,11 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
+### Rilis v1.26.0 (menunggu persetujuan di staging) — Kantong: budget & kategori Rumah Tangga dikunci ke manajer keuangan
+- Hanya **manajer keuangan** yang bisa mengubah budget dan kategori buku bersama. Anggota lain melihat saja, tetap bebas mencatat transaksi dan mengatur kantong. Buku pribadi tidak berubah.
+- Anggota tetap bisa **Pakai** / **Lepas** kategori Rumah Tangga di dompetnya sendiri, tanpa mengubah nama, warna, atau pos. Selama manajer belum dipilih, semua anggota masih bisa mengatur.
+- Pengaturan menjelaskan tugas manajer. Edge Function berubah (`canKelola` di `core.js`), tanpa migrasi. Cache SW `kantong-v85-versi-1-26-0`.
+
 ### Rilis v1.25.2 (26 Des 2026) — Kantong: kategori di semua transfer internal
 - Form **Transfer** selalu menampilkan **Kategori**. Rumah Tangga ke suami/istri: wajib, jadi deposit. Topup saldo khusus: terisi otomatis. Transfer lain: opsional, hanya penanda dan tidak mengubah hitungan.
 - Nama kategori tampil di baris & detail transfer. Edge Function berubah (`cleanTx`), tanpa migrasi. Cache SW `kantong-v84-versi-1-25-2`.
