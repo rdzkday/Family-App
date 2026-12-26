@@ -5,6 +5,7 @@
 // ---------- Catat (home) ----------
 var HomeView = {
   render: function (el) {
+    if (S.sub && S.sub.type === 'mutasi') return MutasiView.render(el);   // cocokkan mutasi bank (kantong/mutasi.js)
     // belum ada manajer keuangan / buku masih kosong: tampilkan onboarding dulu (kantong/template.js)
     var g = kantongGate();
     this.gate = g ? g.kind : '';
@@ -15,13 +16,14 @@ var HomeView = {
     }
     el.innerHTML = fiturHead(longToday()) + menungguTemplateHtml() +
       '<div id="home-budget"></div><div id="home-topup"></div>' + tambahanHtml() +
-      '<section class="section"><div class="entry" id="entry"></div></section>' +
+      '<section class="section"><div class="entry" id="entry"></div></section>' + mutasiPintuHtml() +
       '<div id="home-saldo"></div><div id="home-deposit"></div><div id="home-utang"></div><div id="home-reim"></div>' +
       '<section class="section"><div class="section-h"><h2>Catatan hari ini</h2><span class="aside" id="today-total"></span></div><div id="today"></div></section>';
     txForm($('#entry', el), null, { allowAdd: true });
     this.update(el);
   },
   update: function (el) {
+    if (S.sub && S.sub.type === 'mutasi') return MutasiView.update(el);
     var g = kantongGate();
     if ((g ? g.kind : '') !== (this.gate || '')) return this.render(el);
     if (g) return;   // jangan gambar ulang wizard saat sinkron (isian bisa hilang)

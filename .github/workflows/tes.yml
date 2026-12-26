@@ -45,6 +45,8 @@ jobs:
         run: node kantong/tools/test_supabase.js
       - name: Database (semua migrasi, Postgres lokal)
         run: bash kantong/tools/test_sql.sh
+      - name: Mutasi bank (baca e-statement & pencocokan)
+        run: node kantong/tools/test_mutasi.js
       - name: Siapkan browser
         run: |
           npm install --no-save --no-package-lock playwright@1
@@ -75,3 +77,5 @@ jobs:
         run: node kantong/tools/test_manajer_ui.js
       - name: Donat ketuk di Ringkasan (browser)
         run: node kantong/tools/test_donat.js
+      - name: Layar mutasi bank (browser)
+        run: node kantong/tools/test_mutasi_ui.js

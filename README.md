@@ -10,7 +10,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 
 ---
 
-## Fitur aktif — versi terbaru (v1.26.1 · 26 Des 2026)
+## Fitur aktif — versi terbaru (v1.27.0 · 26 Des 2026)
 
 | Status | Fitur | Bisa apa |
 |---|---|---|
@@ -28,6 +28,13 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ✅ Live | **Tema & mode demo** | Gelap/terang berlaku di semua fitur. Mode demo mulai kosong, data hanya di HP |
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
+
+### Rilis v1.27.0 (26 Des 2026) — Kantong: cocokkan mutasi bank (PDF BCA)
+- Tab Catat › **Cocokkan mutasi bank**: unggah e-statement PDF BCA. Hasilnya: belum dicatat, perlu dicek, ada di app tapi tidak di bank, sudah cocok, dan selisih saldo app dengan bank.
+- **Kategori wajib dipilih** sebelum tersimpan. Tebakan app hanya jadi saran yang harus diterima dulu. Tarik tunai, bayar kartu kredit, dan uang dari rekening sendiri dicatat sebagai transfer.
+- **Tidak dobel**: satu baris bank berpasangan dengan satu catatan (nominal, arah, kantong, tanggal ±2 hari). Yang meragukan ditanyakan. Catatan terbaru dibaca ulang sebelum menyimpan.
+- **Privasi**: PDF dibaca di HP (pdf.js 4.10.38 di `kantong/vendor`), tidak dikirim dan tidak disimpan. Kalau hasil baca tidak sama dengan total di PDF, prosesnya berhenti.
+- File baru `kantong/mutasi-baca.js`, `kantong/mutasi.js`. Tanpa migrasi, perilaku Edge Function tidak berubah (`core` hanya mengekspor `txEffects`). Tes baru `test_mutasi.js`, `test_mutasi_ui.js` (data karangan). Cache SW `kantong-v87-versi-1-27-0`.
 
 ### Rilis v1.26.1 (26 Des 2026) — Kantong: semua reimburse tampil di Ringkasan
 - Kartu **Reimburse** baru di Ringkasan untuk reimburse yang tidak masuk Talangan (buku pribadi, atau dibayar kantong Rumah Tangga). Berisi semua bulan, bisa langsung centang / silang. Daftar di Catat juga membaca semua bulan.

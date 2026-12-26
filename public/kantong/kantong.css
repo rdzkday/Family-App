@@ -47,3 +47,77 @@
 .dn-stats dd.in { color: var(--in); }
 .dn-stats dd.over { color: var(--over); }
 @media (prefers-reduced-motion: reduce) { .dn-seg { transition: none; } }
+
+/* Mutasi bank (mutasi.js): unggah e-statement, cocokkan, isi kategori. */
+.mt-pintu { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 16px; text-align: left;
+  background: var(--surface); border-radius: var(--r-card); }
+.mt-pintu svg { flex: none; width: 22px; height: 22px; color: var(--text-2); }
+.mt-pintu svg:last-child { width: 18px; height: 18px; }
+.mt-pintu span { flex: 1; min-width: 0; }
+.mt-pintu b { display: block; font-size: 15px; font-weight: 800; }
+.mt-pintu small { display: block; margin-top: 1px; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+.mt-awal h2 { margin: 4px 0 8px; font-size: 18px; font-weight: 800; }
+.mt-awal p:not(.err) { margin: 0 0 8px; font-size: 14px; line-height: 1.5; color: var(--text-2); max-width: 65ch; }
+.mt-file { cursor: pointer; }
+.mt-file.muat { opacity: .6; cursor: progress; }
+.mt-sembunyi { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.mt-file:has(+ .mt-sembunyi:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.mt-saldo dl { display: grid; gap: 8px; margin: 0; }
+.mt-saldo dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.mt-saldo dt { font-size: 14px; font-weight: 600; color: var(--text-2); }
+.mt-saldo dd { margin: 0; font-size: 16px; font-weight: 800; white-space: nowrap; }
+.mt-saldo .beda, .mt-saldo .pas { padding-top: 10px; border-top: 1px solid var(--line); }
+.mt-saldo .beda dd { color: var(--over); }
+.mt-saldo .pas dd { color: var(--in); }
+.mt-saldo p { margin: 12px 0 0; font-size: 13px; line-height: 1.5; font-weight: 600; color: var(--text-2); }
+
+#mt .t1, .mt-kepala .t1 { display: block; font-size: 15px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mt .mt-row .t2, #mt .mt-ringkas .t2 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+#mt .main { flex: 1; min-width: 0; }
+#mt .amt { font-size: 15px; font-weight: 800; white-space: nowrap; }
+#mt .amt.in, .mt-kepala .amt.in { color: var(--in); }
+.mt-row { padding: 10px 0 12px; border-bottom: 1px dashed var(--line); }
+.mt-row:last-child, .mt-cek:last-child, .mt-ringkas:last-child { border-bottom: 0; }
+.mt-isi { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; text-align: left; border-radius: 10px; }
+.mt-pilih { display: flex; gap: 8px; margin-top: 6px; }
+.mt-kat { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 8px; text-align: left; border-radius: 14px;
+  border: 1.5px dashed var(--br-chk-line); font-size: 14px; font-weight: 700; color: var(--text-2); }
+.mt-kat.saran { color: var(--text); }
+.mt-kat.isi { border: 1.5px solid transparent; background: var(--surface-2); color: var(--text); }
+.mt-kat .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.mt-kat .s { font-weight: 600; color: var(--text-2); }
+.mt-ok { flex: none; width: 48px; min-height: 44px; display: grid; place-items: center; border-radius: 14px; background: var(--accent); color: var(--accent-ink); }
+.mt-ok svg { width: 20px; height: 20px; }
+.mt-cek { padding: 14px 0; border-bottom: 1px dashed var(--line); }
+.mt-banding { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.mt-banding > div > * { display: block; }
+.mt-banding small { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+.mt-banding b { margin-top: 2px; font-size: 15px; font-weight: 800; overflow-wrap: anywhere; }
+.mt-banding span { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.mt-banding span.num { margin-top: 2px; font-size: 14px; font-weight: 800; color: var(--text); }
+.mt-aksi { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.mt-aksi .btn.small { min-height: 44px; }
+.mt-ringkas { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.mt-lipatan { margin-top: 26px; border-top: 1px solid var(--line); }
+.mt-lipat { border-bottom: 1px solid var(--line); }
+.mt-lipat summary { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 4px; font-size: 15px; font-weight: 800; cursor: pointer; list-style: none; }
+.mt-lipat summary::-webkit-details-marker { display: none; }
+.mt-lipat summary span:first-child { flex: 1; }
+.mt-lipat summary .num { font-size: 14px; color: var(--text-2); }
+.mt-lipat summary svg { width: 18px; height: 18px; color: var(--text-2); transition: transform .18s ease-out; }
+.mt-lipat[open] summary svg { transform: rotate(90deg); }
+.mt-lipat .hint { margin: 0 4px 12px; }
+.mt-lipat .list, .mt-lipat[open] { margin-bottom: 14px; }
+.mt-lipat .btn.ghost:not(.small) { margin-top: 0; }
+.mt-simpan { position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 5; margin-top: 20px; padding: 10px 0; background: var(--bg); }
+.mt-simpan::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 100px; background: var(--bg); }   /* isi daftar tidak mengintip di sela menu bawah */
+.mt-simpan .btn { margin-top: 0; }
+.mt-simpan p { margin: 6px 0 0; font-size: 12.5px; font-weight: 600; text-align: center; color: var(--text-2); }
+.mt-kepala { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 14px; font-size: 14px; font-weight: 600; color: var(--text-2); }
+.mt-kepala .amt { font-size: 22px; font-weight: 800; color: var(--text); }
+.mt-pintu:focus-visible, .mt-isi:focus-visible, .mt-kat:focus-visible, .mt-ok:focus-visible, .mt-lipat summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) { .mt-pintu:hover, .mt-kat.isi:hover { background: var(--surface-3); } .mt-kat:not(.isi):hover { background: var(--surface-2); } }
+.mt-pintu:active, .mt-kat:active, .mt-ok:active { transform: scale(.985); }
+@media (min-width: 900px) { .mt-simpan { bottom: 92px; } }
+@media (prefers-reduced-motion: reduce) { .mt-lipat summary svg { transition: none; } }
