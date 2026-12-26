@@ -251,6 +251,12 @@ function applyLocal(op) {
     removeTxLocal(op.payload.id);
   } else if (op.action === 'tx.reimburse') {
     var rt = findTx(op.payload.id);
+    if (op.payload.tolak && S.boot) {   // keluar dari daftar talangan; angka lengkapnya menyusul dari server
+      var bukan = function (x) { return x.id !== op.payload.id; }, tl = (S.boot.talangan || []).filter(function (x) { return !bukan(x); })[0];
+      S.boot.talangan = (S.boot.talangan || []).filter(bukan);
+      if (tl) S.boot.utang = (S.boot.utang || []).map(function (u) { return u.dari === tl.buku && u.ke === tl.pemilik ? Object.assign({}, u, { jumlah: u.jumlah - tl.nominal }) : u; }).filter(function (u) { return u.jumlah !== 0; });
+      S.boot.pegangan = (S.boot.pegangan || []).map(function (g) { return Object.assign({}, g, { tunggu: g.tunggu.filter(bukan) }); });
+    }
     if (rt && op.payload.tolak !== undefined) Object.assign(rt, op.payload.tolak ? C.tolakReimburse(db(), rt) : C.batalTolak(db(), rt), { _pending: true });
     else if (rt) { rt.terbayar = op.payload.bayar ? (op.payload.tanggal || todayISO()) : ''; rt._pending = true; }
   } else if (op.action === 'kantong.topup') {

@@ -3,8 +3,6 @@
    Data dari bootstrap: S.boot.talangan, S.boot.utang, S.boot.pegangan (shared/core.js computePegangan). */
 'use strict';
 
-function talPilih() { S.pilihTalangan = S.pilihTalangan || {}; return S.pilihTalangan; }
-
 function talanganGrup(sel) {
   var grup = {}, urut = [], boot = S.boot || {};
   function slot(bersama, pemilik) {
@@ -71,14 +69,11 @@ function renderTalangan(root, sel) {
 // ---------- rincian ----------
 function openTalanganSheet(key) {
   var g0 = talanganByKey(key); if (!g0) return;
-  var pilih = talPilih();
   openSheet('Talangan ' + bukuById(g0.pemilik).nama, function (sh) {
     function draw() {
       var g = talanganByKey(key);
       if (!g) { sh.el.innerHTML = '<div class="empty">Semua talangan sudah beres.</div>'; return; }
       var rt = bukuById(g.bersama), org = bukuById(g.pemilik), bisa = canWrite(g.bersama);
-      var dipilih = g.items.filter(function (t) { return pilih[t.id]; });
-      var nPilih = dipilih.reduce(function (s, t) { return s + t.nominal; }, 0);
       var baris = function (t) {
         var k = kategoriOf(t.kategori), meta = [shortDate(t.tanggal)];
         if (k && t.keterangan) meta.push(k.nama);
@@ -86,11 +81,11 @@ function openTalanganSheet(key) {
         return { judul: esc(t.keterangan || (k ? k.nama : 'Pengeluaran')), meta: esc(meta.join(' · ')) };
       };
       sh.el.innerHTML = '<div class="tal-ring">' + talanganAngka(g) + '<p>' + talanganSelisih(g) + '</p></div>' +
-        '<div class="section-h tal-h"><h2>Belum diganti</h2>' + (g.items.length > 1 && bisa ? '<button type="button" class="aside lnk" id="tl-semua">' + (dipilih.length === g.items.length ? 'Batal pilih' : 'Pilih semua') + '</button>' : '') + '</div>' +
+        '<div class="section-h tal-h"><h2>Belum diganti</h2>' + (g.items.length > 1 && bisa ? '<button type="button" class="aside lnk" id="tl-semua">' + 'Setujui semua' + '</button>' : '') + '</div>' +
         '<div class="list">' + (g.items.length ? g.items.map(function (t) {
           var x = baris(t);
-          return '<label class="tal-row"><input type="checkbox" data-tal="' + esc(t.id) + '"' + (pilih[t.id] ? ' checked' : '') + (bisa ? '' : ' disabled') + '>' +
-            '<span class="main"><span class="t1">' + x.judul + '</span><span class="t2">' + x.meta + '</span></span><span class="amt num">' + rp(t.nominal) + '</span></label>';
+          return '<div class="tal-row" data-tal="' + esc(t.id) + '"><span class="main"><span class="t1">' + x.judul + '</span><span class="t2">' + x.meta + '</span></span>' +
+            '<span class="tal-kanan"><span class="amt num">' + rp(t.nominal) + '</span>' + (bisa ? reimAksi(t.id, t.keterangan || (kategoriOf(t.kategori) || {}).nama || 'pengeluaran') : '') + '</span></div>';
         }).join('') : '<div class="empty">Tidak ada pengeluaran yang menunggu diganti.</div>') + '</div>' +
         '<div class="section-h tal-h"><h2>Uang ' + esc(rt.nama) + ' yang dipegang</h2></div>' +
         '<div class="list">' + (g.pegang.length ? g.pegang.map(function (p) {
@@ -104,33 +99,25 @@ function openTalanganSheet(key) {
           var x = baris(t);
           return '<div class="tal-row"><span class="main"><span class="t1">' + x.judul + '</span><span class="t2 num">' + rp(t.nominal) + ' · ditutup ' + esc(shortDate(t.terbayar)) + '</span></span>' +
             (bisa ? '<button type="button" class="btn small ghost" data-batal="' + esc(t.id) + '">Batalkan</button>' : '') + '</div>';
-        }).join('') + '</div>' : '') +
-        (dipilih.length ? '<div class="tal-bayar"><span class="main"><b>' + dipilih.length + ' dipilih</b><span class="num">' + rp(nPilih) + '</span></span><button type="button" class="btn" id="tl-bayar">Tandai dibayar</button></div>' : '');
+        }).join('') + '</div>' : '');
 
-      $$('[data-tal]', sh.el).forEach(function (c) { c.addEventListener('change', function () {
-        var id = c.getAttribute('data-tal'); if (c.checked) pilih[id] = true; else delete pilih[id];
-        draw(); var lagi = $$('[data-tal]', sh.el).filter(function (x) { return x.getAttribute('data-tal') === id; })[0]; if (lagi) lagi.focus({ preventScroll: true });
-      }); });
-      var s = $('#tl-semua', sh.el);
-      if (s) s.addEventListener('click', function () {
-        var semua = dipilih.length === g.items.length;
-        g.items.forEach(function (t) { if (semua) delete pilih[t.id]; else pilih[t.id] = true; }); draw();
-      });
+      var usai = function () { draw(); refresh(); }, item = function (b, a) { return g.items.filter(function (t) { return t.id === b.getAttribute(a); }); };
+      $$('[data-setuju]', sh.el).forEach(function (b) { b.addEventListener('click', function () { openLunasSheet(g, item(b, 'data-setuju'), usai); }); });
+      $$('[data-tolak]', sh.el).forEach(function (b) { b.addEventListener('click', function () { openTolakSheet(Object.assign({ tipe: 'Pengeluaran' }, item(b, 'data-tolak')[0]), usai); }); });
+      if ($('#tl-semua', sh.el)) $('#tl-semua', sh.el).addEventListener('click', function () { openLunasSheet(g, g.items, usai); });
       $$('[data-peg]', sh.el).forEach(function (b) { b.addEventListener('click', function () {
         var t = findTx(b.getAttribute('data-peg'));
         if (t) { sh.close(); openTxSheet(t); return; }
         ensureMonth(b.getAttribute('data-bln')); toast('Memuat catatan ' + monthName(b.getAttribute('data-bln')) + ', ketuk sekali lagi');
       }); });
       $$('[data-pasang]', sh.el).forEach(function (b) { b.addEventListener('click', function () {
-        var id = b.getAttribute('data-ke'); delete pilih[id];
+        var id = b.getAttribute('data-ke');
         enqueue('talangan.lunas', { ids: [id], titipan: true, nominal: 0, transfer: b.getAttribute('data-pasang'), tanggal: todayISO() });
         toast('Dipasangkan, sudah ditandai dibayar'); draw(); refresh();
       }); });
       $$('[data-batal]', sh.el).forEach(function (b) { b.addEventListener('click', function () {
         enqueue('talangan.batal', { ids: [b.getAttribute('data-batal')] }); toast('Dibatalkan, kembali ke daftar'); draw(); refresh();
       }); });
-      var y = $('#tl-bayar', sh.el);
-      if (y) y.addEventListener('click', function () { openLunasSheet(g, dipilih, function () { draw(); refresh(); }); });
     }
     draw();
   });
@@ -138,7 +125,7 @@ function openTalanganSheet(key) {
 
 // ---------- tandai dibayar: pakai uang yang dipegang dan / atau transfer baru ----------
 function openLunasSheet(g, items, onDone) {
-  var d = db(), pilih = talPilih(), rt = bukuById(g.bersama), org = bukuById(g.pemilik);
+  var d = db(), rt = bukuById(g.bersama), org = bukuById(g.pemilik);
   var total = items.reduce(function (s, t) { return s + t.nominal; }, 0), pakai = Math.min(g.dipegang, total);
   var froms = d.Kantong.filter(function (k) { return k.buku === g.bersama && C.bool(k.aktif) && k.jenis !== 'Kredit'; });
   var tos = d.Kantong.filter(function (k) { return k.buku === g.pemilik && C.bool(k.aktif); });
@@ -148,7 +135,7 @@ function openLunasSheet(g, items, onDone) {
     kantong_tujuan: ((tos.filter(function (k) { return k.id === terakhir; })[0] || tos[0]) || {}).id || '' };
   var perlu = function () { return total - (f.titipan ? pakai : 0); };
   f.nominal = perlu();
-  openSheet('Tandai sudah dibayar', function (sh) {
+  openSheet('Setujui reimburse', function (sh) {
     var chip = function (attr, id, label, on) { return '<button type="button" class="chip" ' + attr + '="' + esc(id) + '" aria-pressed="' + on + '">' + esc(label) + '</button>'; };
     function hint() {
       var s = f.nominal - perlu(), h = [];
@@ -166,7 +153,7 @@ function openLunasSheet(g, items, onDone) {
           '<div class="field"><span class="lbl">Uang keluar dari</span><div class="chips wrap" role="group">' + froms.map(function (k) { return chip('data-lf', k.id, k.nama, k.id === f.kantong); }).join('') + '</div></div>' +
           '<div class="field"><span class="lbl">Masuk ke kantong ' + esc(org.nama) + '</span><div class="chips wrap" role="group">' + tos.map(function (k) { return chip('data-lt', k.id, k.nama, k.id === f.kantong_tujuan); }).join('') + '</div></div>' : '') +
         '<div class="field"><label for="ln-tgl">Tanggal dibayar</label><input id="ln-tgl" class="input" type="date" value="' + esc(f.tanggal) + '"></div>' +
-        '<p class="hint" id="ln-hint">' + hint() + '</p><div class="err" id="ln-err" role="alert"></div><button type="button" class="btn" id="ln-save">' + (tf ? 'Catat transfer' : 'Tandai sudah dibayar') + '</button>';
+        '<p class="hint" id="ln-hint">' + hint() + '</p><div class="err" id="ln-err" role="alert"></div><button type="button" class="btn" id="ln-save">' + 'Setujui, sudah di-reimburse' + '</button>';
       $$('[data-lm]', sh.el).forEach(function (b) { b.addEventListener('click', function () { f.titipan = !!b.getAttribute('data-lm'); f.nominal = perlu(); draw(); }); });
       $$('[data-lf]', sh.el).forEach(function (b) { b.addEventListener('click', function () { f.kantong = b.getAttribute('data-lf'); draw(); }); });
       $$('[data-lt]', sh.el).forEach(function (b) { b.addEventListener('click', function () { f.kantong_tujuan = b.getAttribute('data-lt'); draw(); }); });
@@ -181,8 +168,7 @@ function openLunasSheet(g, items, onDone) {
           p.kantong = f.kantong; p.kantong_tujuan = f.kantong_tujuan; p.keterangan = 'Pengganti ' + talanganNama(items);
         } else { p.titipan = true; p.nominal = 0; }
         enqueue('talangan.lunas', p);
-        items.forEach(function (t) { delete pilih[t.id]; });
-        toast(items.length + ' talangan ditandai dibayar'); sh.close(); if (onDone) onDone();
+        toast(items.length === 1 ? 'Sudah di-reimburse: ' + rp(total) : items.length + ' talangan sudah di-reimburse'); sh.close(); if (onDone) onDone();
       });
     }
     draw();

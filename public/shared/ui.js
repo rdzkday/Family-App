@@ -148,6 +148,11 @@ function txLewatBudget(list, budgets, bukuView) {
     });
   return out;
 }
+// tombol setujui (centang) & tolak (silang)
+function reimAksi(id, nama) {
+  return '<span class="reim-aksi"><button type="button" class="ok" data-setuju="' + esc(id) + '" aria-label="Setujui reimburse ' + esc(nama) + '">' + ICON.tick + '</button>' +
+    '<button type="button" class="no" data-tolak="' + esc(id) + '" aria-label="Tolak reimburse ' + esc(nama) + '">' + ICON.x + '</button></span>';
+}
 function txRow(t, ctxBuku, lewat) {
   var k = kategoriOf(t.kategori), color, letter, amtCls = '', sign = '−';
   if (t.tipe === 'Transfer') {
@@ -183,8 +188,7 @@ function txRow(t, ctxBuku, lewat) {
   return (aksi ? '<div class="tx-reim">' : '') + '<button class="tx' + (lewat && lewat[t.id] ? ' over' : '') + '" data-tx="' + esc(t.id) + '"><span class="ic' + (t.tipe === 'Transfer' ? ' tf' : '') + '" style="--c:' + color + '" aria-hidden="true">' + letter + '</span>' +
     '<span class="main"><span class="t1 sr">' + esc(title) + '</span><span class="t2">' + meta.join('<span class="faint">/</span>') + tags + '</span></span>' +
     '<span class="amt num ' + amtCls + '">' + sign + fmt(t.nominal) + '</span>' +
-    '</button>' + (aksi ? '<span class="reim-aksi"><button type="button" class="ok" data-setuju="' + esc(t.id) + '" aria-label="Setujui reimburse ' + esc(title) + '">' + ICON.tick + '</button>' +
-      '<button type="button" class="no" data-tolak="' + esc(t.id) + '" aria-label="Tolak reimburse ' + esc(title) + '">' + ICON.x + '</button></span></div>' : '');
+    '</button>' + (aksi ? reimAksi(t.id, title) + '</div>' : '');
 }
 function txGroups(list, ctxBuku, lewat) {
   if (!list.length) return '<div class="list">' + emptyIl('kosong-transaksi', 'Belum ada transaksi.') + '</div>';

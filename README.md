@@ -29,6 +29,10 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
+### v1.25.1 (26 Des 2026) — Kantong: centang & silang di rincian Talangan · STAGING, menunggu persetujuan
+- Rincian **Talangan** ("See more") memakai tombol **centang** (sudah di-reimburse) & **silang** (tolak, jadi pengeluaran pribadi) per baris, menggantikan kotak centang. **Setujui semua** untuk menutup sekaligus.
+- Talangan yang tidak ditandai reimburse juga bisa ditolak & dibatalkan. Edge Function berubah (`tx.reimburse`), tanpa migrasi. Cache SW `kantong-v83-versi-1-25-1`.
+
 ### Rilis v1.25.0 (26 Des 2026) — Kantong: reimburse disetujui atau ditolak
 - Tiap reimburse yang menunggu punya tombol **centang** (setujui) & **silang** (tolak), di Catat, Riwayat, dan detail transaksi.
 - **Disetujui** = sudah di-reimburse. Pilih asal uangnya seperti biasa. Menyetujui reimburse pasangan: uang pengganti dari kantong Rumah Tangga masuk ke kantong yang membayar.

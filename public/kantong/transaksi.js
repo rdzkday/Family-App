@@ -97,8 +97,9 @@ function openTolakSheet(t, onDone) {
   });
 }
 function batalkanTolak(t, onDone) {
+  var tal = C.asalTolak(t).talangan;
   enqueue('tx.reimburse', { id: t.id, tolak: false });
-  toast('Kembali ke menunggu reimburse'); if (onDone) onDone();
+  toast(tal ? 'Kembali ke daftar talangan' : 'Kembali ke menunggu reimburse'); if (onDone) onDone();
 }
 function tolakBox(t) {
   var a = C.asalTolak(t), b = bukuById(a.buku);

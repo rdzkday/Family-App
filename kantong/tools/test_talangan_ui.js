@@ -39,8 +39,16 @@ const srv = http.createServer((req, res) => {
   const isi = await T('.sheet-b');
   cek('rincian: 2 belanja, 1 transfer, sisa akhir', await p.locator('[data-tal]').count() === 2 && /Titip bayar BPJS/.test(isi) && /masih pegang Rp 184\.000/.test(isi), isi);
   await foto('2-rincian');
-  await p.check('[data-tal] >> nth=0'); await p.waitForSelector('#tl-bayar'); await foto('3-dipilih');
-  await p.click('#tl-semua'); await p.click('#tl-bayar'); await p.waitForSelector('#ln-save');
+  cek('tiap baris punya centang & silang, tanpa kotak centang', await p.locator('.sheet [data-setuju]').count() === 2 && await p.locator('.sheet [data-tolak]').count() === 2 && !(await p.locator('.sheet input[type=checkbox]').count()));
+  // tolak satu, lalu batalkan dari transaksinya
+  const idT = await p.locator('.sheet [data-tolak]').first().getAttribute('data-tolak'), adaR = await S((x) => findTx(x).reimburse, idT);
+  await p.locator('.sheet [data-tolak]').first().click(); await p.waitForSelector('#tl-ya'); await foto('3-tolak'); await p.click('#tl-ya'); await p.waitForTimeout(900);
+  cek('ditolak: hilang dari talangan, jadi pribadi', await p.locator('[data-tal]').count() === 1 && await S((x) => findTx(x).buku + reimStatus(findTx(x)), idT) === 'istritolak');
+  await S((x) => openTxSheet(findTx(x)), idT); await p.click('#f-batal-tolak'); await p.waitForTimeout(900);
+  cek('batalkan: kembali seperti semula', await S((x) => findTx(x).buku, idT) === 'rt' && await S((x) => findTx(x).reimburse, idT) === adaR);
+  await p.click('.sheet.show [data-close]'); await p.waitForTimeout(500); await p.click('[data-tal-open="rt|istri"]'); await p.waitForSelector('#tl-semua');
+  await p.locator('.sheet [data-setuju]').first().click(); await p.waitForSelector('#ln-save'); cek('centang: satu transaksi saja', !/lainnya/.test(await T('.sheet.show:last-of-type .reim-sum'))); await p.locator('.sheet.show [data-close]').last().click(); await p.waitForTimeout(500);
+  await p.click('#tl-semua'); await p.waitForSelector('#ln-save');
   cek('bawaan: pakai uang yang dipegang, tanpa transfer', !(await p.locator('#ln-amt').count()) && /tanpa transfer baru/.test(await T('#ln-hint'))); await foto('4-bayar');
   await p.click('[data-lm=""]'); cek('bisa pilih transfer baru', await p.inputValue('#ln-amt') === '315.000'); await foto('5-transfer');
   await p.click('[data-lm="1"]'); await p.click('#ln-save'); await p.waitForTimeout(900);
@@ -56,7 +64,7 @@ const srv = http.createServer((req, res) => {
   await p.goto(A + '/kantong/'); await p.waitForSelector('#home-utang [data-tal-open]');
   if (FOTO) {
     await p.evaluate(() => localStorage.setItem('k_theme', '"light"')); await p.goto(A + '/kantong/?t'); await p.waitForSelector('[data-tal-open="rt|istri"]');
-    await p.click('[data-tal-open="rt|istri"]'); await p.waitForSelector('[data-tal]'); await p.check('[data-tal] >> nth=0'); await foto('7-terang');
+    await p.click('[data-tal-open="rt|istri"]'); await p.waitForSelector('[data-tal]'); await foto('7-terang');
     await p.setViewportSize({ width: 1280, height: 900 }); await foto('8-desktop');
   }
   for (const [w, u] of [[320, '/kantong/'], [390, '/kantong/#ringkasan']]) {

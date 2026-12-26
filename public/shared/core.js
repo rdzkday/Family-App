@@ -62,7 +62,7 @@ var KantongCore = (function () {
   var KAT_SETORAN_MASUK = 'setoran-rt-in';
   var TIPE_TX = ['Pengeluaran', 'Pemasukan', 'Transfer'];
   var JENIS_KANTONG = ['Cash', 'Debit', 'E-wallet', 'Kredit'];
-  var VERSION = '1.25.0';
+  var VERSION = '1.25.1';
   // ---------- to-do ----------
   var TODO_BERSAMA = 'bersama';          // pemilik to-do bersama (selain itu: id user)
   var TODO_DURASI = 30;                  // menit, dipakai kalau jam diisi tapi durasi kosong
@@ -593,10 +593,15 @@ var KantongCore = (function () {
   // Ditolak = jadi pengeluaran pribadi yang membayar. Dompet & kategori asalnya disimpan di tx_balik ('tolak:<buku>|<kategori>') supaya bisa dibatalkan.
   var TOLAK = 'tolak:';
   function isTolak(t) { return !!t && t.tipe === 'Pengeluaran' && !bool(t.reimburse) && String(t.tx_balik || '').indexOf(TOLAK) === 0; }
-  function asalTolak(t) { var p = String(t.tx_balik).slice(TOLAK.length).split('|'); return { buku: p[0], kategori: p[1] || '' }; }
+  function asalTolak(t) { var p = String(t.tx_balik).slice(TOLAK.length).split('|'); return { buku: p[0], kategori: p[1] || '', talangan: p[2] === 't' }; }
+  // yang bisa ditolak: reimburse, atau talangan (belanja bersama pakai kantong pribadi) walau tidak ditandai reimburse
+  function bisaTolak(db, t) {
+    var tb = byId(db.Buku)[t.buku], kb = byId(db.Buku)[bukuOfKantong(db, t.kantong)];
+    return t.tipe === 'Pengeluaran' && !isDeposit(t) && (bool(t.reimburse) || !!(tb && kb && tb.tipe === 'Bersama' && kb.tipe === 'Pribadi'));
+  }
   function tolakReimburse(db, t) {
     var u = clone(t), k = byId(db.Kategori)[t.kategori], kb = byId(db.Buku)[bukuOfKantong(db, t.kantong)], tb = byId(db.Buku)[t.buku];
-    u.reimburse = false; u.terbayar = ''; u.tx_balik = TOLAK + t.buku + '|' + t.kategori;
+    u.reimburse = false; u.terbayar = ''; u.tx_balik = TOLAK + t.buku + '|' + t.kategori + (bool(t.reimburse) ? '' : '|t');
     if (tb && tb.tipe === 'Bersama' && kb && kb.tipe === 'Pribadi') {
       u.buku = kb.id;
       // kategori dengan nama yang sama di dompet pribadinya, kalau tidak ada tetap kategori asal
@@ -611,7 +616,7 @@ var KantongCore = (function () {
     var u = clone(t), a = asalTolak(t);
     if (byId(db.Buku)[a.buku]) u.buku = a.buku;
     if (byId(db.Kategori)[a.kategori]) u.kategori = a.kategori;
-    u.reimburse = true; u.terbayar = ''; u.tx_balik = '';
+    u.reimburse = !a.talangan; u.terbayar = ''; u.tx_balik = '';
     return u;
   }
 
@@ -3270,13 +3275,12 @@ var KantongCore = (function () {
           var hasilR;
           if (bool(payload.tolak)) {
             if (isTolak(rx)) return { tx: rx };   // kiriman ulang
-            if (rx.tipe !== 'Pengeluaran' || !bool(rx.reimburse)) throw err('Transaksi ini bukan reimburse');
+            if (!bisaTolak(db, rx)) throw err('Transaksi ini bukan reimburse');
             if (!canWrite(db, user, rx.buku)) throw err('Kamu hanya bisa melihat transaksi ini');
             if (rx.terbayar) throw err('Sudah di-reimburse. Batalkan dulu sebelum menolak.');
             hasilR = tolakReimburse(db, rx);
           } else {
-            if (rx.tipe === 'Pengeluaran' && bool(rx.reimburse)) return { tx: rx };
-            if (!isTolak(rx)) throw err('Reimburse ini tidak sedang ditolak');
+            if (!isTolak(rx)) return { tx: rx };   // sudah dibatalkan
             if (!canWrite(db, user, asalTolak(rx).buku)) throw err('Kamu hanya bisa melihat transaksi ini');
             hasilR = batalTolak(db, rx);
           }
