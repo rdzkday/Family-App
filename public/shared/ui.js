@@ -126,7 +126,7 @@ function kategoriOf(id) { return C.byId(db().Kategori)[id]; }
 // Reimburse yang diganti dari uang keluarga sendiri (transfer / titipan) tetap pengeluaran, sama dengan core.js reimburseInternal.
 function reimInternal(t) { var b = String(t.tx_balik || ''), l; if (b && b.indexOf('rb-') !== 0) return true; l = b && findTx(b); return !!(l && l.tipe === 'Transfer'); }
 function isCounted(t) { if (C.isTopupSaldo(t)) return true; return !C.isDariSaldo(t) && t.tipe === 'Pengeluaran' && !(C.bool(t.reimburse) && t.terbayar && !reimInternal(t)); }
-function reimStatus(t) { if (t.tipe !== 'Pengeluaran' || !C.bool(t.reimburse)) return ''; return t.terbayar ? 'paid' : 'wait'; }
+function reimStatus(t) { if (C.isTolak(t)) return 'tolak'; if (t.tipe !== 'Pengeluaran' || !C.bool(t.reimburse)) return ''; return t.terbayar ? 'paid' : 'wait'; }
 function shortDate(iso) { var p = String(iso).split('-'); return p.length === 3 ? (+p[2]) + ' ' + BULAN[+p[1] - 1].slice(0, 3) : iso; }
 
 // id transaksi pengeluaran yang membuat kategorinya (induk) melewati budget bulan itu.
@@ -172,16 +172,19 @@ function txRow(t, ctxBuku, lewat) {
   if (t.oleh && me() && t.oleh !== me().id) tags += '<span class="tag">oleh ' + esc(userName(t.oleh)) + '</span>';
   var rs = reimStatus(t);
   if (rs === 'wait') tags += '<span class="tag wait">Menunggu reimburse</span>';
-  if (rs === 'paid') tags += '<span class="tag paid">Sudah terbayar</span>';
+  if (rs === 'paid') tags += '<span class="tag paid">Sudah di-reimburse</span>';
+  if (rs === 'tolak') tags += '<span class="tag tolak">Reimburse ditolak</span>';
   if (C.isTopupSaldo(t)) tags += '<span class="tag">Topup saldo</span>';
   if (C.isDariSaldo(t)) tags += '<span class="tag">Dari ' + esc(kantongLabel(t.saldo_khusus)) + '</span>';
   if (C.isDeposit(t)) tags += '<span class="tag">' + (t.tipe !== 'Transfer' ? 'Dari deposit' : C.arahTransfer(db(), t) === 'ganti' ? 'Deposit' : 'Deposit kembali') + '</span>';
   if (t.sumber === 'auto') tags += '<span class="tag">Otomatis</span>';
   if (t._pending) tags += '<span class="tag" style="color:var(--accent)">belum terkirim</span>';
-  return '<button class="tx' + (lewat && lewat[t.id] ? ' over' : '') + '" data-tx="' + esc(t.id) + '"><span class="ic' + (t.tipe === 'Transfer' ? ' tf' : '') + '" style="--c:' + color + '" aria-hidden="true">' + letter + '</span>' +
+  var aksi = rs === 'wait' && canWrite(t.buku);
+  return (aksi ? '<div class="tx-reim">' : '') + '<button class="tx' + (lewat && lewat[t.id] ? ' over' : '') + '" data-tx="' + esc(t.id) + '"><span class="ic' + (t.tipe === 'Transfer' ? ' tf' : '') + '" style="--c:' + color + '" aria-hidden="true">' + letter + '</span>' +
     '<span class="main"><span class="t1 sr">' + esc(title) + '</span><span class="t2">' + meta.join('<span class="faint">/</span>') + tags + '</span></span>' +
     '<span class="amt num ' + amtCls + '">' + sign + fmt(t.nominal) + '</span>' +
-    (rs && canWrite(t.buku) ? '<span class="paychk" data-pay="' + esc(t.id) + '" role="checkbox" aria-checked="' + (rs === 'paid') + '" aria-label="Sudah terbayar"></span>' : '') + '</button>';
+    '</button>' + (aksi ? '<span class="reim-aksi"><button type="button" class="ok" data-setuju="' + esc(t.id) + '" aria-label="Setujui reimburse ' + esc(title) + '">' + ICON.tick + '</button>' +
+      '<button type="button" class="no" data-tolak="' + esc(t.id) + '" aria-label="Tolak reimburse ' + esc(title) + '">' + ICON.x + '</button></span></div>' : '');
 }
 function txGroups(list, ctxBuku, lewat) {
   if (!list.length) return '<div class="list">' + emptyIl('kosong-transaksi', 'Belum ada transaksi.') + '</div>';
@@ -196,12 +199,10 @@ function txGroups(list, ctxBuku, lewat) {
 }
 function bindTxRows(root) {
   $$('[data-tx]', root).forEach(function (el) {
-    el.addEventListener('click', function (e) {
-      var t = findTx(el.getAttribute('data-tx'));
-      if (e.target.closest && e.target.closest('[data-pay]')) { e.stopPropagation(); toggleBayar(t); return; }
-      openTxSheet(t);
-    });
+    el.addEventListener('click', function () { openTxSheet(findTx(el.getAttribute('data-tx'))); });
   });
+  $$('[data-setuju]', root).forEach(function (b) { b.addEventListener('click', function () { openBayarSheet(findTx(b.getAttribute('data-setuju'))); }); });
+  $$('[data-tolak]', root).forEach(function (b) { b.addEventListener('click', function () { openTolakSheet(findTx(b.getAttribute('data-tolak'))); }); });
 }
 
 // tombol saklar (dipakai form Kantong, Agenda)
