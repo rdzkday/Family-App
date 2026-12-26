@@ -269,6 +269,24 @@ function txForm(root, init, opts) {
     return { buku: a.buku, wajib: !lama, tetap: C.isSaldoKhusus(a) };
   }
 
+  // Kategori di form Transfer: deposit (wajib), topup saldo khusus & pengembalian deposit (terkunci), selain itu opsional sebagai penanda.
+  function kategoriTransfer() {
+    if (f.tipe !== 'Transfer') return null;
+    var d = db(), kmap = C.byId(d.Kantong), a = kmap[f.kantong], z = kmap[f.kantong_tujuan], td = transferDeposit(), r;
+    if (!a) return null;
+    var tetapLama = existing && existing.tipe === 'Transfer' && existing.kantong === f.kantong && existing.kantong_tujuan === f.kantong_tujuan;
+    if (td) r = { buku: td.buku, tetap: td.tetap, opsional: !td.wajib, pesan: 'Kategorinya mengikuti saldo khusus asalnya' };
+    else if (tetapLama && C.isDeposit(existing)) { f.kategori = existing.kategori; r = { buku: z.buku, tetap: true, pesan: 'Kategorinya mengikuti deposit yang dikembalikan' }; }
+    else if (z && (tetapLama ? !!existing.saldo_khusus : C.isSaldoKhusus(z) && !C.isSaldoKhusus(a))) {
+      f.kategori = tetapLama ? existing.kategori : z.saldo_kategori; r = { buku: z.buku, tetap: true, pesan: 'Kategorinya mengikuti ' + z.nama };
+    } else {
+      r = { buku: z && C.arahTransfer(d, { tipe: 'Transfer', kantong: a.id, kantong_tujuan: z.id }) === 'topup' ? z.buku : a.buku, tetap: false, opsional: !!z };
+      if (f.katKunci || (f.kategori && C.scopeOf(kategoriOf(f.kategori) || {}).indexOf(r.buku) < 0)) f.kategori = '';
+    }
+    f.katKunci = r.tetap;
+    return r;
+  }
+
   var gambarDari = function () {};
   // kategori yang punya saldo khusus: otomatis dibayar dari saldo itu, kecuali kantongnya sudah dipilih sendiri
   function ikutSaldo() {
@@ -280,7 +298,7 @@ function txForm(root, init, opts) {
   }
 
   function draw() {
-    var d = db(), rank = usageRank(f.buku), td = transferDeposit();
+    var d = db(), rank = usageRank(f.buku), kt = kategoriTransfer();
     var writable = C.writableBuku(d, user);
     // saldo khusus hanya untuk belanja buku pemiliknya
     var cocok = function (k) { return f.tipe !== 'Pengeluaran' || !C.isSaldoKhusus(k) || k.buku === f.buku || !!(existing && existing.kantong === k.id); };
@@ -308,11 +326,10 @@ function txForm(root, init, opts) {
         '<div class="field"><span class="lbl">Buku</span><div class="chips" role="group">' + writable.map(function (b) {
           return '<button type="button" class="chip" data-fbuku="' + esc(b.id) + '" aria-pressed="' + (f.buku === b.id) + '" style="--c:' + bukuColor(b.id) + '"><span class="dot" style="background:' + bukuColor(b.id) + '"></span>' + (b.tipe === 'Bersama' ? esc(b.nama) : 'Pribadi') + '</button>';
         }).join('') + '</div></div>' : '') +
-      (f.tipe !== 'Transfer' ? '<div class="field"><span class="lbl">Kategori</span>' + katBtnHtml() + '</div>' : '') +
+      (f.tipe !== 'Transfer' || kt ? '<div class="field"><span class="lbl">Kategori' + (kt && kt.opsional ? ' (opsional)' : '') + '</span>' + katBtnHtml() + '</div>' : '') +
       '<div id="f-dari">' + dariHtml() + '</div>' +
       (f.tipe === 'Transfer' ? dompetPicker('Ke dompet', dests, f.kantong_tujuan, 'data-dd',
         function (k) { return walletChip(k, f.kantong_tujuan, 'data-dst'); }) : '') +
-      (td ? '<div class="field"><span class="lbl">Deposit untuk kategori' + (td.wajib ? '' : ' (opsional)') + '</span>' + katBtnHtml() + '</div>' : '') +
       '<div id="f-depo"></div>' +
       '<div class="hint" id="f-hint"></div>' +
       '<div class="field"><label for="f-tgl">Tanggal</label><input id="f-tgl" class="input" type="date" value="' + esc(f.tanggal) + '"></div>' +
@@ -392,9 +409,9 @@ function txForm(root, init, opts) {
   function bindKat() {
     var b = $('#f-kat', root); if (!b) return;
     b.addEventListener('click', function () {
-      var td = transferDeposit();
-      if (td && td.tetap) { toast('Kategorinya mengikuti saldo khusus asalnya'); return; }
-      openKategoriPicker(td ? { buku: td.buku, tipe: 'Pengeluaran', kategori: f.kategori } : f, opts, function (id) { f.kategori = id; f.katAuto = false; $('#f-err', root).textContent = ''; updateKatBtn(); ikutSaldo(); updateHint(); });
+      var kt = kategoriTransfer();
+      if (kt && kt.tetap) { toast(kt.pesan); return; }
+      openKategoriPicker(kt ? { buku: kt.buku, tipe: 'Pengeluaran', kategori: f.kategori } : f, opts, function (id) { f.kategori = id; f.katAuto = false; $('#f-err', root).textContent = ''; updateKatBtn(); ikutSaldo(); updateHint(); });
     });
   }
   function updateKatBtn() { var b = $('#f-kat', root); if (!b) return; b.outerHTML = katBtnHtml(); bindKat(); }
@@ -443,6 +460,7 @@ function txForm(root, init, opts) {
       if (ab && zb && ab.tipe === 'Pribadi' && zb.tipe === 'Bersama') msg = 'Setoran ke ' + zb.nama + '. Transfer internal: tidak dihitung sebagai pengeluaran ' + ab.nama + ' maupun pemasukan ' + zb.nama + '. Belanja dari ' + zb.nama + ' yang dihitung.';
       else if (ab && zb && ab.tipe === 'Bersama' && zb.tipe === 'Pribadi') msg = 'Penggantian ke ' + zb.nama + '. Bukan pengeluaran baru, jadi tidak dobel.';
       else if (a && z) msg = 'Transfer internal antar kantong. Tidak dihitung sebagai pengeluaran.';
+      if (msg && f.kategori) msg += ' Kategori hanya penanda.';
     }
     el.textContent = msg; el.style.display = msg ? '' : 'none';
   }
@@ -490,6 +508,7 @@ function openTxSheet(t) {
     var k = kategoriOf(t.kategori), b = bukuById(t.buku);
     var rows = [['Tipe', t.tipe], ['Nominal', rp(t.nominal)], ['Tanggal', dayLabel(t.tanggal) + ' (' + t.tanggal + ')'],
       ['Buku', b ? b.nama : t.buku]];
+    if (t.tipe === 'Transfer' && k) rows.push(['Kategori', k.nama]);
     if (t.tipe === 'Transfer') rows.push(['Dari', kantongLabel(t.kantong)], ['Ke', kantongLabel(t.kantong_tujuan)]);
     else rows.push(['Kategori', k ? k.nama : '-'], ['Kantong', kantongLabel(t.kantong)]);
     rows.push(['Keterangan', t.keterangan || '-'], ['Dicatat oleh', userName(t.oleh)]);

@@ -165,7 +165,7 @@ function txRow(t, ctxBuku, lewat) {
   }
   var title = t.keterangan || (t.tipe === 'Transfer' ? (C.isDeposit(t) && k ? 'Deposit ' + k.nama : 'Transfer') : (k ? k.nama : 'Transaksi'));
   var meta = [];
-  if (t.tipe === 'Transfer') meta.push(esc(kantongLabel(t.kantong) + ' ke ' + kantongLabel(t.kantong_tujuan)));
+  if (t.tipe === 'Transfer') { if (k && (t.keterangan || !C.isDeposit(t))) meta.push(esc(k.nama)); meta.push(esc(kantongLabel(t.kantong) + ' ke ' + kantongLabel(t.kantong_tujuan))); }
   else {
     if (t.keterangan && k) meta.push(esc(k.nama));
     meta.push(esc(kantongLabel(t.kantong)));

@@ -62,7 +62,7 @@ var KantongCore = (function () {
   var KAT_SETORAN_MASUK = 'setoran-rt-in';
   var TIPE_TX = ['Pengeluaran', 'Pemasukan', 'Transfer'];
   var JENIS_KANTONG = ['Cash', 'Debit', 'E-wallet', 'Kredit'];
-  var VERSION = '1.25.1';
+  var VERSION = '1.25.2';
   // ---------- to-do ----------
   var TODO_BERSAMA = 'bersama';          // pemilik to-do bersama (selain itu: id user)
   var TODO_DURASI = 30;                  // menit, dipakai kalau jam diisi tapi durasi kosong
@@ -229,6 +229,8 @@ var KantongCore = (function () {
   // Kolamnya per dompet bersama + orang + kategori induk + asal saldo, terpisah dari hitungan utang / talangan.
   var DEPOSIT = 'deposit';
   function isDeposit(t) { var x = String((t && t.tx_balik) || ''); return x === DEPOSIT || x.indexOf(DEPOSIT + ':') === 0; }
+  // transfer yang kategorinya hanya penanda (bukan topup saldo khusus, bukan deposit)
+  function isPenanda(t) { return t.tipe === 'Transfer' && !t.saldo_khusus && !isDeposit(t); }
   function isDariDeposit(t) { return isDeposit(t) && t.tipe === 'Pengeluaran'; }
   function depositSaldo(t) { return String(t.tx_balik).slice(DEPOSIT.length + 1); }
   function efekDeposit(db, t) {
@@ -662,6 +664,10 @@ var KantongCore = (function () {
         t.tx_balik = exD && exD[arahD === 'ganti' ? 'kantong' : 'kantong_tujuan'] === sal.id ? exD.tx_balik : DEPOSIT + (isSaldoKhusus(sal) ? ':' + sal.id : '');
         if (isSaldoKhusus(sal) && depositSaldo(t) && indukDari(kat, kd.id) !== sal.saldo_kategori) throw err(sal.nama + ' hanya untuk kategori ' + ((kat[sal.saldo_kategori] || {}).nama || ''));
         t.kategori = kd.id; t.saldo_khusus = '';
+      } else if (!t.saldo_khusus && input.kategori) {
+        // transfer lain: kategori hanya penanda, tidak pernah dihitung. Yang tidak cocok dibuang supaya kiriman versi lama tetap masuk.
+        var kl = kat[String(input.kategori)];
+        if (kl && kl.tipe === 'Pengeluaran' && ((bool(kl.aktif) && scopeOf(kl).some(function (b) { return b === src.buku || b === dst.buku; })) || (existing && existing.kategori === kl.id))) t.kategori = kl.id;
       }
     } else {
       t.kantong_tujuan = '';
@@ -3769,7 +3775,7 @@ var KantongCore = (function () {
     isSaldoKhusus: isSaldoKhusus, isTopupSaldo: isTopupSaldo, isDariSaldo: isDariSaldo, bukuBiaya: bukuBiaya, statusSaldo: statusSaldo,
     bukuOfKantong: bukuOfKantong, scopeOf: scopeOf, bool: bool, num: num, byId: byId,
     addDays: addDays, slug: slug, handle: handle, memoryStore: memoryStore, cleanTx: cleanTx,
-    isTolak: isTolak, asalTolak: asalTolak, tolakReimburse: tolakReimburse, batalTolak: batalTolak, kunciNama: kunciNama, gabungKategori: gabungKategori, isDeposit: isDeposit, isDariDeposit: isDariDeposit, computeDeposit: computeDeposit, geserDeposit: geserDeposit, cekDeposit: cekDeposit, bagiDeposit: bagiDeposit,
+    isTolak: isTolak, asalTolak: asalTolak, tolakReimburse: tolakReimburse, batalTolak: batalTolak, kunciNama: kunciNama, gabungKategori: gabungKategori, isDeposit: isDeposit, isPenanda: isPenanda, isDariDeposit: isDariDeposit, computeDeposit: computeDeposit, geserDeposit: geserDeposit, cekDeposit: cekDeposit, bagiDeposit: bagiDeposit,
     computeUtang: computeUtang, computeTalangan: computeTalangan, computePegangan: computePegangan, pakaiPegangan: pakaiPegangan, TITIPAN: TITIPAN, namaPeruntukan: namaPeruntukan, arahTransfer: arahTransfer, reimburseInternal: reimburseInternal,
     KAT_REIMBURSE: KAT_REIMBURSE, KAT_SETORAN: KAT_SETORAN, KAT_SETORAN_MASUK: KAT_SETORAN_MASUK,
     TEMPLATE_KATEGORI: TEMPLATE_KATEGORI, TEMPLATE_LEVEL: TEMPLATE_LEVEL, POS: POS, POS_NAMA: POS_NAMA, RASIO_BAKU: RASIO_BAKU,

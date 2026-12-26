@@ -223,7 +223,7 @@ var CatDetail = {
     var ring = S.bukuView === 'all' ? C.summarize(d, m.transaksi, m.budget, 'all') : null;
     var gab = ring && C.gabungKategori(k.tipe === 'Pemasukan' ? ring.perMasuk : ring.perKategori).filter(function (x) { return x.ids.indexOf(id) >= 0; })[0];
     var ids = gab ? gab.ids : [id];
-    var semua = m.transaksi.filter(function (t) { return (t.kategori === id || ids.indexOf(C.indukDari(kmapD, t.kategori)) >= 0) && (S.bukuView === 'all' || C.bukuBiaya(d, t) === S.bukuView); });
+    var semua = m.transaksi.filter(function (t) { return !C.isPenanda(t) && (t.kategori === id || ids.indexOf(C.indukDari(kmapD, t.kategori)) >= 0) && (S.bukuView === 'all' || C.bukuBiaya(d, t) === S.bukuView); });
     var dihitung = function (t) { return t.tipe === 'Pemasukan' || isCounted(t); };
     // filter per dompet: hanya dompet yang punya transaksi di kategori ini bulan ini
     var perDompet = {}, urutDompet = [];

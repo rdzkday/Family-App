@@ -33,7 +33,20 @@ const srv = http.createServer((req, res) => {
   await p.goto(A + '/kantong/'); await p.waitForSelector('[data-dep-open="rt|riki"]'); await jeda();
   cek('kartu ringkas: nama, sisa, See more', /^\s*Deposit Riki\s*Rp 320\.000\s*See more\s*$/.test(await T('[data-dep-open="rt|riki"]')), await T('[data-dep-open="rt|riki"]'));
   // transfer RT -> Riki minta kategori
-  await p.click(entry + '[data-tipe="Transfer"]'); await p.click(entry + '[data-wd="rt"]'); await p.click(entry + '[data-dd="riki"]');
+  await p.click(entry + '[data-tipe="Transfer"]'); cek('Transfer: kategori langsung tampil', await p.locator(entry + '#f-kat').isVisible());
+  // Riki -> RT: opsional, hanya penanda
+  await p.click(entry + '[data-wd="riki"]'); await p.click(entry + '[data-dd="rt"]');
+  const sk = await S(() => db().Kantong.find((k) => k.buku === 'rt' && C.isSaldoKhusus(k)).id), biasa = await S(() => db().Kantong.find((k) => k.buku === 'rt' && !C.isSaldoKhusus(k)).id);
+  await p.click(entry + `[data-dst="${sk}"]`); cek('topup saldo khusus: kategori terisi & terkunci', !/Pilih kategori/.test(await T(entry + '#f-kat')));
+  await p.click(entry + '#f-kat'); cek('terkunci: pemilih tidak terbuka', !(await p.locator('#kp-q').count()));
+  await p.click(entry + `[data-dst="${biasa}"]`); cek('pindah ke kantong biasa: kosong & opsional', /Pilih kategori/.test(await T(entry + '#f-kat')) && /Kategori \(opsional\)/.test(await T('#entry')));
+  await p.click(entry + '#f-kat'); await p.waitForSelector('#kp-q'); await pilihKat('Hiburan');
+  await p.fill(entry + '#f-amt', '7000'); await p.locator(entry + '#f-kat').scrollIntoViewIfNeeded(); await foto('0-penanda');
+  const hitung = () => S(() => C.summarize(db(), monthData().transaksi, {}, 'all').pengeluaran), pra = await hitung();
+  cek('dijelaskan hanya penanda', /hanya penanda/.test(await T(entry + '#f-hint')));
+  await p.click(entry + '#f-save'); await jeda();
+  cek('tersimpan & tampil, hitungan tetap', /Transfer\s*Hiburan/.test(await T('#today')) && await hitung() === pra, await T('#today'));
+  await p.click(entry + '[data-wd="rt"]'); await p.click(entry + '[data-dd="riki"]');
   await p.fill(entry + '#f-amt', '1000000'); await p.click(entry + '#f-save');
   cek('tanpa kategori ditolak', /Pilih kategori deposit/.test(await T(entry + '#f-err')));
   await p.click(entry + '#f-kat'); await p.waitForSelector('#kp-q'); await pilihKat('Hiburan');
