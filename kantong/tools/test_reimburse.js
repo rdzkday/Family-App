@@ -53,6 +53,14 @@ lempar('reimburse pribadi pasangan tidak bisa ditolak', () => re(st, { id: 'c', 
 eq('reimburse pribadi ditolak: tetap pribadi', re(st, { id: 'c', tolak: true }, F).buku, 'pf');
 tx(st, 'd', { nominal: 9, buku: 'rt', kategori: 'kes', kantong: 'kas', reimburse: true });
 eq('dibayar dari kantong RT: tetap RT', re(st, { id: 'd', tolak: true }).buku, 'rt');
-lempar('bukan reimburse', () => { tx(st, 'e', { nominal: 1 }); re(st, { id: 'e', tolak: true }); }, /bukan reimburse/);
+lempar('bukan reimburse', () => { tx(st, 'e', { nominal: 1, kantong: 'kas' }); re(st, { id: 'e', tolak: true }); }, /bukan reimburse/);
+// talangan biasa (tidak ditandai reimburse) juga bisa ditolak
+tx(st, 'g', { nominal: 11, kantong: 'man' }, F);
+const tal = () => [C.computeTalangan(dbOf(st)).length, C.computeUtang(dbOf(st)).length];
+eq('talangan sebelum ditolak', tal(), [1, 1]);
+eq('talangan ditolak: pribadi, utang hilang', [re(st, { id: 'g', tolak: true }).buku, tal()], ['pf', [0, 0]]);
+t = re(st, { id: 'g', tolak: false });
+eq('batal: kembali jadi talangan, bukan reimburse', [t.buku, t.reimburse, tal()], ['rt', false, [1, 1]]);
+eq('batal dikirim ulang aman', re(st, { id: 'g', tolak: false }).buku, 'rt');
 eq('diajukan lagi lewat form: tanda ditolak lepas', (({ reimburse, tx_balik }) => [reimburse, tx_balik])(tx(st, 'c', { nominal: 7, buku: 'pf', kategori: 'lf', kantong: 'man', reimburse: true }, F)), [true, '']);
 console.log(lulus + ' cek lulus, ' + gagal + ' gagal.'); process.exit(gagal ? 1 : 0);

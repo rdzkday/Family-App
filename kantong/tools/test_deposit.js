@@ -35,6 +35,17 @@ pakai(st, 'b1', 300000);
 eq('dihitung saat dibelanjakan', [depo(st), keluar(st), utang(st), tal(st)], [700000, 300000, 0, []]);
 eq('saldo kantong', [saldo(st).kas, saldo(st).bca], [9000000, 10700000]);
 
+// transfer lain: kategori hanya penanda, tidak mengubah hitungan apa pun
+{
+  const sp = baru(), angka = () => [keluar(sp), keluar(sp, 'pr'), utang(sp), depo(sp)];
+  const p1 = tx(sp, 'p1', { tipe: 'Transfer', nominal: 100000, buku: 'pr', kantong: 'bca', kantong_tujuan: 'kas', kategori: 'fas' });
+  eq('setoran: kategori tersimpan, tidak dihitung', [p1.kategori, C.isPenanda(p1), angka()], ['fas', true, [0, 0, 0, 0]]);
+  eq('penanda bisa dikosongkan', tx(sp, 'p1', { tipe: 'Transfer', nominal: 100000, buku: 'pr', kantong: 'bca', kantong_tujuan: 'kas', kategori: '' }).kategori, '');
+  eq('kategori tak cocok dibuang', ['gaji', 'xx'].map((kategori) => tx(sp, 'p2', { tipe: 'Transfer', nominal: 1, buku: 'pr', kantong: 'bca', kantong_tujuan: 'kas', kategori }).kategori), ['', '']);
+  eq('di luar dompetnya dibuang', tx(sp, 'p3', { tipe: 'Transfer', nominal: 1, buku: 'pr', kantong: 'bca', kantong_tujuan: 'cc', kategori: 'kes' }).kategori, '');
+  eq('topup saldo khusus tetap ikut saldonya', tx(sp, 'p4', { tipe: 'Transfer', nominal: 5, kantong: 'kas', kantong_tujuan: 'skes', kategori: 'fas' }).kategori, 'kes');
+}
+
 // kembalikan sisa
 const kembali = (id, nominal, x) => h(st, 'tx.save', { id, tanggal: '2026-12-12', tipe: 'Transfer', nominal, buku: 'pr', kategori: 'kes', kantong: 'bca', kantong_tujuan: 'kas', deposit: true, ...x });
 lempar('kembali melebihi sisa ditolak', () => kembali('k0', 700001), /Sisa deposit Kesehatan kurang Rp 1/);

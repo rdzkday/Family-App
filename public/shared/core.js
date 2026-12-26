@@ -62,7 +62,7 @@ var KantongCore = (function () {
   var KAT_SETORAN_MASUK = 'setoran-rt-in';
   var TIPE_TX = ['Pengeluaran', 'Pemasukan', 'Transfer'];
   var JENIS_KANTONG = ['Cash', 'Debit', 'E-wallet', 'Kredit'];
-  var VERSION = '1.25.0';
+  var VERSION = '1.25.2';
   // ---------- to-do ----------
   var TODO_BERSAMA = 'bersama';          // pemilik to-do bersama (selain itu: id user)
   var TODO_DURASI = 30;                  // menit, dipakai kalau jam diisi tapi durasi kosong
@@ -229,6 +229,8 @@ var KantongCore = (function () {
   // Kolamnya per dompet bersama + orang + kategori induk + asal saldo, terpisah dari hitungan utang / talangan.
   var DEPOSIT = 'deposit';
   function isDeposit(t) { var x = String((t && t.tx_balik) || ''); return x === DEPOSIT || x.indexOf(DEPOSIT + ':') === 0; }
+  // transfer yang kategorinya hanya penanda (bukan topup saldo khusus, bukan deposit)
+  function isPenanda(t) { return t.tipe === 'Transfer' && !t.saldo_khusus && !isDeposit(t); }
   function isDariDeposit(t) { return isDeposit(t) && t.tipe === 'Pengeluaran'; }
   function depositSaldo(t) { return String(t.tx_balik).slice(DEPOSIT.length + 1); }
   function efekDeposit(db, t) {
@@ -593,10 +595,15 @@ var KantongCore = (function () {
   // Ditolak = jadi pengeluaran pribadi yang membayar. Dompet & kategori asalnya disimpan di tx_balik ('tolak:<buku>|<kategori>') supaya bisa dibatalkan.
   var TOLAK = 'tolak:';
   function isTolak(t) { return !!t && t.tipe === 'Pengeluaran' && !bool(t.reimburse) && String(t.tx_balik || '').indexOf(TOLAK) === 0; }
-  function asalTolak(t) { var p = String(t.tx_balik).slice(TOLAK.length).split('|'); return { buku: p[0], kategori: p[1] || '' }; }
+  function asalTolak(t) { var p = String(t.tx_balik).slice(TOLAK.length).split('|'); return { buku: p[0], kategori: p[1] || '', talangan: p[2] === 't' }; }
+  // yang bisa ditolak: reimburse, atau talangan (belanja bersama pakai kantong pribadi) walau tidak ditandai reimburse
+  function bisaTolak(db, t) {
+    var tb = byId(db.Buku)[t.buku], kb = byId(db.Buku)[bukuOfKantong(db, t.kantong)];
+    return t.tipe === 'Pengeluaran' && !isDeposit(t) && (bool(t.reimburse) || !!(tb && kb && tb.tipe === 'Bersama' && kb.tipe === 'Pribadi'));
+  }
   function tolakReimburse(db, t) {
     var u = clone(t), k = byId(db.Kategori)[t.kategori], kb = byId(db.Buku)[bukuOfKantong(db, t.kantong)], tb = byId(db.Buku)[t.buku];
-    u.reimburse = false; u.terbayar = ''; u.tx_balik = TOLAK + t.buku + '|' + t.kategori;
+    u.reimburse = false; u.terbayar = ''; u.tx_balik = TOLAK + t.buku + '|' + t.kategori + (bool(t.reimburse) ? '' : '|t');
     if (tb && tb.tipe === 'Bersama' && kb && kb.tipe === 'Pribadi') {
       u.buku = kb.id;
       // kategori dengan nama yang sama di dompet pribadinya, kalau tidak ada tetap kategori asal
@@ -611,7 +618,7 @@ var KantongCore = (function () {
     var u = clone(t), a = asalTolak(t);
     if (byId(db.Buku)[a.buku]) u.buku = a.buku;
     if (byId(db.Kategori)[a.kategori]) u.kategori = a.kategori;
-    u.reimburse = true; u.terbayar = ''; u.tx_balik = '';
+    u.reimburse = !a.talangan; u.terbayar = ''; u.tx_balik = '';
     return u;
   }
 
@@ -657,6 +664,10 @@ var KantongCore = (function () {
         t.tx_balik = exD && exD[arahD === 'ganti' ? 'kantong' : 'kantong_tujuan'] === sal.id ? exD.tx_balik : DEPOSIT + (isSaldoKhusus(sal) ? ':' + sal.id : '');
         if (isSaldoKhusus(sal) && depositSaldo(t) && indukDari(kat, kd.id) !== sal.saldo_kategori) throw err(sal.nama + ' hanya untuk kategori ' + ((kat[sal.saldo_kategori] || {}).nama || ''));
         t.kategori = kd.id; t.saldo_khusus = '';
+      } else if (!t.saldo_khusus && input.kategori) {
+        // transfer lain: kategori hanya penanda, tidak pernah dihitung. Yang tidak cocok dibuang supaya kiriman versi lama tetap masuk.
+        var kl = kat[String(input.kategori)];
+        if (kl && kl.tipe === 'Pengeluaran' && ((bool(kl.aktif) && scopeOf(kl).some(function (b) { return b === src.buku || b === dst.buku; })) || (existing && existing.kategori === kl.id))) t.kategori = kl.id;
       }
     } else {
       t.kantong_tujuan = '';
@@ -3270,13 +3281,12 @@ var KantongCore = (function () {
           var hasilR;
           if (bool(payload.tolak)) {
             if (isTolak(rx)) return { tx: rx };   // kiriman ulang
-            if (rx.tipe !== 'Pengeluaran' || !bool(rx.reimburse)) throw err('Transaksi ini bukan reimburse');
+            if (!bisaTolak(db, rx)) throw err('Transaksi ini bukan reimburse');
             if (!canWrite(db, user, rx.buku)) throw err('Kamu hanya bisa melihat transaksi ini');
             if (rx.terbayar) throw err('Sudah di-reimburse. Batalkan dulu sebelum menolak.');
             hasilR = tolakReimburse(db, rx);
           } else {
-            if (rx.tipe === 'Pengeluaran' && bool(rx.reimburse)) return { tx: rx };
-            if (!isTolak(rx)) throw err('Reimburse ini tidak sedang ditolak');
+            if (!isTolak(rx)) return { tx: rx };   // sudah dibatalkan
             if (!canWrite(db, user, asalTolak(rx).buku)) throw err('Kamu hanya bisa melihat transaksi ini');
             hasilR = batalTolak(db, rx);
           }
@@ -3765,7 +3775,7 @@ var KantongCore = (function () {
     isSaldoKhusus: isSaldoKhusus, isTopupSaldo: isTopupSaldo, isDariSaldo: isDariSaldo, bukuBiaya: bukuBiaya, statusSaldo: statusSaldo,
     bukuOfKantong: bukuOfKantong, scopeOf: scopeOf, bool: bool, num: num, byId: byId,
     addDays: addDays, slug: slug, handle: handle, memoryStore: memoryStore, cleanTx: cleanTx,
-    isTolak: isTolak, asalTolak: asalTolak, tolakReimburse: tolakReimburse, batalTolak: batalTolak, kunciNama: kunciNama, gabungKategori: gabungKategori, isDeposit: isDeposit, isDariDeposit: isDariDeposit, computeDeposit: computeDeposit, geserDeposit: geserDeposit, cekDeposit: cekDeposit, bagiDeposit: bagiDeposit,
+    isTolak: isTolak, asalTolak: asalTolak, tolakReimburse: tolakReimburse, batalTolak: batalTolak, kunciNama: kunciNama, gabungKategori: gabungKategori, isDeposit: isDeposit, isPenanda: isPenanda, isDariDeposit: isDariDeposit, computeDeposit: computeDeposit, geserDeposit: geserDeposit, cekDeposit: cekDeposit, bagiDeposit: bagiDeposit,
     computeUtang: computeUtang, computeTalangan: computeTalangan, computePegangan: computePegangan, pakaiPegangan: pakaiPegangan, TITIPAN: TITIPAN, namaPeruntukan: namaPeruntukan, arahTransfer: arahTransfer, reimburseInternal: reimburseInternal,
     KAT_REIMBURSE: KAT_REIMBURSE, KAT_SETORAN: KAT_SETORAN, KAT_SETORAN_MASUK: KAT_SETORAN_MASUK,
     TEMPLATE_KATEGORI: TEMPLATE_KATEGORI, TEMPLATE_LEVEL: TEMPLATE_LEVEL, POS: POS, POS_NAMA: POS_NAMA, RASIO_BAKU: RASIO_BAKU,
