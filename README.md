@@ -29,7 +29,7 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
 
-### v1.25.0 (26 Des 2026) — Kantong: reimburse disetujui atau ditolak · STAGING, menunggu persetujuan
+### Rilis v1.25.0 (26 Des 2026) — Kantong: reimburse disetujui atau ditolak
 - Tiap reimburse yang menunggu punya tombol **centang** (setujui) & **silang** (tolak), di Catat, Riwayat, dan detail transaksi.
 - **Disetujui** = sudah di-reimburse. Pilih asal uangnya seperti biasa. Menyetujui reimburse pasangan: uang pengganti dari kantong Rumah Tangga masuk ke kantong yang membayar.
 - **Ditolak** = jadi pengeluaran pribadi yang membayar, keluar dari pengeluaran & budget Rumah Tangga, tidak jadi talangan. Memakai kategori bernama sama di dompet pribadinya kalau ada, selain itu kategori asalnya. Bisa dibatalkan dari detail transaksi.
