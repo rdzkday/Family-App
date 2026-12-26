@@ -10,13 +10,13 @@ Data keuangan pribadi tidak disertakan di repo ini.
 
 ---
 
-## Fitur aktif — versi terbaru (v1.26.1 · 26 Des 2026)
+## Fitur aktif — versi terbaru (v1.28.0 · 26 Des 2026)
 
 | Status | Fitur | Bisa apa |
 |---|---|---|
 | ✅ Live | **Beranda** (`/`) | Sapaan + status sinkron, pintasan ke semua fitur, ringkasan Kantong (sisa dompet RT, budget terpakai, saldo pribadi, 3 transaksi terakhir), catat transaksi cepat, to-do & catatan + tambah cepat, pengingat evaluasi bulanan, pilih mood → lanjut ke Journal |
 | ✅ Live | **Pengaturan** (`/pengaturan/`, akses dari ikon gear di Beranda) | Halaman sendiri, expand-collapse per fitur, tombol kembali ke Beranda di kanan atas: Umum (tema, akun, sinkron, putuskan koneksi) · Kantong (budget, kantong, kategori) · Agenda (filter awal, status Google Calendar, jadwalkan evaluasi) · Komitmen · Journal (profil, kondisi, prompt, cadangan) |
-| ✅ Live | **Kantong** (`/kantong/`) | Catat pengeluaran/pemasukan/transfer, 3 buku (Riki, Febie, Rumah Tangga), budget bulanan, saldo khusus (topup bulanan & batas), talangan, reimburse, Ringkasan (donut per kategori), Riwayat + pencarian |
+| ✅ Live | **Kantong** (`/kantong/`) | Catat pengeluaran/pemasukan/transfer, 3 buku (Riki, Febie, Rumah Tangga), budget bulanan, saldo khusus (topup bulanan & batas), talangan, reimburse, Ringkasan (donut per kategori), Riwayat + pencarian (keterangan, kategori, nominal) |
 | ✅ Live | **Agenda** (`/agenda/`) | Tab **To-do** (Pomodoro + musik lofi, tercatat tanggal dibuat; input melayang di bawah), **Catatan** (satu daftar berdua, cari + filter, tag pembuat), **Kalender** (grid bulan + tanggal merah libur nasional & cuti bersama, bisa tampil/sembunyi + agenda terdekat; agenda = tanggal-jam-durasi, masuk Google Calendar). To-do untuk sendiri atau pasangan, berjam = notifikasi HP; agenda Riki/Febie/Bersama |
 | 🆕 Server siap, app menunggu merge | **Notifikasi HP (push)** (Pengaturan › Agenda › Notifikasi HP) | Pengingat agenda ke HP walau app ditutup: agenda berjam N menit sebelum (saat mulai/10/30/60/120, bawaan 30), agenda seharian jam 07.00 (bisa diubah). Agenda Bersama ke dua orang. Aktifkan per HP + kirim tes. iPhone: iOS 16.4+ dari Layar Utama. Setup: PANDUAN §9 |
 | ✅ Live | **Siklus** (lapisan di Kalender Agenda + kartu Beranda + Pengaturan › Siklus) | Catatan haid Febie: mulai/selesai/catatan, perkiraan berikutnya (rata-rata 6 jarak terakhir, ±2 hari). Mati secara default; Febie setuju teks privasi lalu memilih bagikan jadwal (default ya) & catatan (default tidak) ke Riki. Tiap orang bisa menampilkan/menyembunyikan Siklus untuk dirinya sendiri. Aturan dijalankan di server |
@@ -28,6 +28,11 @@ Data keuangan pribadi tidak disertakan di repo ini.
 | ✅ Live | **Tema & mode demo** | Gelap/terang berlaku di semua fitur. Mode demo mulai kosong, data hanya di HP |
 | ⏳ Perlu setup sekali | **Google Calendar "Rumah Kita"** | Sync to-do berwaktu ke kalender. Secret Google belum diisi di Supabase (PANDUAN §7) |
 | 🔜 Menyusul | Komitmen | Sesi evaluasi bulanan (Fase 4d) & import perjanjian pranikah (Fase 4c, menunggu file) |
+
+### Rilis v1.28.0 (26 Des 2026) — Kantong: cari nominal di Riwayat
+- Kolom cari di **Riwayat** juga membaca nominal: `50000`, `50.000`, `Rp 50.000`, `50rb`, `1,5jt`. Angka dicocokkan dari depan, jadi `50` menampilkan 50.000 dan 500.000, sedangkan `50.000` tidak menampilkan 500.000.
+- Hasil kosong menyebut kata yang dicari dan bulannya. Pencarian tetap per bulan.
+- Tanpa migrasi, perilaku Edge Function tidak berubah (hanya nomor versi). Tes baru `test_riwayat_cari.js`. Cache SW `kantong-v88-versi-1-28-0`.
 
 ### Rilis v1.26.1 (26 Des 2026) — Kantong: semua reimburse tampil di Ringkasan
 - Kartu **Reimburse** baru di Ringkasan untuk reimburse yang tidak masuk Talangan (buku pribadi, atau dibayar kantong Rumah Tangga). Berisi semua bulan, bisa langsung centang / silang. Daftar di Catat juga membaca semua bulan.

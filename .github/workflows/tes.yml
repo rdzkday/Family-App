@@ -75,3 +75,5 @@ jobs:
         run: node kantong/tools/test_manajer_ui.js
       - name: Donat ketuk di Ringkasan (browser)
         run: node kantong/tools/test_donat.js
+      - name: Riwayat, cari nominal (browser)
+        run: node kantong/tools/test_riwayat_cari.js
